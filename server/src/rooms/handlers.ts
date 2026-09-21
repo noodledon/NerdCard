@@ -8,7 +8,6 @@ import {
   LeaveRoomSchema,
   PlayCardSchema,
   PlayDefenseSchema,
-  ReadyInstSchema,
   SetTrapSchema,
 } from '../shared/messages.js';
 import { ErrorCode } from '../shared/ErrorCode.js';
@@ -270,11 +269,6 @@ export function registerHandlers(
     const defenderPassing = room.state.phase === 'defense' && client.sessionId === room.state.pendingAttackTargetId;
     if (!defenderPassing && (!requirePhase(room, client, ['play']) || !requireTurnOwner(room, client))) return;
     await room.requestEndTurn(client);
-  });
-
-  onMessage('ready_inst', async (client, raw) => {
-    const payload = parsePayload(client, ReadyInstSchema, raw);
-    if (payload) await room.dispatchIntent(client, 'ready_inst', payload);
   });
 
   onMessage('leave_room', async (client, raw) => {

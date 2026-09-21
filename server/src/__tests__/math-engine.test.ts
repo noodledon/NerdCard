@@ -109,18 +109,6 @@ describe('mathjsEngine', () => {
         value: '2',
       });
     });
-
-    it('continuityCheck answers continuous for polynomials', () => {
-      const result = mathjsEngine.continuityCheck('x^2', 'x', 0);
-      expect(result).toMatchObject({ ok: true, supported: true, value: 'true' });
-    });
-
-    it('continuityCheck returns the pinned not-decidable stub otherwise', () => {
-      const result = mathjsEngine.continuityCheck('1/x', 'x', 0);
-      expect(result.ok).toBe(false);
-      expect(result.supported).toBe(false);
-      expect(result.reason).toMatch(/Not implemented in v1/);
-    });
   });
 
   describe('round-trip strings-only', () => {

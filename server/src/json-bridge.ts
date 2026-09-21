@@ -224,9 +224,6 @@ export class JsonBridgeServer {
     const game = slot.game;
 
     switch (msgType) {
-      case 'ready_inst':
-        this.send(ws, { type: 'ack', intent: 'ready_inst' });
-        break;
       case 'end_turn': {
         let result: CommandResult;
         try {

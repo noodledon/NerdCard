@@ -6,7 +6,6 @@ export const hybridEngine = {
 
   integrate: sympyEngine.integrate,
   limit: sympyEngine.limit,
-  continuityCheck: sympyEngine.continuityCheck,
   rref: sympyEngine.rref,
   rank: sympyEngine.rank,
 };

@@ -151,7 +151,7 @@ describe('hand @filter() privacy', () => {
   const opponent: ClientView = { sessionId: 'sessB' };
 
   /** All fields that must be visible ONLY to the owning client. */
-  const privateFields = ['deckFCC', 'deckNumber', 'deckAction', 'hand', 'availableVariables'];
+  const privateFields = ['deckFCC', 'deckNumber', 'deckAction', 'hand'];
 
   it('owner passes the filter, opponent fails — for every private field', () => {
     const player = new PlayerSchema();

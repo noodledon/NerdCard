@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type Board, type Card, type DeckType, type EffectType, type TargetRules } from './types.js';
+import { type TargetRules } from './types.js';
 
 export type TargetKind = TargetRules['scope'];
 
@@ -17,7 +17,7 @@ export const PlayCardSchema = z.object({
   cardId: z.string(),
   target: z
     .object({
-      kind: z.enum(['self', 'opp', 'self_board', 'opp_board', 'card', 'global', 'none']),
+      kind: z.enum(['self', 'opp', 'self_board', 'opp_board', 'none']),
       id: z.string().optional(),
     })
     .default({ kind: 'none' }),
@@ -71,10 +71,6 @@ export const EndTurnSchema = z.object({
   type: z.literal('end_turn'),
 });
 
-export const ReadyInstSchema = z.object({
-  type: z.literal('ready_inst'),
-});
-
 export const LeaveRoomSchema = z.object({
   type: z.literal('leave_room'),
 });
@@ -101,7 +97,6 @@ export const ClientMessage = z.discriminatedUnion('type', [
   EvalFunctionSchema,
   ForceEvalSchema,
   EndTurnSchema,
-  ReadyInstSchema,
   LeaveRoomSchema,
   RematchSchema,
   ListRoomsSchema,
@@ -112,31 +107,6 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 export const StateSnapshotSchema = z.object({
   type: z.literal('state_snapshot'),
   state: z.unknown(),
-});
-
-export const PhaseChangeSchema = z.object({
-  type: z.literal('phase_change'),
-  phase: z.enum(['waiting', 'draw', 'play', 'defense', 'resolution', 'game_over']),
-});
-
-export const CardDrawnSchema = z.object({
-  type: z.literal('card_drawn'),
-  card: z.unknown() as z.ZodType<Card>,
-});
-
-export const BoardBuiltSchema = z.object({
-  type: z.literal('board_built'),
-  board: z.unknown() as z.ZodType<Board>,
-});
-
-export const EvalResultSchema = z.object({
-  type: z.literal('eval_result'),
-  result: z.unknown(),
-});
-
-export const TrapTriggeredSchema = z.object({
-  type: z.literal('trap_triggered'),
-  trap: z.unknown(),
 });
 
 export const GameOverSchema = z.object({
@@ -169,24 +139,11 @@ export const RoomListSchema = z.object({
   rooms: z.array(RoomInfoSchema),
 });
 
-// Bridge answer to leave_room — the seat is unseated (isConnected=false,
-// still reclaimable via its token while the room lives) but the socket
-// stays open for lobby-level browsing or a fresh join.
-export const LeftRoomSchema = z.object({
-  type: z.literal('left_room'),
-});
-
 export const ServerMessage = z.discriminatedUnion('type', [
   StateSnapshotSchema,
-  PhaseChangeSchema,
-  CardDrawnSchema,
-  BoardBuiltSchema,
-  EvalResultSchema,
-  TrapTriggeredSchema,
   GameOverSchema,
   ServerErrorSchema,
   RoomListSchema,
-  LeftRoomSchema,
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessage>;

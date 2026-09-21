@@ -24,7 +24,7 @@ function gameWithCard(cardId: string, expression: string): NerdiClashGame {
 }
 
 describe.skipIf(process.env.USE_SYMPY !== 'true')('SymPy integration', () => {
-  it('executes all five SymPy-backed operations', async () => {
+  it('executes all four SymPy-backed operations', async () => {
     await expect(mathEngine.integrate('x^2', 'x')).resolves.toMatchObject({
       ok: true,
       supported: true,
@@ -34,11 +34,6 @@ describe.skipIf(process.env.USE_SYMPY !== 'true')('SymPy integration', () => {
       ok: true,
       supported: true,
       value: '1',
-    });
-    await expect(mathEngine.continuityCheck('x^2', 'x', 0)).resolves.toMatchObject({
-      ok: true,
-      supported: true,
-      value: 'true',
     });
     await expect(mathEngine.rref('[[1,2],[2,4]]')).resolves.toMatchObject({
       ok: true,

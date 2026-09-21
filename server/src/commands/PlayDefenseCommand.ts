@@ -30,8 +30,8 @@ export class PlayDefenseCommand extends GameCommand<PlayDefensePayload> {
     // The pending hit drops by the absorb value — residual damage over the
     // shield still lands. Cards with no absorb rating (an armed trap spent
     // reactively, off-catalog test cards) keep the legacy full negate.
-    // `expiresNextTurn` is documented-but-unimplemented flavor: shields are
-    // reactive-only in v1 — they exist solely as this defense-window play.
+    // Shields are reactive-only in v1 — they exist solely as this
+    // defense-window play.
     const pending = state.pendingAttackDamage10 ?? 0;
     const absorbParam = catalogParams(card)?.absorb;
     const absorb10 = typeof absorbParam === 'number' && Number.isFinite(absorbParam)

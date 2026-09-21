@@ -62,7 +62,6 @@ export interface PlayerLogic {
   isConnected: boolean;
   hand: CardData[];
   boards: FunctionBoardLogic[];
-  availableVariables: string[]; // x1..x10
   variableUsagesLeft: number;
   baseFunctionUnlocked: boolean;
   hasUsedVariableThisConstruction: boolean;

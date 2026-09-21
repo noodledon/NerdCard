@@ -79,13 +79,6 @@ export interface MathEngine {
     approach: number | string,
   ): EngineResult | Promise<EngineResult>;
 
-  /** Continuity check at a point — mathjs answers "continuous" iff the expression is a polynomial in the variable; other input is a not-decidable stub. SymPy-backed when USE_SYMPY=true. */
-  continuityCheck(
-    expr: string,
-    variable: string,
-    point: number,
-  ): EngineResult | Promise<EngineResult>;
-
   // ── Algebra / Simplification ───────────────────────────────────────
   /** Simplify an expression string. */
   simplify(expr: string): string;

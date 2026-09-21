@@ -296,14 +296,14 @@ describe('JsonBridgeServer', () => {
     expect(String(resp.message)).toContain('cardId');
   });
 
-  it('acks a valid intent with its intent name', async () => {
+  it('rejects the removed ready_inst intent with UNKNOWN_TYPE', async () => {
     const client = await connect();
     const joined = await joinRoom(client);
     expect(joined.type).toBe('joined');
 
     client.send({ type: 'ready_inst' });
-    const resp = await client.waitFor(ofType('ack'), 3000, 'ack');
-    expect(resp.intent).toBe('ready_inst');
+    const resp = await client.waitFor(ofType('error'), 3000, 'error');
+    expect(resp.code).toBe('UNKNOWN_TYPE');
   });
 
   it('hides opponent hand and decks in state_snapshot', async () => {
@@ -318,7 +318,7 @@ describe('JsonBridgeServer', () => {
     expect(theirs).toBeDefined();
     expect(Array.isArray(mine?.hand)).toBe(true);
     expect((mine?.hand ?? []).length).toBeGreaterThan(0);
-    for (const key of ['hand', 'deckFCC', 'deckNumber', 'deckAction', 'availableVariables']) {
+    for (const key of ['hand', 'deckFCC', 'deckNumber', 'deckAction']) {
       expect(theirs).not.toHaveProperty(key);
     }
 

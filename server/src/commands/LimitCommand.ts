@@ -33,7 +33,6 @@ export interface LimitPayload {
   targetPlayerId?: string;
   targetBoardId?: string;
   variable?: string;
-  approach?: number | string;
 }
 
 const STUB_PATTERN = /Not implemented in v1/;
@@ -49,7 +48,7 @@ function sympyToMathjs(expr: string): string {
 
 /** Applies the catalog's limit FCC to one of the player's active boards. */
 export class LimitCommand extends GameCommand<LimitPayload> {
-  async execute({ playerId, cardId, boardId, targetPlayerId, targetBoardId, variable, approach }: LimitPayload): Promise<CommandResult> {
+  async execute({ playerId, cardId, boardId, targetPlayerId, targetBoardId, variable }: LimitPayload): Promise<CommandResult> {
     const state = this.gameState();
     if (!phaseAllowed(state, ['play'])) return failure('limit only in play');
 
@@ -110,11 +109,11 @@ export class LimitCommand extends GameCommand<LimitPayload> {
         return success({ fizzled: true, reason: 'unparseable board expression' });
       }
     }
-    const selectedApproach = approach ?? 0;
-
     let engineResult;
     try {
-      engineResult = await Promise.resolve(mathEngine.limit(board.expression, selectedVariable, selectedApproach));
+      // The wire schema carries no approach point — the catalog card's limit
+      // always approaches 0 (resolveFiniteApproach(0) inside the engine).
+      engineResult = await Promise.resolve(mathEngine.limit(board.expression, selectedVariable, 0));
     } catch (error) {
       moveCardToGraveyard(player, cardId);
       return success({ fizzled: true, reason: error instanceof Error ? error.message : 'limit failed' });

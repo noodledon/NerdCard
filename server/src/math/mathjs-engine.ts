@@ -15,7 +15,6 @@ import {
 import {
   INTEGRATE_STUB,
   LIMIT_STUB,
-  CONTINUITY_STUB,
 } from './stubs.js';
 
 type InternalNode = { _tag: 'EngineNode'; _node: math.MathNode | math.Complex };
@@ -164,25 +163,6 @@ export const mathjsEngine = {
       supported: true,
       value: serializeSimplified(substituteConstant(node, variable, point)),
     };
-  },
-
-  // Pinned v1 answer: a polynomial is continuous at every point of ℝ —
-  // "continuous" iff `expr` is a polynomial in `variable`. Anything else
-  // (denominator zeros, domain analysis) is honestly not decidable here and
-  // stays SymPy-only via the hybrid engine.
-  continuityCheck(
-    expr: string,
-    variable: string,
-    _point: number,
-  ): EngineResult {
-    let node: math.MathNode;
-    try {
-      node = math.parse(expr);
-    } catch {
-      return CONTINUITY_STUB;
-    }
-    if (!isPolynomialIn(node, variable)) return CONTINUITY_STUB;
-    return { ok: true, supported: true, value: 'true' };
   },
 
   simplify(expr: string): string {

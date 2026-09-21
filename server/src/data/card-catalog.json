@@ -42,7 +42,7 @@
       "subtype": "Limit",
       "rarity": "rare",
       "effectType": "limit",
-      "effectParams": { "op": "limit", "approach": "0" },
+      "effectParams": { "op": "limit" },
       "targetRules": {}
     },
     {
@@ -130,7 +130,7 @@
       "subtype": "Shield",
       "rarity": "common",
       "effectType": "shield",
-      "effectParams": { "absorb": 10, "expiresNextTurn": true },
+      "effectParams": { "absorb": 10 },
       "targetRules": { "scope": "self" }
     },
     {
@@ -152,7 +152,7 @@
       "subtype": "Martial Theorem",
       "rarity": "epic",
       "effectType": "martial_theorem",
-      "effectParams": { "damage": 8, "requires": ["right_triangle_board"] },
+      "effectParams": { "damage": 8 },
       "targetRules": { "scope": "opp" }
     },
     {
@@ -196,7 +196,7 @@
       "subtype": "Force Evaluation",
       "rarity": "epic",
       "effectType": "force_eval",
-      "effectParams": { "triggeredByConsecutive": 5, "triggeredByGlobal": 20 },
+      "effectParams": {},
       "targetRules": {}
     },
     {

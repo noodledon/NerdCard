@@ -69,7 +69,7 @@ if ! "$PYTHON" -c "import urllib.request; urllib.request.urlopen('$SYMPY_URL/hea
 fi
 
 echo "[dev:sympy] SymPy service healthy at $SYMPY_URL (uvicorn log: $LOG_FILE)"
-echo "[dev:sympy] engine=hybrid — integrate/limit/continuityCheck/rref/rank route through SymPy"
+echo "[dev:sympy] engine=hybrid — integrate/limit/rref/rank route through SymPy"
 echo "[dev:sympy] starting dev server — Colyseus :2567, JSON bridge ws://localhost:${BRIDGE_PORT:-2568}"
 
 cd "$SERVER_DIR"

@@ -54,10 +54,10 @@ async function invoke(
 }
 
 describe('room message handlers', () => {
-  it('registers all ten canonical messages', () => {
+  it('registers all nine canonical messages', () => {
     expect([...harness().handlers.keys()]).toEqual([
       'build_function', 'play_card', 'draw_cards', 'set_trap', 'play_defense',
-      'eval_function', 'force_eval', 'end_turn', 'ready_inst', 'leave_room',
+      'eval_function', 'force_eval', 'end_turn', 'leave_room',
     ]);
   });
 
@@ -151,13 +151,10 @@ describe('room message handlers', () => {
       type: 'play_defense', cardId: 'defense-1', targetTriggerId: 'trigger-1',
     });
 
-    h.room.state.phase = 'waiting';
-    await invoke(h, 'ready_inst', { type: 'ready_inst' });
-
     expect(h.errors).toEqual([]);
     expect(h.dispatches.map(({ intent }) => intent)).toEqual([
       'build_function', 'play_card', 'draw_cards', 'set_trap', 'eval_function',
-      'force_eval', 'end_turn', 'play_defense', 'ready_inst',
+      'force_eval', 'end_turn', 'play_defense',
     ]);
   });
 

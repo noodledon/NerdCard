@@ -74,14 +74,6 @@ export const sympyEngine = {
     return callSympy('limit', { expr, variable, point: approach });
   },
 
-  continuityCheck(
-    expr: string,
-    variable: string,
-    point: number,
-  ): Promise<EngineResult> {
-    return callSympy('continuity', { expr, variable, point });
-  },
-
   simplify: mathjsEngine.simplify,
   rationalize: mathjsEngine.rationalize,
   symbolicEqual: mathjsEngine.symbolicEqual,

@@ -56,7 +56,7 @@ describe('messages', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('accepts all ten canonical client message types', () => {
+  it('accepts all nine canonical client message types', () => {
     const messages = [
       { type: 'build_function', boardId: 'board-1', expression: 'x+y' },
       { type: 'play_card', cardId: 'card-1' },
@@ -66,7 +66,6 @@ describe('messages', () => {
       { type: 'eval_function', boardId: 'board-1', variableValueCardId: 'vvc-1' },
       { type: 'force_eval', variableValueCardId: 'vvc-1' },
       { type: 'end_turn' },
-      { type: 'ready_inst' },
       { type: 'leave_room' },
     ];
 

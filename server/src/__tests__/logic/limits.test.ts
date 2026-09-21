@@ -14,7 +14,6 @@ function makePlayer(opts: Partial<PlayerLogic> = {}): PlayerLogic {
     isConnected: true,
     hand: [],
     boards: [],
-    availableVariables: [],
     variableUsagesLeft: 10,
     baseFunctionUnlocked: false,
     hasUsedVariableThisConstruction: false,

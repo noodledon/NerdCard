@@ -43,7 +43,7 @@ const ROUTED_PLAY_CARD_TYPES = new Set([
  * force_eval — consumes one action when it resolves (ok:true), fizzles
  * included: the card was spent, the action was used. Rejected intents
  * (ok:false) never consume. draw_cards/build_function/play_defense/
- * end_turn/ready_inst/leave_room never count — wrong phase or lifecycle.
+ * end_turn/leave_room never count — wrong phase or lifecycle.
  */
 const ACTION_COUNTING_INTENTS = new Set(['play_card', 'set_trap', 'eval_function', 'force_eval']);
 const MAX_ACTIONS_PER_TURN = 2;
@@ -208,10 +208,6 @@ export class NerdiClashGame {
     // reason should say the game is over, not misreport the phase.
     if (this.state.winner || this.state.phase === Phase.gameOver) {
       return { ok: false, reason: 'game is over' };
-    }
-
-    if (intent === 'ready_inst') {
-      return { ok: true };
     }
 
     if (intent === 'draw_cards') {
@@ -594,7 +590,6 @@ export class NerdiClashGame {
               numericValue: c.numericValue,
               value: c.value,
             })),
-            availableVariables: [...player.availableVariables].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => c.id),
             variableUsagesLeft: player.variableUsagesLeft,
             baseFunctionUnlocked: player.baseFunctionUnlocked,
             hasUsedVariableThisConstruction: player.hasUsedVariableThisConstruction,
@@ -640,7 +635,6 @@ export class NerdiClashGame {
         delete playerData.deckFCC;
         delete playerData.deckNumber;
         delete playerData.deckAction;
-        delete playerData.availableVariables;
         // §16: trap content is hidden from non-owners — swap the exact card
         // id for a boolean so the UI can still show "trap armed".
         playerData.trapSet = typeof playerData.trapCardId === 'string' && playerData.trapCardId !== '';

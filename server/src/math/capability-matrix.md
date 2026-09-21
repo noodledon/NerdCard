@@ -8,7 +8,6 @@
 | derivative | math.js | GREEN | `math.derivative(node, var)` |
 | integrate | mathjs (polynomials) + hybrid (SymPy when USE_SYMPY=true) | YELLOW | mathjs fast-path integrates polynomials in the variable (incl. symbolic coefficients / constant denominators); non-polynomial input returns the stub and SymPy covers it when enabled |
 | limit | mathjs (polynomials) + hybrid (SymPy when USE_SYMPY=true) | YELLOW | mathjs fast-path evaluates polynomial limits by substitution at a finite approach point; non-polynomial or non-finite approach returns the stub and SymPy covers it when enabled |
-| continuityCheck | mathjs (pinned polynomial answer) + hybrid (SymPy when USE_SYMPY=true) | YELLOW | mathjs answers `true` iff the expression is a polynomial in the variable (always continuous over ℝ); other input returns a not-decidable `supported: false` stub — real continuity analysis stays SymPy-only |
 | simplify | math.js | GREEN | `math.simplify(node)` |
 | rationalize | math.js | GREEN | `math.rationalize(node)` |
 | symbolicEqual | math.js | GREEN | `math.symbolicEqual(nodeA, nodeB)` |

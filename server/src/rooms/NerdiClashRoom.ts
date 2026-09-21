@@ -166,8 +166,6 @@ export class NerdiClashRoom extends ColyseusRoom {
   }
 
   async dispatchIntent(client: HandlerClient, intent: string, payload: Record<string, unknown>): Promise<void> {
-    if (intent === 'ready_inst') return;
-
     const result = await this.runSerialized(async () =>
       this.game.dispatchIntent(client.sessionId, intent, payload));
     if (!result.ok) {

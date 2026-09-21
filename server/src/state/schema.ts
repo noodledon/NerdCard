@@ -205,16 +205,6 @@ export class PlayerSchema extends Schema {
   @type('number')
   handCount: number = 0;
 
-  /**
-   * PRIVATE owner resource. Only the owner sees which variables are available.
-   * (Anti-cheat: leaking this would reveal strategic options.)
-   */
-  @filter(function (this: PlayerSchema, client: ClientView, _value: CardSchema) {
-    return client.sessionId === this.sessionId;
-  })
-  @type([CardSchema])
-  availableVariables: ArraySchema<CardSchema> = new ArraySchema();
-
   @type('number')
   variableUsagesLeft: number = 10;
 
