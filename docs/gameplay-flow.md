@@ -86,6 +86,10 @@ Players alternate turns. Each turn has **4 phases**:
 │              │ 1 Action, or 2 Number cards). The server      │
 │              │ rejects any batch that doesn't total exactly  │
 │              │ 2 — no partial or over-draws.                │
+│              │ Turn timer: 15s — on expiry the server        │
+│              │ auto-draws for the absent player (house rule, │
+│              │ wave-15: keeps an AFK/disconnected seat from  │
+│              │ parking the match forever).                   │
 ├──────────────┼──────────────────────────────────────────────┤
 │ 2. PLAY      │ Active player performs up to 2 actions:      │
 │    PHASE     │  • Build/modify function with FCC cards       │
@@ -109,7 +113,7 @@ Players alternate turns. Each turn has **4 phases**:
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-**Turn timer**: 30 seconds for play phase. If you don't act, the server auto-advances.
+**Turn timers**: construction 60s (abandon), draw 15s (auto-draw), play 30s, defense 15s (both auto-pass). Resolution is untimed — it auto-advances within the same tick. The draw timer is a wave-15 house rule (the rulebook is silent on timing): on expiry the server draws up to 2 cards for the absent player in fixed deck order (fcc → number → action), respecting graveyard-reshuffle supply, then advances to play — so a stalled draw can no longer freeze the match or dodge the §8.5 stalling counters. It applies to disconnected seats too; the seat stays reclaimable while the match moves on.
 
 ---
 
@@ -363,6 +367,7 @@ VVCs are dealt at end of construction phase — 5 per player. They're not drawn 
 | Construction deadline with 1 submission | Submitter wins, `winReason: 'abandoned'` |
 | Simultaneous Force Eval plays | Turn player's effect resolves first; opponent's fizzles |
 | Card targets a destroyed board | Card fizzles, goes to graveyard |
+| Draw deadline expires | Server auto-draws up to 2 for the absent player (fixed deck order, supply-aware) and advances to play; emits `auto_draw` game_event |
 | Both players disconnect | Room stays alive 30s for reconnect; then disposes |
 | Killed client (no clean close) | Bridge heartbeat (~10s ping) terminates the dead socket on the next sweep; seat frees after ~2 intervals |
 | Seat reclaim | Requires the `reconnectToken` issued at join plus the prior `sessionId` — guessing the id alone gets `ROOM_FULL` |

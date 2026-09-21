@@ -1392,3 +1392,96 @@ not a server bug; arming a ≥2-var undefined-eval expression
   regression.
 - `qa-runner.mjs` remains manual smoke tooling — the authoritative
   checks live in `npm test` + the wave14-final probes.
+
+## Wave 15 — Draw-Phase Deadline + Auto-Draw: final QA + closeout
+
+Closeout gate run on `main`. Wave shipped as a single-lane implementation
+(server + client + tests), verified by the T3 gate below.
+
+### What shipped
+
+- **Draw-phase deadline + server auto-draw.** The draw step was the only
+  interactive phase with no deadline — `deadlineFor` returned 0, so a
+  connected-AFK or disconnected-seated active player stalled the match
+  forever: no `draw_cards` → the turn never ends → `settleTurnEnd` never
+  runs → the §8.5 stalling counters can't fire either (they tick only on
+  turn end). Parking in draw was an unendable-match exploit. Now
+  `DRAW_MS = 15_000` (house rule — the rulebook is silent on timing;
+  matches the defense window) and a `NerdiClashGame.tick` intercept ahead
+  of `phaseController.tick` (same pattern as the pending-attack intercept;
+  PhaseFSM stays pure) runs `autoDrawForDeadline`: up to 2 cards in fixed
+  deck order fcc→number→action, bounded by `drawSupplyFor` (pile +
+  same-deckType non-Anchor graveyard — the same math as the `draw_cards`
+  preflight, now a shared helper), then `finalizeDraw` → play. Fires for
+  disconnected seats too — the live player isn't held hostage and the seat
+  stays reclaimable. Emits `game_event auto_draw {decks, reason:'deadline'}`
+  alongside the usual per-deck `draw_cards` events. No `settleTurnEnd` in
+  the intercept — turn bookkeeping still runs once at play end; no
+  `runCheckWin` — drawing can't resolve a win. Both transports get it free
+  (NerdiClashRoom and JsonBridge both drive `game.tick()`).
+- **Client**: code-built "auto-draw in Ns" label on the DeckButtons row
+  (`game.gd`, gated on `phase == "draw" && turnDeadline > 0` — invisible
+  against a pre-wave-15 server); `auto_drawn` signal in ConnectionManager
+  surfaces a transient "draw timed out" hint for both seats.
+
+### Verification gate
+
+- `npm run typecheck` — clean.
+- `npm test` — **649 passed / 3 skipped** (46 files; skips are the live
+  SymPy-service tests). New: `rooms/draw-deadline.test.ts` (7 tests —
+  deadline stamp, auto-draw-2, partial/zero supply, pre-deadline no-fire,
+  manual-draw disarm, disconnected seat, §8.5 re-engagement, resolution
+  stays untimed); three stale assertions updated where they pinned
+  draw-is-untimed (`fsm.test.ts` deadline matrix + construction gate,
+  `stalling-force-eval.test.ts` draw-immunity — that test now proves the
+  exploit is closed).
+- `npm run test:coverage` — **91.37% lines / 91.37% stmts / 89.6% funcs /
+  82.93% branch**, above the v8 floor (90/90/89/82). One coverage-mode run
+  flaked two `json-bridge.test.ts` `waitFor(3000)` timeouts under
+  instrumentation; both pass standalone and on re-run — timing jitter, not
+  a behavior change (no test parks in draw past 15s wall-clock).
+- Headless client — `timeout 15 $GODOT --headless --path client/`: no
+  SCRIPT ERROR / Compile Error / node not found.
+
+### Live bridge probes (evidence: `.sisyphus/evidence/wave15-final-probes.log`)
+
+`server/probe-w15-t3.mjs` (gitignored) against a real `tsx src/index.ts`
+bridge on `BRIDGE_PORT=2598`; every wait targets a specific message type.
+**All 15 checks passed** (~123s):
+
+- **S1 auto-draw over the wire** — 2 clients build, the active player sends
+  nothing: snapshot shows a ~15s `turnDeadline` in draw, `auto_draw`
+  `game_event` fires `{decks:[{deck:'fcc',count:2}], reason:'deadline'}`
+  with the absent drawer as actor, phase advances to play, hand 5→7, and
+  the opponent's privacy-filtered `handCount` agrees.
+- **S2 disconnected-seat draw** — drawer socket closed mid-draw: the step
+  still auto-resolves on deadline (opponent sees play + handCount 7),
+  `auto_draw` reaches the live client, and `sessionId`+`reconnectToken`
+  reclaims the seat afterwards.
+- **S3 manual-draw regression** — split `draw_cards` (1 action + 1 number)
+  acks and lands in play; no `auto_draw` fires.
+- **S4 termination stack** — both clients fully idle: turns now cycle
+  (auto-draw → play auto-pass → settle), `consecutive_no_eval_turns`
+  reaches 1 then 2 in live snapshots — the §8.5 machinery re-engages
+  instead of the match freezing in draw. (Cap behavior at 5/20 remains
+  vitest-covered; driving 20 turns live is unnecessary.)
+
+### Docs
+
+- `docs/gameplay-flow.md` — draw-phase box gains the 15s timer row; §6
+  turn-timer line rewritten as the full deadline table (construction 60s /
+  draw 15s auto-draw / play 30s / defense 15s, resolution untimed) with
+  the auto-draw house rule; §14 edge-cases table gains the draw-deadline
+  row.
+- `AGENTS.md` — new "every interactive phase is timed" architecture bullet
+  (intercept pattern, `autoDrawForDeadline`/`drawSupplyFor`, `auto_draw`
+  event, disconnected-seat semantics); test count 641→649.
+- `teach.zh.md` — §2 deadline line updated (the AFK-draw 缺口 is closed).
+
+### Open issues
+
+- None new. The last documented live-play hole (AFK draw stalls the match)
+  is closed — every interactive phase now has a server-side deadline.
+- `eval_function`'s undefined-eval site remains vitest-only on the wire
+  (carried from wave 14 — needs a drawn Evaluate card; deck luck).
+- `qa-runner.mjs` remains manual smoke tooling.
