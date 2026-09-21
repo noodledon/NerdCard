@@ -1485,3 +1485,67 @@ bridge on `BRIDGE_PORT=2598`; every wait targets a specific message type.
 - `eval_function`'s undefined-eval site remains vitest-only on the wire
   (carried from wave 14 — needs a drawn Evaluate card; deck luck).
 - `qa-runner.mjs` remains manual smoke tooling.
+
+## Wave 16 — Dead-Surface Audit + VI Strike Reachability: closeout
+
+Feature-usage audit followed by a three-lane fix pass (server dead surface,
+catalog/engine dead code, client VI targeting UI).
+
+### Audit findings → dispositions
+
+| Finding | Disposition |
+|---|---|
+| VI `derivative`/`limit` `opp_board` arsenal server-built but unreachable from the client (mode unwinnable by attack through the UI) | **Fixed** — client targeting bar (below) |
+| `availableVariables` schema field never populated (always `[]`) | **Removed** — `schema.ts`, `logic/types.ts`, snapshot code, tests |
+| Six dead `ServerMessage` schemas (`PhaseChange`/`CardDrawn`/`BoardBuilt`/`EvalResult`/`TrapTriggered`/`LeftRoom`) — bridge emits raw literals + `game_event` envelopes | **Removed** from `messages.ts` |
+| `ready_inst` vestigial intent (server no-op + bridge ack + Colyseus handler) | **Removed** — wire now rejects it `UNKNOWN_TYPE` (regression test repurposed) |
+| `PlayCardSchema` target kinds `'card'`/`'global'` — never routed | **Removed** from the enum |
+| `LimitCommand.approach` payload param — nothing could supply it (always 0) | **Removed** — literal `0` at the engine call; catalog `effectParams.approach` dropped |
+| Shield `expiresNextTurn`, force_eval `triggeredBy*` bounds, martial `requires: right_triangle_board` — unread catalog metadata | **Removed** from `card-catalog.json` |
+| `continuityCheck` engine method — zero callers (no continuity card) | **Removed** from interface + mathjs/sympy/hybrid engines + stubs; `capability-matrix.md` updated |
+| `boundFactor*` snapshot fields — client-unread but live server bookkeeping | Kept (real state, harmless on the wire) |
+| `handlers.ts` local `TargetKind`/`readTarget` `'card'`/`'global'` | Kept — unreachable behind Zod rejection |
+| `EffectType` enum `'continuity'` | Kept — catalog-level marker for the deferred card |
+| Colyseus :2567 + `handlers.ts` | Kept — documented legacy/dev transport |
+| integral/limit math.js poly-only fizzle | Kept — SymPy opt-in is documented |
+| `game_event` types beyond `rematch`/`auto_draw` | Kept — informational by design |
+| Number cards as bound-factor-only | Kept — by design (single consumer: attack plays) |
+
+### Client: VI strike targeting
+
+`game.gd` (+263/−7): in `variable_isolation` only, clicking `derivative` or
+`limit` opens a code-built targeting bar (`_vi_target_bar`, parked above
+`HandVBox`, defense-banner idiom) with a two-step pick — board (own
+`self_board` + opponent `opp_board` buttons labeled with expression + id),
+then surviving `variable` when the target has ≥2 distinct vars
+(`_expression_variables` — all non-reserved identifiers; the composition
+helper is now a wrapper over it). Sends `play_card {cardId,
+target:{kind,id}, variable?}`. Cancels on re-click/phase-change; non-VI
+modes keep the `self_board` fallthrough. Fallthrough comment now names
+`addBoard`/`artifactTheorem` as intended citizens.
+
+### Verification
+
+- `npm run typecheck` clean; `npm test` **647 passed / 3 skipped** (−2 = the
+  removed `continuityCheck` cases; zero test-case loss otherwise — all
+  updates in place). Coverage **91.41/89.84/82.99** — above the floor.
+- Headless Godot clean.
+- **Live VI playtest (testkit, two real clients, room `vi-audit`):** p1
+  clicked `derivative` → targeting bar listed `"You: x*y + t"` /
+  `"Opponent: x*z + w"` → picked opponent board → picked `x` → server
+  applied `d/dx(x*z + w) = z`, p2's board collapsed to one var, and the
+  isolation countdown engaged (`variable_isolation_timers: {json-2: 3}`).
+  The mode's only kill path is now reachable through the UI.
+
+### Docs
+
+- `AGENTS.md` — VI bullet gains the targeting-bar flow; SymPy list drops
+  `continuityCheck`; test count 649→647.
+- `README.md` — drops `continuity` from SymPy capability lists and
+  `ready_inst` from the intent list.
+- `teach.zh.md` (untracked) — `availableVariables` lines removed.
+
+### Open issues
+
+- None new. `sympy-service/` retains a `/continuity` endpoint that no
+  engine calls (dead service surface for a deferred feature).
