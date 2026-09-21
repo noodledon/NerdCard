@@ -25,6 +25,13 @@ export type Phase = (typeof Phase)[keyof typeof Phase];
 export const PLAY_MS = 30_000;
 export const DEFENSE_MS = 15_000;
 export const CONSTRUCTION_MS = 60_000;
+/**
+ * House rule (the rulebook is silent on timing): the draw step gets the
+ * defense window's 15s. On expiry the room auto-draws for the absent player
+ * — without a deadline a connected-AFK or disconnected-seated player stalls
+ * the match forever, since stalling counters only tick on turn end.
+ */
+export const DRAW_MS = 15_000;
 
 /**
  * §8.5 stalling bounds (locked constraint): the consecutive counter trips at
@@ -78,6 +85,8 @@ function deadlineFor(phase: Phase, now: number): number {
       return now + PLAY_MS;
     case Phase.defense:
       return now + DEFENSE_MS;
+    case Phase.draw:
+      return now + DRAW_MS;
     default:
       return 0;
   }

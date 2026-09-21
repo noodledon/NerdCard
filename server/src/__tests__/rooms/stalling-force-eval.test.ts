@@ -169,7 +169,7 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
     expect(game.state.global_no_eval_turns).toBe(8);
   });
 
-  it('never fires outside the play loop (construction / draw are immune)', async () => {
+  it('never fires from a phase tick alone — construction is immune; draw auto-advances into a turn end', async () => {
     const game = new NerdiClashGame();
     game.addPlayer('p1', 'Player One');
     game.addPlayer('p2', 'Player Two');
@@ -182,7 +182,10 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
     expect(game.state.phase).toBe(Phase.gameOver);
     expect(events.filter((event) => event.event === 'force_eval')).toEqual([]);
 
-    // Draw phase carries no deadline (turnDeadline = 0), so tick is a no-op.
+    // Wave-15: draw carries a deadline now — the step auto-resolves for an
+    // absent player and the turn ends normally, so the §8.5 stack engages on
+    // that turn end (the old draw-park exploit is closed). At (4, 4) the
+    // next no-eval turn-end trips the consecutive cap.
     const drawGame = new NerdiClashGame();
     drawGame.addPlayer('p1', 'Player One');
     drawGame.addPlayer('p2', 'Player Two');
@@ -191,9 +194,13 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
     await dispatch(drawGame, 'p2', 'build_function', { boardId: boardIdFor(drawGame, 'p2'), expression: 'x^2' });
     expect(drawGame.state.phase).toBe(Phase.draw);
     const drawEvents = collectEvents(drawGame);
-    setCounters(drawGame, 4, 19);
-    drawGame.tick(Date.now() + 120_000);
-    expect(drawGame.state.phase).toBe(Phase.draw);
+    setCounters(drawGame, 4, 4);
+    // The draw deadline itself only auto-draws — no showdown mid-phase.
+    drawGame.tick(drawGame.state.turnDeadline + 1);
+    expect(drawGame.state.phase).toBe(Phase.play);
     expect(drawEvents.filter((event) => event.event === 'force_eval')).toEqual([]);
+    // The play deadline's auto-pass settles the turn → counter 5 → fires.
+    drawGame.tick(drawGame.state.turnDeadline + 1);
+    expect(drawEvents.filter((event) => event.event === 'force_eval')).toHaveLength(1);
   });
 });

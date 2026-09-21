@@ -157,6 +157,20 @@ export class NerdiClashGame {
       this.runCheckWin();
       return;
     }
+    // A draw deadline that elapses without draw_cards resolves the step for
+    // the absent player — otherwise a connected-AFK or disconnected-seated
+    // active player stalls the match forever (the turn never ends, so even
+    // the §8.5 stalling counters can't fire). Like the pending-attack
+    // intercept this must run BEFORE phaseController.tick: the FSM's default
+    // case would just clear the deadline, and the FSM can't draw cards.
+    if (
+      previousPhase === Phase.draw
+      && this.state.turnDeadline > 0
+      && now >= this.state.turnDeadline
+    ) {
+      this.autoDrawForDeadline(this.state.currentTurnPlayerId);
+      return;
+    }
     const fsmEvents = this.phaseController.tick(now);
     const phase = this.phaseController.phase;
     if ((previousPhase === Phase.play || previousPhase === Phase.defense) && phase === Phase.resolution) {
@@ -223,24 +237,12 @@ export class NerdiClashGame {
       // Aggregate per deck first: duplicate-deck choices ({fcc:1},{fcc:1})
       // share one pile, so per-choice checks would undercount.
       const drawingPlayer = this.state.players.get(sessionId);
-      const needed = new Map<string, number>();
+      const needed = new Map<'fcc' | 'number' | 'action', number>();
       for (const choice of choices) {
         needed.set(choice.deck, (needed.get(choice.deck) ?? 0) + choice.count);
       }
       for (const [deck, count] of needed) {
-        const pile = deck === 'fcc'
-          ? drawingPlayer?.deckFCC
-          : deck === 'number'
-            ? drawingPlayer?.deckNumber
-            : drawingPlayer?.deckAction;
-        // Mirrors DrawCommand's graveyard accepts-rule: only same-deckType
-        // non-Anchor cards reshuffle into a starved pile.
-        const recyclable = drawingPlayer
-          ? [...drawingPlayer.discardGraveyard].filter(
-            (card) => card?.deckType === deck && card?.subtype !== 'Anchor',
-          ).length
-          : 0;
-        if ((pile?.length ?? 0) + recyclable < count) {
+        if (this.drawSupplyFor(drawingPlayer, deck) < count) {
           return { ok: false, reason: `deck ${deck} cannot supply ${count} card(s)` };
         }
       }
@@ -337,6 +339,62 @@ export class NerdiClashGame {
       return result.then((resolved) => this.applyPostPlayProcessing(resolved, intent, payload, sessionId));
     }
     return this.applyPostPlayProcessing(result, intent, payload, sessionId);
+  }
+
+  /**
+   * Cards a deck can supply right now: pile length plus the graveyard cards
+   * DrawCommand's accepts-rule could reshuffle in (same deckType, non-Anchor).
+   * Shared by the draw_cards preflight and the draw-deadline auto-draw.
+   */
+  private drawSupplyFor(
+    player: PlayerSchema | undefined,
+    deck: 'fcc' | 'number' | 'action',
+  ): number {
+    const pile = deck === 'fcc'
+      ? player?.deckFCC
+      : deck === 'number'
+        ? player?.deckNumber
+        : player?.deckAction;
+    const recyclable = player
+      ? [...player.discardGraveyard].filter(
+        (card) => card?.deckType === deck && card?.subtype !== 'Anchor',
+      ).length
+      : 0;
+    return (pile?.length ?? 0) + recyclable;
+  }
+
+  /**
+   * Draw-deadline resolution: the absent active player still draws — take up
+   * to 2 cards in fixed deck order (the house default is deterministic and
+   * supply-bound), then advance draw→play so the normal turn cadence (play
+   * deadline → settleTurnEnd → §8.5 counters) resumes. Runs for disconnected
+   * seats too — the seat stays reclaimable while the match moves on.
+   */
+  private autoDrawForDeadline(playerId: string): void {
+    const player = this.state.players.get(playerId);
+    const decks: Array<{ deck: 'fcc' | 'number' | 'action'; count: number }> = [];
+    let needed = 2;
+    if (player) {
+      for (const deck of ['fcc', 'number', 'action'] as const) {
+        if (needed <= 0) break;
+        const take = Math.min(needed, this.drawSupplyFor(player, deck));
+        if (take > 0) {
+          decks.push({ deck, count: take });
+          needed -= take;
+        }
+      }
+      for (const choice of decks) {
+        const result = this.dispatchCommand({
+          intent: 'draw',
+          payload: { playerId, deck: choice.deck, count: choice.count },
+        });
+        // DrawCommand is synchronous and the supply was preflighted, so a
+        // failure here shouldn't happen — but never strand the phase on one.
+        if (result instanceof Promise || !result.ok) break;
+      }
+    }
+    this.emitGameEvent('auto_draw', playerId, { decks, reason: 'deadline' });
+    this.finalizeDraw(playerId);
   }
 
   private finalizeDraw(sessionId: string): CommandResult {

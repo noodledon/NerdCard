@@ -3,6 +3,7 @@ import {
   CONSTRUCTION_MS,
   createFSMState,
   DEFENSE_MS,
+  DRAW_MS,
   legalTransitions,
   onEvalTurn,
   onNoEvalTurn,
@@ -78,10 +79,12 @@ describe('phase deadlines', () => {
     expect(PLAY_MS).toBe(30_000);
     expect(DEFENSE_MS).toBe(15_000);
     expect(CONSTRUCTION_MS).toBe(60_000);
+    expect(DRAW_MS).toBe(15_000);
   });
 
   it.each([
     [Phase.waiting, Phase.construction, CONSTRUCTION_MS],
+    [Phase.construction, Phase.draw, DRAW_MS],
     [Phase.draw, Phase.play, PLAY_MS],
     [Phase.play, Phase.defense, DEFENSE_MS],
   ] as Array<[Phase, Phase, number]>)('%s→%s sets turnDeadline = now + %s', (from, target, expectedMs) => {
@@ -91,13 +94,15 @@ describe('phase deadlines', () => {
     expect(state.turnDeadline).toBe(now + expectedMs);
   });
 
-  it('clears the deadline entering untimed phases and gameOver', () => {
+  it('clears the deadline entering resolution and gameOver; draw is timed', () => {
     const now = 5_000_000;
     const { fsm, state } = fsmIn(Phase.defense);
     expect(fsm.requestTransition(Phase.resolution, now).ok).toBe(true);
     expect(state.turnDeadline).toBe(0);
+    // Wave-15: draw carries DRAW_MS — entering it stamps a deadline like
+    // play/defense/construction. Only resolution and gameOver are untimed.
     expect(fsm.requestTransition(Phase.draw, now).ok).toBe(true);
-    expect(state.turnDeadline).toBe(0);
+    expect(state.turnDeadline).toBe(now + DRAW_MS);
 
     const over = fsmIn(Phase.play);
     expect(over.fsm.requestTransition(Phase.gameOver, now).ok).toBe(true);
@@ -165,7 +170,7 @@ describe('submitBuildFunction both-submitted gate', () => {
 
     expect(submitBuildFunction(state, 'p2', { expression: 'x + 1', domain: 'poly' }, now)).toEqual({ ok: true });
     expect(state.phase).toBe(Phase.draw);
-    expect(state.turnDeadline).toBe(0); // draw is untimed
+    expect(state.turnDeadline).toBe(now + DRAW_MS); // draw is timed (wave-15)
     expect(state.lastPhaseChangeAt).toBe(now);
   });
 
