@@ -48,6 +48,11 @@ signal error(code: String, message: String)
 ## Emitted on a game_event 'rematch' whose actorId is the opponent's — our
 ## own vote is already reflected by the Rematch button's waiting state.
 signal rematch_offered(actor_id: String)
+
+## Emitted on a game_event 'auto_draw' — the server resolved an absent
+## player's draw on the 15s draw deadline (wave-15). Actor is the seat that
+## got auto-drawn (ours or the opponent's); snapshots carry the new hand.
+signal auto_drawn(actor_id: String)
 ## Carries the rooms array of a room_list reply (see send_list_rooms).
 signal room_listed(rooms: Array)
 ## Emitted when the bridge answers our leave_room with left_room — the
@@ -268,10 +273,14 @@ func _on_ws_message(data: Dictionary) -> void:
 		"game_event":
 			## Rematch votes ride the event stream only — snapshots never
 			## carry them (json-bridge voteRematch), so the opponent's vote
-			## is surfaced here as a notice. Other game_events stay
-			## informational; snapshots carry everything else.
-			if String(data.get("event", "")) == "rematch" and String(data.get("actorId", "")) != GameModel.local_session_id:
+			## is surfaced here as a notice. auto_draw (wave-15) is likewise
+			## event-only. Other game_events stay informational; snapshots
+			## carry everything else.
+			var event_name: String = String(data.get("event", ""))
+			if event_name == "rematch" and String(data.get("actorId", "")) != GameModel.local_session_id:
 				emit_signal("rematch_offered", String(data.get("actorId", "")))
+			elif event_name == "auto_draw":
+				emit_signal("auto_drawn", String(data.get("actorId", "")))
 		"room_list":
 			emit_signal("room_listed", data.get("rooms", []))
 		"left_room":

@@ -41,6 +41,7 @@ extends Node2D
 @onready var draw_number_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawNumberButton
 @onready var draw_action_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawActionButton
 @onready var deck_count_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DeckCountLabel
+@onready var deck_buttons: HBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons
 
 @onready var end_turn_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EndTurnButton
 @onready var evaluate_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EvaluateButton
@@ -206,6 +207,13 @@ var _hp_delta_tweens: Dictionary = {}  # Label -> Tween (active fade)
 var _prev_hp10_local: Variant = null
 var _prev_hp10_opponent: Variant = null
 
+## Draw-step countdown on the DeckButtons row, code-built in _ready (same
+## convention as the defense banner — game.tscn untouched). Wave-15: the
+## server stamps a 15s turnDeadline on draw and auto-draws for an absent
+## player; the label shows only while that deadline is armed (it stays 0 on
+## a pre-deadline server, so this is invisible there).
+var _draw_countdown_label: Label
+
 ## Active phase-flash tween on TurnPhaseLabel (see PHASE_FLASH_* above).
 var _phase_flash_tween: Tween = null
 
@@ -240,6 +248,7 @@ func _ready() -> void:
 	ConnectionManager.connect("rematch_offered", Callable(self, "_on_rematch_offered"))
 	ConnectionManager.connect("room_listed", Callable(self, "_on_room_listed"))
 	ConnectionManager.connect("room_left", Callable(self, "_on_room_left"))
+	ConnectionManager.connect("auto_drawn", Callable(self, "_on_auto_drawn"))
 	_build_defense_banner()
 	_build_room_field()
 	_build_room_browser()
@@ -249,6 +258,7 @@ func _ready() -> void:
 	_build_isolation_badges()
 	_build_hp_delta_labels()
 	_build_rematch_button()
+	_build_draw_countdown()
 	_render_from_model()
 
 
@@ -321,6 +331,26 @@ func _build_mode_badge() -> void:
 ## Wire GameMode → display label; unknown values pass through verbatim.
 func _mode_label(mode: String) -> String:
 	return String(MODE_LABELS.get(mode, mode))
+
+
+## Draw-deadline countdown appended to the DeckButtons row. _process ticks
+## the text while draw is armed; render/phase changes only gate visibility.
+func _build_draw_countdown() -> void:
+	_draw_countdown_label = Label.new()
+	_draw_countdown_label.add_theme_color_override("font_color", TEXT_DIM)
+	_draw_countdown_label.add_theme_font_size_override("font_size", 14)
+	_draw_countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_draw_countdown_label.visible = false
+	deck_buttons.add_child(_draw_countdown_label)
+
+
+## The server resolved an absent player's draw on the 15s deadline (wave-15
+## auto_draw game_event). Transient hint only — snapshots carry the hand.
+func _on_auto_drawn(actor_id: String) -> void:
+	if actor_id == GameModel.local_session_id:
+		_show_error("", "Draw timed out — the server drew for you")
+	else:
+		_show_error("", "Opponent's draw timed out — auto-drawn")
 
 
 ## One "isolated: N turns left" readout per player, parked inside the
@@ -924,15 +954,21 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 	_rematch_button.text = "Waiting for opponent…" if _rematch_voted else "Rematch"
 
 
-## Updates the construction countdown and the defense banner every frame
-## while those phases are active. turnDeadline is a server Unix-ms timestamp;
-## remaining seconds are derived against the local clock and floored at zero.
+## Updates the construction countdown, the defense banner, and the draw
+## countdown every frame while those phases are active. turnDeadline is a
+## server Unix-ms timestamp; remaining seconds are derived against the local
+## clock and floored at zero. Draw only shows while a deadline is armed
+## (turnDeadline > 0) — a pre-wave-15 server leaves it 0 and the label hides.
 func _process(_delta: float) -> void:
 	var phase: String = String(GameModel.state.get("phase", ""))
 	if phase == "construction":
 		construction_countdown.text = "%ds" % _deadline_seconds_left()
 	elif phase == "defense" and _defense_label != null:
 		_defense_label.text = _defense_banner_text()
+	var draw_armed: bool = phase == "draw" and float(GameModel.state.get("turnDeadline", 0)) > 0.0
+	_draw_countdown_label.visible = draw_armed
+	if draw_armed:
+		_draw_countdown_label.text = "auto-draw in %ds" % _deadline_seconds_left()
 
 
 ## Snapshot-root `mode` → "Mode: X" badge on the phase row; hidden before
