@@ -61,6 +61,12 @@ signal room_listed(rooms: Array)
 ## next Connect is a deliberate fresh join, never a surprise reclaim.
 signal room_left()
 
+## Emitted for EVERY game_event the bridge relays — event name, acting
+## seat, and the raw details dict — so the match feed can narrate plays
+## the dedicated signals don't cover. The specific signals above
+## (rematch_offered/auto_drawn) still fire on top of this one.
+signal match_event(event: String, actor_id: String, details: Dictionary)
+
 const RawWsClientScript = preload("res://scripts/raw-ws-client.gd")
 
 ## Delay before the single auto-retry after a drop — gives the bridge a
@@ -274,13 +280,18 @@ func _on_ws_message(data: Dictionary) -> void:
 			## Rematch votes ride the event stream only — snapshots never
 			## carry them (json-bridge voteRematch), so the opponent's vote
 			## is surfaced here as a notice. auto_draw (wave-15) is likewise
-			## event-only. Other game_events stay informational; snapshots
-			## carry everything else.
+			## event-only. match_event fans EVERY game_event out to the
+			## match feed first; the dedicated signals stay for the UI that
+			## reacts to them.
 			var event_name: String = String(data.get("event", ""))
-			if event_name == "rematch" and String(data.get("actorId", "")) != GameModel.local_session_id:
-				emit_signal("rematch_offered", String(data.get("actorId", "")))
+			var actor_id: String = String(data.get("actorId", ""))
+			var raw_details: Variant = data.get("details", {})
+			var event_details: Dictionary = raw_details if raw_details is Dictionary else {}
+			emit_signal("match_event", event_name, actor_id, event_details)
+			if event_name == "rematch" and actor_id != GameModel.local_session_id:
+				emit_signal("rematch_offered", actor_id)
 			elif event_name == "auto_draw":
-				emit_signal("auto_drawn", String(data.get("actorId", "")))
+				emit_signal("auto_drawn", actor_id)
 		"room_list":
 			emit_signal("room_listed", data.get("rooms", []))
 		"left_room":

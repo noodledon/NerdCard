@@ -241,23 +241,30 @@ var _opponent_wants_rematch: bool = false
 ## before the next snapshot does not re-enable an in-flight button.
 var _pending_build_board_ids: Dictionary = {}
 
-## VI strike targeting bar (variable_isolation mode only) — a code-built
-## PanelContainer parked just above HandVBox, same convention as the
-## defense banner. In VI, derivative/limit may strike an OPPONENT board
-## (server modes.ts offensiveTargeting overlay) with `variable` picking the
-## surviving variable, so the click opens a two-step pick (board, then
-## variable) here instead of the self_board fallthrough.
-var _vi_target_bar: PanelContainer
-var _vi_target_label: Label
-var _vi_target_options: HBoxContainer
-## Strike-in-flight state: the clicked card, its cardType (feeds the
-## label's keep/strip wording), the picked board target ({} while still on
-## the board step), and a signature of the rendered board buttons so a
-## 10 Hz snapshot rebuilds them only when the candidate set changed.
-var _vi_strike_card_id: String = ""
-var _vi_strike_card_type: String = ""
-var _vi_strike_target: Dictionary = {}
-var _vi_board_pick_sig: String = ""
+## Targeting bar — a mode-agnostic multi-step pick (board(s), then
+## variable) code-built just above HandVBox, same convention as the
+## defense banner. Two flows share it:
+##  * "vi_strike" (variable_isolation mode only): derivative/limit may
+##    strike an OPPONENT board (server modes.ts offensiveTargeting
+##    overlay) — one board pick over every active board on the table,
+##    then `variable` picks the surviving variable.
+##  * "composition" (any mode): two board picks over OUR OWN active
+##    boards — outer first, then inner — then the outer board's variable.
+var _target_bar: PanelContainer
+var _target_label: Label
+var _target_options: HBoxContainer
+## Pick-in-flight state: the flow ("", "vi_strike", or "composition"), the
+## clicked card, its cardType (feeds the label's keep/strip wording), the
+## picked board candidates (_target_outer is the VI strike target / the
+## composition outer board, _target_inner the composition inner — {} while
+## that step is unmade), and a signature of the rendered board buttons so
+## a 10 Hz snapshot rebuilds them only when the candidate set changed.
+var _target_flow: String = ""
+var _target_card_id: String = ""
+var _target_card_type: String = ""
+var _target_outer: Dictionary = {}
+var _target_inner: Dictionary = {}
+var _target_pick_sig: String = ""
 
 
 func _ready() -> void:
@@ -268,6 +275,7 @@ func _ready() -> void:
 	ConnectionManager.connect("room_listed", Callable(self, "_on_room_listed"))
 	ConnectionManager.connect("room_left", Callable(self, "_on_room_left"))
 	ConnectionManager.connect("auto_drawn", Callable(self, "_on_auto_drawn"))
+	ConnectionManager.connect("match_event", Callable(self, "_on_match_event"))
 	_build_defense_banner()
 	_build_room_field()
 	_build_room_browser()
@@ -278,7 +286,7 @@ func _ready() -> void:
 	_build_hp_delta_labels()
 	_build_rematch_button()
 	_build_draw_countdown()
-	_build_vi_target_bar()
+	_build_target_bar()
 	_render_from_model()
 
 
@@ -371,6 +379,96 @@ func _on_auto_drawn(actor_id: String) -> void:
 		_show_error("", "Draw timed out — the server drew for you")
 	else:
 		_show_error("", "Opponent's draw timed out — auto-drawn")
+
+
+## Card display name for a game_event's details dict: the server's cardName
+## when the event carries one (parallel server change adds it to fizzle),
+## else the catalog-name fallback keyed on cardId/vvcCardId (the same map
+## CardButton uses for hand cards), else "" — the caller picks the generic.
+func _event_card_name(details: Dictionary) -> String:
+	var raw_name: Variant = details.get("cardName", "")
+	var card_name: String = String(raw_name) if raw_name != null else ""
+	if card_name != "":
+		return card_name
+	var card_id: String = String(details.get("cardId", ""))
+	if card_id == "":
+		card_id = String(details.get("vvcCardId", ""))
+	if card_id != "":
+		return String(CardButtonScript.CARD_NAMES.get(card_id, card_id))
+	return ""
+
+
+## Match-event feed (T2): every game_event the bridge relays lands here and
+## gets one terse banner line. Pure string formatting — the client stays
+## dumb. game_over / rematch / auto_draw / defense_resumed already have
+## dedicated handling (overlay, rematch_offered, auto_drawn), so they get
+## no feed line; unknown future events also show nothing (forward-compat).
+func _on_match_event(event: String, actor_id: String, details: Dictionary) -> void:
+	var is_local: bool = actor_id == GameModel.local_session_id
+	var actor: String = "You" if is_local else "Opponent"
+	var card_name: String = _event_card_name(details)
+	var line: String = ""
+	match event:
+		"fizzle":
+			var reason: String = String(details.get("reason", "")).replace("_", " ")
+			## Fizzles with no card to name (e.g. an eval whose board died)
+			## fall back to the routed intent that produced them.
+			var what: String = card_name
+			if what == "":
+				var source: String = String(details.get("source", "")).replace("_", " ")
+				what = "The %s" % source if source != "" else "A play"
+			line = "%s fizzled" % what
+			if reason != "":
+				line += " (%s)" % reason
+		"play_card":
+			line = "%s played %s" % [actor, card_name if card_name != "" else "a card"]
+		"attack_resolved":
+			var damage: float = float(details.get("damage10", 0)) / 10.0
+			line = "Attack resolved: −%.1f HP" % damage
+			if bool(details.get("artifactHalved", false)):
+				line += " · halved by ward"
+		"eval_function":
+			if bool(details.get("boardDestroyed", false)):
+				line = "%s evaluated — board destroyed" % actor
+			elif details.has("hpGain10"):
+				line = "%s evaluated a board (+%.1f HP)" % [actor, float(details.get("hpGain10", 0)) / 10.0]
+			else:
+				line = "%s evaluated a board" % actor
+		"force_eval":
+			if String(details.get("trigger", "")) == "stalling":
+				var counter: String = String(details.get("counter", ""))
+				line = "Stalling force-eval" + (" — %s limit reached" % counter if counter != "" else "")
+			else:
+				line = "%s forced a showdown" % actor
+		"trap_triggered":
+			var countered: String = String(details.get("countered", "")).replace("_", " ")
+			line = "%s trap countered %s" % [
+				"Your" if is_local else "Opponent's",
+				countered if countered != "" else "the play",
+			]
+		"trap_set":
+			## No card identity in details — trap contents stay private.
+			line = "%s set a trap" % actor
+		"play_defense":
+			line = "%s defended" % actor
+			if card_name != "":
+				line += " with %s" % card_name
+		"build_function":
+			line = "%s built a function" % actor
+		"draw_cards":
+			var raw_ids: Variant = details.get("cardIds", [])
+			var drawn_count: int = raw_ids.size() if raw_ids is Array else 0
+			line = "%s drew %d card%s" % [actor, drawn_count, "" if drawn_count == 1 else "s"] if drawn_count > 0 else "%s drew cards" % actor
+			var deck_name: String = String(details.get("deck", ""))
+			if deck_name != "":
+				line += " (%s)" % deck_name
+		"end_turn":
+			## Your own turn end is obvious from the phase flip — only the
+			## opponent's is worth a feed line.
+			if not is_local:
+				line = "Opponent ended their turn"
+	if line != "":
+		_show_error("", line)
 
 
 ## One "isolated: N turns left" readout per player, parked inside the
@@ -599,7 +697,7 @@ func _render_from_model() -> void:
 	_render_game_over(phase, state)
 	_render_mode_badge(state)
 	_render_isolation_badges(state, local_player, opponent_player)
-	_vi_update_targeting_bar(local_player)
+	_update_targeting_bar(local_player)
 
 
 ## Drops selection ids whose card has left the hand (consumed by a
@@ -641,8 +739,8 @@ func _first_active_matrix_board_id(player: Dictionary) -> String:
 
 
 ## Every distinct non-reserved identifier token in an expression, sorted —
-## the candidate survivor variables a VI strike picks between, and the pool
-## _expression_variable collapses to a single guess for composition plays.
+## the candidate variables a targeting-bar flow picks between (the survivor
+## of a VI strike, the substituted symbol of a composition).
 func _expression_variables(expression: String) -> Array:
 	var found: Dictionary = {}
 	var regex := RegEx.new()
@@ -654,18 +752,6 @@ func _expression_variables(expression: String) -> Array:
 	var variables: Array = found.keys()
 	variables.sort()
 	return variables
-
-
-## Best-effort variable name for a composition play: the distinct identifier
-## tokens in the expression minus RESERVED_EXPR_NAMES. v1 boards are
-## single-variable almost always, so the sole hit is the right symbol; zero
-## or several hits fall back to 'x' and the server still validates (an
-## ambiguous outer board is rejected with 'ambiguous variable — specify one').
-func _expression_variable(expression: String) -> String:
-	var variables: Array = _expression_variables(expression)
-	if variables.size() == 1:
-		return String(variables[0])
-	return "x"
 
 
 ## Number-deck cards (Prime/Irrational — anything carrying a numeric
@@ -921,14 +1007,14 @@ func _on_defense_pass_pressed() -> void:
 	ConnectionManager.send_intent("end_turn", {})
 
 
-## Builds the VI targeting bar once — a labeled PanelContainer with an
-## options row (board buttons on step 1, variable buttons on step 2) and
-## an explicit Cancel button. Parked just above HandVBox, next to the
-## cards being played.
-func _build_vi_target_bar() -> void:
-	_vi_target_bar = PanelContainer.new()
-	_vi_target_bar.name = "VITargetBar"
-	_vi_target_bar.visible = false
+## Builds the targeting bar once — a labeled PanelContainer with an
+## options row (board buttons on the board steps, variable buttons on the
+## variable step) and an explicit Cancel button. Parked just above
+## HandVBox, next to the cards being played.
+func _build_target_bar() -> void:
+	_target_bar = PanelContainer.new()
+	_target_bar.name = "TargetBar"
+	_target_bar.visible = false
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.137, 0.137, 0.227)
 	sb.set_corner_radius_all(8)
@@ -936,69 +1022,77 @@ func _build_vi_target_bar() -> void:
 	sb.border_width_left = 4
 	sb.border_color = PHASE_COLORS["play"]
 	sb.set_content_margin_all(10)
-	_vi_target_bar.add_theme_stylebox_override("panel", sb)
+	_target_bar.add_theme_stylebox_override("panel", sb)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	_vi_target_bar.add_child(row)
+	_target_bar.add_child(row)
 
-	_vi_target_label = Label.new()
-	_vi_target_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_vi_target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_vi_target_label.add_theme_font_size_override("font_size", 15)
-	_vi_target_label.add_theme_color_override("font_color", PHASE_COLORS["play"])
-	row.add_child(_vi_target_label)
+	_target_label = Label.new()
+	_target_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_target_label.add_theme_font_size_override("font_size", 15)
+	_target_label.add_theme_color_override("font_color", PHASE_COLORS["play"])
+	row.add_child(_target_label)
 
-	_vi_target_options = HBoxContainer.new()
-	_vi_target_options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vi_target_options.add_theme_constant_override("separation", 8)
-	row.add_child(_vi_target_options)
+	_target_options = HBoxContainer.new()
+	_target_options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_target_options.add_theme_constant_override("separation", 8)
+	row.add_child(_target_options)
 
 	var cancel_button := Button.new()
 	cancel_button.text = "Cancel"
-	cancel_button.pressed.connect(_vi_cancel_strike)
+	cancel_button.pressed.connect(_cancel_target_flow)
 	row.add_child(cancel_button)
 
-	main_vbox.add_child(_vi_target_bar)
-	main_vbox.move_child(_vi_target_bar, hand_vbox.get_index())
+	main_vbox.add_child(_target_bar)
+	main_vbox.move_child(_target_bar, hand_vbox.get_index())
 
 
-## Step 1 of the VI strike: list every active board on the table — own
-## boards as self_board, the opponent's as opp_board (public in snapshots).
-## Both are legal in VI; own-board strikes are just usually bad strategy.
-func _vi_begin_strike(card_id: String, card_type: String) -> void:
-	var candidates: Array = _vi_board_candidates()
-	if candidates.is_empty():
-		_show_error("", "No active boards to strike")
+## Opens the bar on its first board step for the given flow. Guards the
+## candidate count up front: a VI strike needs any one active board on
+## the table; composition needs two of OUR OWN active boards (the outer
+## pick can't double as the inner).
+func _begin_target_flow(flow: String, card_id: String, card_type: String) -> void:
+	var candidates: Array = _own_board_candidates() if flow == "composition" else _all_board_candidates()
+	var needed: int = 2 if flow == "composition" else 1
+	if candidates.size() < needed:
+		_show_error("", _flow_empty_hint(flow))
 		return
-	_vi_strike_card_id = card_id
-	_vi_strike_card_type = card_type
-	_vi_strike_target = {}
-	_vi_board_pick_sig = ""
-	_vi_target_bar.visible = true
-	_vi_show_board_pick(candidates)
+	_target_flow = flow
+	_target_card_id = card_id
+	_target_card_type = card_type
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	_target_bar.visible = true
+	_show_board_pick(candidates)
 
 
-func _vi_cancel_strike() -> void:
-	_vi_strike_card_id = ""
-	_vi_strike_card_type = ""
-	_vi_strike_target = {}
-	_vi_board_pick_sig = ""
-	if _vi_target_bar != null:
-		_vi_target_bar.visible = false
+func _cancel_target_flow() -> void:
+	_target_flow = ""
+	_target_card_id = ""
+	_target_card_type = ""
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	if _target_bar != null:
+		_target_bar.visible = false
 
 
-## Every active board as a strike candidate {kind, id, owner, expression}.
-func _vi_board_candidates() -> Array:
-	var candidates: Array = []
-	for board in GameModel.local_player().get("boards", []):
-		if bool(board.get("isActive", false)):
-			candidates.append({
-				"kind": "self_board",
-				"id": String(board.get("boardId", "")),
-				"owner": "You",
-				"expression": String(board.get("expression", "")),
-			})
+## The banner hint when a flow's board step finds no candidates — either
+## up front (the click guard in _begin_target_flow) or mid-pick when a
+## snapshot shrinks the set (_show_board_pick's empty branch).
+func _flow_empty_hint(flow: String) -> String:
+	return "Needs two active boards to compose" if flow == "composition" else "No active boards to strike"
+
+
+## Every active board on the table as a pick candidate {kind, id, owner,
+## expression} — own boards target self_board, the opponent's opp_board
+## (public in snapshots). Both kinds are legal strike targets in VI;
+## own-board strikes are just usually bad strategy.
+func _all_board_candidates() -> Array:
+	var candidates: Array = _own_board_candidates()
 	for board in GameModel.opponent_player().get("boards", []):
 		if bool(board.get("isActive", false)):
 			candidates.append({
@@ -1010,9 +1104,30 @@ func _vi_board_candidates() -> Array:
 	return candidates
 
 
+## Own active boards as pick candidates — the only legal composition
+## boards. exclude_id drops one board (the already-picked outer) from the
+## inner pick so outer != inner, matching the server's distinct-boards
+## rule (CompositionCommand: 'composition requires two distinct boards').
+func _own_board_candidates(exclude_id: String = "") -> Array:
+	var candidates: Array = []
+	for board in GameModel.local_player().get("boards", []):
+		if not bool(board.get("isActive", false)):
+			continue
+		var board_id: String = String(board.get("boardId", ""))
+		if board_id == exclude_id:
+			continue
+		candidates.append({
+			"kind": "self_board",
+			"id": board_id,
+			"owner": "You",
+			"expression": String(board.get("expression", "")),
+		})
+	return candidates
+
+
 ## A signature of the candidate set — a changed board list or expression
 ## rebuilds the option buttons; an unchanged one leaves them alone.
-func _vi_candidates_sig(candidates: Array) -> String:
+func _candidates_sig(candidates: Array) -> String:
 	var parts: Array = []
 	for candidate in candidates:
 		parts.append("%s|%s|%s" % [
@@ -1023,15 +1138,23 @@ func _vi_candidates_sig(candidates: Array) -> String:
 	return ";".join(parts)
 
 
-func _vi_show_board_pick(candidates: Array) -> void:
+## The prompt for whichever board step the flow is on.
+func _board_pick_prompt() -> String:
+	if _target_flow == "composition":
+		return "Composition — pick the %s board:" % ("outer" if _target_outer.is_empty() else "inner")
+	return "%s — pick a board:" % _target_card_type.capitalize()
+
+
+func _show_board_pick(candidates: Array) -> void:
 	if candidates.is_empty():
-		_vi_cancel_strike()
-		_show_error("", "No active boards to strike")
+		var flow: String = _target_flow
+		_cancel_target_flow()
+		_show_error("", _flow_empty_hint(flow))
 		return
-	_vi_board_pick_sig = _vi_candidates_sig(candidates)
-	_vi_target_label.text = "%s — pick a board:" % _vi_strike_card_type.capitalize()
-	for child in _vi_target_options.get_children():
-		_vi_target_options.remove_child(child)
+	_target_pick_sig = _candidates_sig(candidates)
+	_target_label.text = _board_pick_prompt()
+	for child in _target_options.get_children():
+		_target_options.remove_child(child)
 		child.queue_free()
 	for candidate in candidates:
 		var expr: String = String(candidate["expression"])
@@ -1044,71 +1167,114 @@ func _vi_show_board_pick(candidates: Array) -> void:
 		button.tooltip_text = String(candidate["id"])
 		if String(candidate["kind"]) == "opp_board":
 			button.add_theme_color_override("font_color", PHASE_COLORS["defense"])
-		button.pressed.connect(_vi_on_board_picked.bind(candidate))
-		_vi_target_options.add_child(button)
+		button.pressed.connect(_on_board_picked.bind(candidate))
+		_target_options.add_child(button)
 
 
-## Step 2: the chosen board's distinct variables decide whether a second
-## pick is needed — ≥2 shows the variable buttons, exactly 1 auto-sends
-## it, 0 omits `variable` (the server falls back to the first variable).
-func _vi_on_board_picked(candidate: Dictionary) -> void:
-	_vi_strike_target = {"kind": String(candidate["kind"]), "id": String(candidate["id"])}
+## Board-step advance: a VI strike's single pick IS the target and goes
+## straight to the variable step; composition takes two picks — outer,
+## then inner — before the variable step (over the OUTER board's vars).
+func _on_board_picked(candidate: Dictionary) -> void:
+	if _target_flow == "composition":
+		if _target_outer.is_empty():
+			_target_outer = candidate
+			_show_board_pick(_own_board_candidates(String(candidate["id"])))
+			return
+		_target_inner = candidate
+		_offer_variable_pick(_target_outer)
+		return
+	_target_outer = candidate
+	_offer_variable_pick(candidate)
+
+
+## The variable step: the picked board's distinct variables decide whether
+## buttons are needed — ≥2 shows them, exactly 1 auto-sends it, 0 omits
+## `variable` (the server falls back to the board's own resolution).
+func _offer_variable_pick(candidate: Dictionary) -> void:
 	var variables: Array = _expression_variables(String(candidate["expression"]))
 	if variables.size() >= 2:
-		_vi_show_variable_pick(variables, candidate)
+		_show_variable_pick(variables, candidate)
 	elif variables.size() == 1:
-		_vi_send_strike(String(variables[0]))
+		_send_targeted_play(String(variables[0]))
 	else:
-		_vi_send_strike("")
+		_send_targeted_play("")
 
 
 ## derivative keeps only the chosen variable's terms; limit strips it —
-## the verb differs, so the prompt names it.
-func _vi_show_variable_pick(variables: Array, candidate: Dictionary) -> void:
-	var verb := "keep" if _vi_strike_card_type == "derivative" else "strip"
-	_vi_target_label.text = "Variable to %s (%s: %s):" % [
-		verb,
-		String(candidate["owner"]),
-		String(candidate["expression"]),
-	]
-	for child in _vi_target_options.get_children():
-		_vi_target_options.remove_child(child)
+## the verb differs, so the prompt names it. Composition substitutes the
+## chosen symbol inside the outer board.
+func _show_variable_pick(variables: Array, candidate: Dictionary) -> void:
+	if _target_flow == "composition":
+		_target_label.text = "Variable to substitute (%s: %s):" % [
+			String(candidate["owner"]),
+			String(candidate["expression"]),
+		]
+	else:
+		var verb := "keep" if _target_card_type == "derivative" else "strip"
+		_target_label.text = "Variable to %s (%s: %s):" % [
+			verb,
+			String(candidate["owner"]),
+			String(candidate["expression"]),
+		]
+	for child in _target_options.get_children():
+		_target_options.remove_child(child)
 		child.queue_free()
 	for variable in variables:
 		var button := Button.new()
 		button.text = String(variable)
-		button.pressed.connect(_vi_send_strike.bind(String(variable)))
-		_vi_target_options.add_child(button)
+		button.pressed.connect(_send_targeted_play.bind(String(variable)))
+		_target_options.add_child(button)
 
 
 ## The wire shape (server NerdiClashGame.toCommandIntent): play_card with
-## target.kind self_board/opp_board + `variable` when a pick was needed.
-func _vi_send_strike(variable: String) -> void:
+## target.kind self_board/opp_board — plus secondaryBoardId for
+## composition — and `variable` when a pick was needed.
+func _send_targeted_play(variable: String) -> void:
 	var payload: Dictionary = {
-		"cardId": _vi_strike_card_id,
-		"target": _vi_strike_target,
+		"cardId": _target_card_id,
+		"target": {"kind": String(_target_outer["kind"]), "id": String(_target_outer["id"])},
 	}
+	if _target_flow == "composition":
+		payload["secondaryBoardId"] = String(_target_inner["id"])
 	if variable != "":
 		payload["variable"] = variable
 	ConnectionManager.send_intent("play_card", payload)
-	_vi_cancel_strike()
+	_cancel_target_flow()
 
 
-## Snapshot upkeep for a pending strike: cancel when the play window
-## closed or the card left the hand; while still on the board step,
-## rebuild the buttons only when the live candidate set changed (10 Hz
-## snapshots would otherwise churn buttons under the cursor).
-func _vi_update_targeting_bar(local_player: Dictionary) -> void:
-	if _vi_strike_card_id == "":
+## The candidate list for the board step the flow is currently on — null
+## once the picks have moved to the variable step (those buttons stay
+## static; the picked board's expression was frozen by the pick).
+func _pending_board_candidates() -> Variant:
+	match _target_flow:
+		"composition":
+			if _target_outer.is_empty():
+				return _own_board_candidates()
+			if _target_inner.is_empty():
+				return _own_board_candidates(String(_target_outer["id"]))
+		"vi_strike":
+			if _target_outer.is_empty():
+				return _all_board_candidates()
+	return null
+
+
+## Snapshot upkeep for a pending pick: cancel when the play window closed
+## or the card left the hand; while still on a board step, rebuild the
+## buttons only when the live candidate set changed (10 Hz snapshots would
+## otherwise churn buttons under the cursor).
+func _update_targeting_bar(local_player: Dictionary) -> void:
+	if _target_card_id == "":
 		return
 	var phase: String = String(GameModel.state.get("phase", ""))
-	if phase != "play" or not GameModel.is_local_turn() or not _hand_has_card(local_player.get("hand", []), _vi_strike_card_id):
-		_vi_cancel_strike()
+	if phase != "play" or not GameModel.is_local_turn() or not _hand_has_card(local_player.get("hand", []), _target_card_id):
+		_cancel_target_flow()
 		return
-	if _vi_strike_target.is_empty():
-		var candidates: Array = _vi_board_candidates()
-		if _vi_candidates_sig(candidates) != _vi_board_pick_sig:
-			_vi_show_board_pick(candidates)
+	var pending: Variant = _pending_board_candidates()
+	if pending == null:
+		return
+	var candidates: Array = pending
+	if _candidates_sig(candidates) != _target_pick_sig:
+		_show_board_pick(candidates)
 
 
 ## Appends the Rematch button under the result/detail labels. Visible only
@@ -1320,7 +1486,7 @@ func _rebuild_hand(local_player: Dictionary) -> void:
 		button.set_selected(
 			card_id == GameModel.selected_variable_value_card_id
 			or card_id == GameModel.selected_factor_card_id
-			or card_id == _vi_strike_card_id
+			or card_id == _target_card_id
 			or card_id == String(local_player.get("trapCardId", ""))
 		)
 		button.card_clicked.connect(_on_card_clicked)
@@ -1330,11 +1496,11 @@ func _rebuild_hand(local_player: Dictionary) -> void:
 ## client does no rule validation, it only picks the intent shape the server
 ## contract expects (server/src/shared/messages.ts).
 func _on_card_clicked(card_id: String) -> void:
-	## Any card click dismisses a pending VI strike pick — clicking a
+	## Any card click dismisses a pending targeting-bar pick — clicking a
 	## different card both cancels it and dispatches normally below;
-	## clicking the same strike card simply restarts the pick.
-	if _vi_strike_card_id != "":
-		_vi_cancel_strike()
+	## clicking the same card simply restarts the pick.
+	if _target_card_id != "":
+		_cancel_target_flow()
 	var local_player: Dictionary = GameModel.local_player()
 	var hand: Array = local_player.get("hand", [])
 	var clicked_card: Dictionary = {}
@@ -1457,14 +1623,9 @@ func _on_card_clicked(card_id: String) -> void:
 		if String(local_player.get("trapCardId", "")) != "":
 			_show_error("", "Trap slot already occupied")
 			return
-		## `trigger` is ignored server-side (toCommandIntent drops it — the
-		## server derives trap behavior from the card). Kept only because
-		## SetTrapSchema still requires the field; harmless once it becomes
-		## optional (wave-7 T6).
-		ConnectionManager.send_intent("set_trap", {
-			"cardId": card_id,
-			"trigger": "on_force_eval",
-		})
+		## `trigger` is optional and ignored server-side — the server derives
+		## trap behavior from the card's catalog entry.
+		ConnectionManager.send_intent("set_trap", {"cardId": card_id})
 		return
 
 	if card_type == "shield":
@@ -1486,42 +1647,25 @@ func _on_card_clicked(card_id: String) -> void:
 			_show_error("", "Needs: play phase, an active board, and a selected Anchor")
 		return
 
-	## Composition targets the first active own board (outer) and names the
-	## next active own board as secondaryBoardId (inner) — v1 has no board
-	## picker, so the client sends the same pair the server's auto-pick would
-	## choose, plus the outer board's variable.
+	## Composition opens the targeting bar's two-board pick (any mode):
+	## outer board, then inner board, then the outer's variable — sending
+	## play_card {target: self_board=outer, secondaryBoardId: inner,
+	## variable?} when done. Fewer than two own active boards can't
+	## compose at all, so the bar refuses to open.
 	if card_type == "composition":
-		var outer_board_id: String = _first_active_board_id(local_player)
-		if outer_board_id == "":
-			_show_error("", "Needs an active board to compose onto")
-			return
-		var outer_expression: String = ""
-		var inner_board_id: String = ""
-		for board in local_player.get("boards", []):
-			var bid: String = String(board.get("boardId", ""))
-			if bid == outer_board_id:
-				outer_expression = String(board.get("expression", ""))
-			elif inner_board_id == "" and bool(board.get("isActive", false)):
-				inner_board_id = bid
-		var composition_payload: Dictionary = {
-			"cardId": card_id,
-			"target": {"kind": "self_board", "id": outer_board_id},
-			"variable": _expression_variable(outer_expression),
-		}
-		if inner_board_id != "":
-			composition_payload["secondaryBoardId"] = inner_board_id
-		ConnectionManager.send_intent("play_card", composition_payload)
+		_begin_target_flow("composition", card_id, card_type)
 		return
 
 	## Variable Isolation overlay (server modes.ts offensiveTargeting):
 	## derivative/limit may strike an OPPONENT board — the mode's only kill
-	## mechanic — so in VI they divert to the two-step targeting bar (board,
-	## then variable) instead of the self_board fallthrough. Outside VI the
-	## fallthrough shape below is unchanged. confirmed_mode is the room's
+	## mechanic — so in VI they divert to the targeting bar's "vi_strike"
+	## flow (one board pick over every active board, then variable)
+	## instead of the self_board fallthrough. Outside VI the fallthrough
+	## shape below is unchanged. confirmed_mode is the room's
 	## authoritative mode echoed by `joined` (a seat reclaim keeps the
 	## room's mode regardless of the picker's request).
 	if (card_type == "derivative" or card_type == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
-		_vi_begin_strike(card_id, card_type)
+		_begin_target_flow("vi_strike", card_id, card_type)
 		return
 
 	## Board-scoped plays default to the first active own board. Intended
