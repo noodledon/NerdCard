@@ -5,6 +5,7 @@ import { ErrorCode, errorCodeForReason } from '../shared/ErrorCode.js';
 import { registerHandlers, type HandlerClient } from './handlers.js';
 import { NerdiClashGame } from './NerdiClashGame.js';
 import { DEFAULT_MODE, isGameMode, type GameMode } from '../logic/modes.js';
+import { MatchStore, recordGameOver } from '../persistence/match-store.js';
 
 interface NerdiClashClient {
   sessionId: string;
@@ -45,6 +46,17 @@ function readModeOption(options: unknown): GameMode {
 }
 
 /**
+ * options.matchStore → MatchStore — delivered via server.define's
+ * defaultOptions (app.config merges them into onCreate options). Absent
+ * means persistence is disabled (NERDICARD_DB=off or tests).
+ */
+function readMatchStoreOption(options: unknown): MatchStore | undefined {
+  if (typeof options !== 'object' || options === null) return undefined;
+  const candidate = (options as { matchStore?: unknown }).matchStore;
+  return candidate instanceof MatchStore ? candidate : undefined;
+}
+
+/**
  * T10 — Colyseus transport wrapper for NerdiClash.
  *
  * All game logic lives in NerdiClashGame. This class only handles:
@@ -56,6 +68,9 @@ export class NerdiClashRoom extends ColyseusRoom {
   private game!: NerdiClashGame;
   private mode: GameMode = DEFAULT_MODE;
   private disconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private matchStore: MatchStore | undefined;
+  private matchStartedAt = 0;
+  private matchRecorded: boolean | undefined;
   /**
    * Single ordered mutation lane — same rationale as the JSON bridge: a
    * SymPy-backed command awaits HTTP inside dispatchIntent, so concurrent
@@ -69,7 +84,10 @@ export class NerdiClashRoom extends ColyseusRoom {
     // Bridge parity: the room's mode arrives via creation options and is
     // fixed for the room's life. Unknown/absent values keep the v1 default.
     this.mode = readModeOption(options);
+    this.matchStore = readMatchStoreOption(options);
     this.game = new NerdiClashGame(this.mode);
+    this.matchStartedAt = Date.now();
+    this.matchRecorded = false;
     this.setState(this.game.state);
 
     this.maxClients = 2;
@@ -90,6 +108,7 @@ export class NerdiClashRoom extends ColyseusRoom {
           winnerId: typeof ev.details.winner === 'string' ? ev.details.winner : null,
           winReason: typeof ev.details.winReason === 'string' ? ev.details.winReason : null,
         });
+        this.recordMatch(ev.details);
       }
     });
 
@@ -185,6 +204,31 @@ export class NerdiClashRoom extends ColyseusRoom {
 
   private errorCodeFor(reason: string | undefined): ErrorCode {
     return errorCodeForReason(reason);
+  }
+
+  /**
+   * Persist the finished match — parity with JsonBridgeServer.recordMatch
+   * (wave-21). One game per room instance on this transport (no rematch
+   * handler), so matchRecorded is belt-and-braces; persistence is
+   * best-effort and must never break the game-over broadcast.
+   */
+  private recordMatch(details: Record<string, unknown>): void {
+    if (!this.matchStore || this.matchRecorded) return;
+    this.matchRecorded = true;
+    try {
+      recordGameOver(this.matchStore, {
+        // This transport only ever serves the 'nerdiclash' room type —
+        // unlike the bridge, room instances don't multiplex names. (Not
+        // this.roomName: that's a #private-backed colyseus getter that
+        // crashes on prototype-created test instances.)
+        room: 'nerdiclash',
+        mode: this.mode,
+        startedAt: this.matchStartedAt,
+        state: this.game.state,
+      }, details);
+    } catch (err) {
+      console.error('[NerdiClashRoom] match record failed:', err);
+    }
   }
 
   private registerPrivateView(client: NerdiClashClient, player: PlayerSchema): void {

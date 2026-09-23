@@ -103,6 +103,29 @@ describe('draw-phase deadline auto-draw', () => {
     expect(autoDraw?.details).toEqual({ decks: [{ deck: 'action', count: 1 }], reason: 'deadline' });
   });
 
+  it('auto-draws from the graveyard when every pile is empty (supply includes recyclables)', async () => {
+    const { game, events } = await gameInDraw();
+    const p1 = requirePlayer(game, 'p1');
+    clearSupply(p1);
+    // Two real FCC cards in the graveyard: the piles are empty, but the
+    // recyclable supply must still feed the auto-draw (the same term the
+    // manual-draw preflight aggregates).
+    const donor = requirePlayer(game, 'p2');
+    for (let i = 0; i < 2; i += 1) {
+      const card = donor.deckFCC.pop();
+      if (!card) throw new Error('missing fcc card to seed');
+      p1.discardGraveyard.push(card);
+    }
+    const handBefore = p1.hand.length;
+
+    game.tick(game.state.turnDeadline + 1);
+
+    expect(game.state.phase).toBe(Phase.play);
+    expect(p1.hand.length).toBe(handBefore + 2);
+    const autoDraw = events.find((event) => event.event === 'auto_draw');
+    expect(autoDraw?.details).toEqual({ decks: [{ deck: 'fcc', count: 2 }], reason: 'deadline' });
+  });
+
   it('advances to play drawing nothing when all supply is empty', async () => {
     const { game, events } = await gameInDraw();
     const p1 = requirePlayer(game, 'p1');

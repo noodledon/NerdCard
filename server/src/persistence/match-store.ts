@@ -90,6 +90,53 @@ CREATE TABLE IF NOT EXISTS match_players (
 CREATE INDEX IF NOT EXISTS idx_match_players_name ON match_players(display_name);
 `;
 
+/**
+ * Minimal game-state surface a transport hands to recordGameOver — the
+ * NerdiClashGame state satisfies this structurally (players is a Colyseus
+ * MapSchema; .values() yields PlayerSchema). Structural typing keeps the
+ * persistence layer free of room/game imports.
+ */
+export interface GameOverState {
+  turnIndex: number;
+  players: { values(): Iterable<{ sessionId: string; displayName: string }> };
+}
+
+export interface GameOverContext {
+  room: string;
+  mode: string;
+  startedAt: number;
+  state: GameOverState;
+}
+
+/**
+ * Shared match recording for both transports (wave-21): the JSON bridge and
+ * the Colyseus room each call this once from their game_over listener.
+ * Winner classification lives here so 'draw'/'win'/'loss' semantics can't
+ * drift between transports. Callers own idempotency flags and try/catch —
+ * persistence stays best-effort and must never break the game-over flow.
+ */
+export function recordGameOver(
+  store: MatchStore,
+  ctx: GameOverContext,
+  details: Record<string, unknown>,
+): void {
+  const winner = typeof details.winner === 'string' ? details.winner : null;
+  const winReason = typeof details.winReason === 'string' ? details.winReason : 'unknown';
+  store.recordMatch({
+    room: ctx.room,
+    mode: ctx.mode,
+    winReason,
+    turns: ctx.state.turnIndex,
+    startedAt: ctx.startedAt,
+    endedAt: Date.now(),
+    players: [...ctx.state.players.values()].map((p) => ({
+      sessionId: p.sessionId,
+      displayName: p.displayName,
+      result: winner === null ? 'draw' : p.sessionId === winner ? 'win' : 'loss',
+    })),
+  });
+}
+
 export class MatchStore {
   private readonly db: DatabaseSync;
 

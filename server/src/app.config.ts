@@ -7,7 +7,7 @@ import { MatchStore } from './persistence/match-store.js';
 
 const { Server } = colyseus as unknown as {
   Server: new (opts?: Record<string, unknown>) => {
-    define: (name: string, roomClass: typeof NerdiClashRoom) => unknown;
+    define: (name: string, roomClass: typeof NerdiClashRoom, defaultOptions?: Record<string, unknown>) => unknown;
     listen: (port: number) => void;
   };
 };
@@ -26,13 +26,17 @@ export function appConfig(
   const { bridgePort = defaultBridgePort, startBridge = true } = options;
 
   const server = new Server({});
-  server.define('nerdiclash', NerdiClashRoom);
 
-  // Wave-20 persistent match store — NERDICARD_DB=off runs the bridge
-  // without one (stats requests then answer with empty aggregates).
-  const jsonBridge = new JsonBridgeServer(
-    matchDbPath === 'off' ? undefined : new MatchStore(matchDbPath),
-  );
+  // Wave-20/21 persistent match store — one instance shared by both
+  // transports so a match records identically whether it was played over
+  // Colyseus (:2567) or the JSON bridge (:2568). NERDICARD_DB=off disables
+  // persistence entirely (stats requests answer with empty aggregates).
+  const matchStore = matchDbPath === 'off' ? undefined : new MatchStore(matchDbPath);
+  // define's third arg is defaultOptions — colyseus merges it into the
+  // options object onCreate receives (MatchMaker.handleCreateRoom).
+  server.define('nerdiclash', NerdiClashRoom, { matchStore });
+
+  const jsonBridge = new JsonBridgeServer(matchStore);
   if (startBridge) {
     jsonBridge.start(bridgePort);
   }

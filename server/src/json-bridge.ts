@@ -7,7 +7,7 @@ import { DEFAULT_MODE, GAME_MODES, isGameMode, type GameMode } from './logic/mod
 import { ErrorCode, errorCodeForReason } from './shared/ErrorCode.js';
 import { parseClientMessage } from './shared/messages.js';
 import type { CommandResult } from './commands/base.js';
-import type { MatchStore } from './persistence/match-store.js';
+import { recordGameOver, type MatchStore } from './persistence/match-store.js';
 
 interface JsonClient {
   ws: WebSocket;
@@ -666,21 +666,12 @@ export class JsonBridgeServer {
     if (!this.matchStore || slot.matchRecorded || !slot.game) return;
     slot.matchRecorded = true;
     try {
-      const winner = typeof details.winner === 'string' ? details.winner : null;
-      const winReason = typeof details.winReason === 'string' ? details.winReason : 'unknown';
-      this.matchStore.recordMatch({
+      recordGameOver(this.matchStore, {
         room: slot.name,
         mode: slot.mode,
-        winReason,
-        turns: slot.game.state.turnIndex,
         startedAt: slot.matchStartedAt,
-        endedAt: Date.now(),
-        players: [...slot.game.state.players.values()].map((p) => ({
-          sessionId: p.sessionId,
-          displayName: p.displayName,
-          result: winner === null ? 'draw' : p.sessionId === winner ? 'win' : 'loss',
-        })),
-      });
+        state: slot.game.state,
+      }, details);
     } catch (err) {
       console.error('[JsonBridge] match record failed:', err);
     }

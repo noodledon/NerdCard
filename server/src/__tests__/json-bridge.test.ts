@@ -1663,7 +1663,14 @@ describe('JsonBridgeServer', () => {
         expect((alice.you as { byMode: Record<string, unknown> }).byMode['nerdiclash'])
           .toMatchObject({ wins: 1 });
         expect(alice.recent).toEqual([
-          expect.objectContaining({ result: 'win', opponent: 'bob', winReason: 'force_eval_domination' }),
+          expect.objectContaining({
+            result: 'win',
+            opponent: 'bob',
+            winReason: 'force_eval_domination',
+            // Pin the recorded turn count to the game's final turnIndex —
+            // an off-by-one here is invisible to wins/losses assertions.
+            turns: liveGame().state.turnIndex,
+          }),
         ]);
         expect(alice.top).toEqual([
           expect.objectContaining({ name: 'alice', wins: 1, matches: 1 }),
