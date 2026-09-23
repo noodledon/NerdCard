@@ -60,3 +60,4 @@ server/*probe*.mjs
 
 # Client dev tools
 client/tools/
+tools/soak-bot/last-run.json
