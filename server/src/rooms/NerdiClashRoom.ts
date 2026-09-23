@@ -84,7 +84,7 @@ export class NerdiClashRoom extends ColyseusRoom {
         turnId: this.game.state.turnIndex,
       });
       if (ev.event === 'game_over') {
-        // Same dedicated GameOverSchema frame the JSON bridge sends — one
+        // Same dedicated game_over frame the JSON bridge sends — one
         // core emit, both transports translate.
         this.broadcast('game_over', {
           winnerId: typeof ev.details.winner === 'string' ? ev.details.winner : null,

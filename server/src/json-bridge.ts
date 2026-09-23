@@ -639,7 +639,7 @@ export class JsonBridgeServer {
       turnId: slot.game.state.turnIndex,
       details: ev.details,
     };
-    // A declared winner also rides out as the dedicated GameOverSchema frame
+    // A declared winner also rides out as the dedicated game_over frame
     // so clients don't have to snapshot-diff to detect game end. The raw
     // game_event still flows — the event stream stays complete.
     const gameOver = ev.event === 'game_over'

@@ -104,50 +104,10 @@ export const ClientMessage = z.discriminatedUnion('type', [
 
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
-export const StateSnapshotSchema = z.object({
-  type: z.literal('state_snapshot'),
-  state: z.unknown(),
-});
-
-export const GameOverSchema = z.object({
-  type: z.literal('game_over'),
-  winnerId: z.string().nullable(),
-  winReason: z.enum(['hp_zero', 'variable_isolation', 'force_eval_domination', 'singular_board', 'undefined_integral_loss', 'abandoned', 'stalled']).nullable(),
-});
-
-export const ServerErrorSchema = z.object({
-  type: z.literal('error'),
-  code: z.string(),
-  message: z.string(),
-  retryable: z.boolean(),
-});
-
-export const RoomInfoSchema = z.object({
-  name: z.string(),
-  /** Seated players, including disconnected-but-reclaimable seats. */
-  playerCount: z.number().int().min(0),
-  /** Live sockets currently holding a seat in the room. */
-  connected: z.number().int().min(0),
-  phase: z.string(),
-  /** GameMode the room was created with — fixed for the room's life. */
-  mode: z.string(),
-});
-
-// Bridge answer to list_rooms — a pull snapshot, never pushed.
-export const RoomListSchema = z.object({
-  type: z.literal('room_list'),
-  rooms: z.array(RoomInfoSchema),
-});
-
-export const ServerMessage = z.discriminatedUnion('type', [
-  StateSnapshotSchema,
-  GameOverSchema,
-  ServerErrorSchema,
-  RoomListSchema,
-]);
-
-export type ServerMessage = z.infer<typeof ServerMessage>;
-
+// Server→client frames are emitted as literals on both transports — the
+// dedicated `game_over` frame's winReason enum lives in NerdiClashGame's
+// event details; no outbound Zod schemas are maintained here (wave-21
+// audit: the ServerMessage cluster was zero-referenced and is removed).
 export function parseClientMessage(
   raw: unknown,
 ): { ok: true; message: ClientMessage } | { ok: false; error: z.ZodError } {

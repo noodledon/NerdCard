@@ -235,11 +235,6 @@ export function markAggressiveActionUsed(player: CommandPlayer): void {
   player.offensivePlayedThisTurn = true;
 }
 
-export function resetAggressiveAction(player: CommandPlayer): void {
-  player.aggressiveActionUsedThisTurn = false;
-  player.offensivePlayedThisTurn = false;
-}
-
 export function bindFactor(
   player: CommandPlayer,
   numberCardId: string,

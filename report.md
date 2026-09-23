@@ -1793,3 +1793,59 @@ leaderboard-flavored, not authoritative ranking. A real identity model
   verified in `server/data/nerdicard.db`, stats survived a server
   restart, and a Godot client's lobby pull rendered
   `you: 0W 0L 1D · top: SoakA 0w/1, SoakB 0w/1` on the stats label.
+
+---
+
+## Wave 21 — Full Audit + Screenshot Refresh
+
+Post-wave-20 sweep of the whole surface — wire protocol, exports, client
+wiring, files, docs, and gates.
+
+### Culled (zero-reference, same standard as wave-16)
+
+- `resetAggressiveAction` (`commands/base.ts`) — orphaned helper; the
+  per-turn reset was inlined at `NerdiClashGame.settleTurnEnd` long ago
+  and nothing ever called the export.
+- Dead outbound schema cluster in `shared/messages.ts`:
+  `StateSnapshotSchema`, `ServerErrorSchema`, `RoomInfoSchema`,
+  `RoomListSchema`, `ServerMessage` union + type, `GameOverSchema` —
+  all emitted frames are built as literals; these had zero code
+  references (comments updated at both transport sites).
+
+### Verified clean (audit, no change needed)
+
+- **Wire surface both directions.** Client→server: 13 types
+  (`join_room`, `list_rooms`, `get_stats`, `leave_room`, `rematch`,
+  `end_turn`, `draw_cards`, `build_function`, `play_card`,
+  `eval_function`, `force_eval`, `set_trap`, `play_defense`) — every one
+  has a bridge handler. Server→client: `joined`, `state_snapshot`,
+  `game_over`, `game_event`, `room_list`, `stats`, `left_room`, `error`,
+  `ack` — every one is dispatched in `_on_ws_message` (ack intentionally
+  fire-and-forget). Nothing sent unhandled, nothing handled unsent.
+- **Client wiring.** All 9 `ConnectionManager` signals connected in
+  `game.gd`; `card_clicked` routed; autoloads `GameModel`/
+  `ConnectionManager`/`Sfx`/`TestKit` all live (TestKit env-gated by
+  design); zero TODO/FIXME/HACK markers anywhere in src/client.
+- **Locked invariants hold.** 30-card catalog all routed; 3 modes
+  shipped + client-reachable; `winReason` enum covers every emitted
+  reason including `stalled`.
+- **Env surface documented.** `USE_SYMPY` tri-state + `SYMPY_URL` +
+  `BRIDGE_PORT` + `NERDICARD_DB` — all consumed and documented.
+- **Kept on purpose:** `RematchSchema`/`ListRoomsSchema` inside the
+  `ClientMessage` union (wire-contract docs), `unbindFactor*` (internal
+  use), `server/*.mjs` probe pile + `playmatch.mjs` (untracked local dev
+  tools — playmatch is superseded by `tools/soak-bot/soak.mjs`),
+  `colyseus-verify.md` (branch-decision record, gitignored).
+
+### Screenshots
+
+`client/tools/run_screenshots.sh` regenerated — `phase_waiting/
+construction/play/gameOver.png`. Harness now populates the wave-20
+lobby surface (name field + stats label rendered as a real `stats`
+reply). Shots dir is gitignored — they're local evidence, not assets.
+
+### Gate (post-cull)
+
+`typecheck` clean; `npm test` **670/3**; coverage
+**91.84 / 83.15 / 90.93** (lines/branches/functions — above the
+90/82/89 floor). `match-store.ts` 100%, `messages.ts` 100%.
