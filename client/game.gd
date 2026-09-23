@@ -234,6 +234,8 @@ var _reconnect_pending: bool = false
 var _rematch_button: Button
 var _rematch_voted: bool = false
 var _opponent_wants_rematch: bool = false
+## Edge-gate for the game-over sting (the overlay re-renders every snapshot).
+var _game_over_stung: bool = false
 
 ## boardIds whose Build button was pressed and is awaiting a server state
 ## update. Cleared on every state_changed (send_intent is fire-and-forget;
@@ -410,6 +412,7 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 	var line: String = ""
 	match event:
 		"fizzle":
+			Sfx.play("fizzle")
 			var reason: String = String(details.get("reason", "")).replace("_", " ")
 			## Fizzles with no card to name (e.g. an eval whose board died)
 			## fall back to the routed intent that produced them.
@@ -421,41 +424,52 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			if reason != "":
 				line += " (%s)" % reason
 		"play_card":
+			Sfx.play("card_play")
 			line = "%s played %s" % [actor, card_name if card_name != "" else "a card"]
 		"attack_resolved":
+			Sfx.play("attack")
 			var damage: float = float(details.get("damage10", 0)) / 10.0
 			line = "Attack resolved: −%.1f HP" % damage
 			if bool(details.get("artifactHalved", false)):
 				line += " · halved by ward"
 		"eval_function":
 			if bool(details.get("boardDestroyed", false)):
+				Sfx.play("eval_bad")
 				line = "%s evaluated — board destroyed" % actor
 			elif details.has("hpGain10"):
+				Sfx.play("eval")
 				line = "%s evaluated a board (+%.1f HP)" % [actor, float(details.get("hpGain10", 0)) / 10.0]
 			else:
+				Sfx.play("eval")
 				line = "%s evaluated a board" % actor
 		"force_eval":
+			Sfx.play("showdown")
 			if String(details.get("trigger", "")) == "stalling":
 				var counter: String = String(details.get("counter", ""))
 				line = "Stalling force-eval" + (" — %s limit reached" % counter if counter != "" else "")
 			else:
 				line = "%s forced a showdown" % actor
 		"trap_triggered":
+			Sfx.play("trap_fire")
 			var countered: String = String(details.get("countered", "")).replace("_", " ")
 			line = "%s trap countered %s" % [
 				"Your" if is_local else "Opponent's",
 				countered if countered != "" else "the play",
 			]
 		"trap_set":
+			Sfx.play("trap")
 			## No card identity in details — trap contents stay private.
 			line = "%s set a trap" % actor
 		"play_defense":
+			Sfx.play("shield")
 			line = "%s defended" % actor
 			if card_name != "":
 				line += " with %s" % card_name
 		"build_function":
+			Sfx.play("build")
 			line = "%s built a function" % actor
 		"draw_cards":
+			Sfx.play("draw")
 			var raw_ids: Variant = details.get("cardIds", [])
 			var drawn_count: int = raw_ids.size() if raw_ids is Array else 0
 			line = "%s drew %d card%s" % [actor, drawn_count, "" if drawn_count == 1 else "s"] if drawn_count > 0 else "%s drew cards" % actor
@@ -624,6 +638,7 @@ func _on_state_changed(_snapshot: Dictionary) -> void:
 		## only real phase changes (wave-14 T4).
 		if _last_phase != "":
 			_flash_phase_label()
+			Sfx.play("phase")
 		_last_phase = phase
 	_render_from_model()
 
@@ -663,6 +678,8 @@ func _on_connection_error(code: String, message: String) -> void:
 ## Transient banner for server-sent errors and local routing hints
 ## (auto-dismissed by ErrorDismissTimer). Pass an empty code for hint text.
 func _show_error(code: String, message: String) -> void:
+	if code != "":
+		Sfx.play("error")
 	error_label.text = message if code == "" else "%s\n%s" % [code, message]
 	error_modal.visible = true
 	error_dismiss_timer.start()
@@ -1318,6 +1335,7 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 	if not is_over:
 		_rematch_voted = false
 		_opponent_wants_rematch = false
+		_game_over_stung = false
 		return
 
 	var winner: Variant = state.get("winner", null)
@@ -1331,6 +1349,11 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 	else:
 		game_over_result.text = "You Lose"
 		game_over_detail.text = "Your opponent won this match."
+
+	# The sting fires on the edge only — this renderer runs every snapshot.
+	if not _game_over_stung:
+		_game_over_stung = true
+		Sfx.play("win" if winner_id == GameModel.local_session_id else "lose" if winner_id != "" else "draw_game")
 
 	var reason: String = String(WIN_REASON_LABELS.get(String(state.get("winReason", "")), ""))
 	if reason != "":

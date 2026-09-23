@@ -80,13 +80,28 @@ var _sb_pressed: StyleBoxFlat
 var _sb_disabled: StyleBoxFlat
 var _selected: bool = false
 var _base_text: String = ""
+var _hover_tween: Tween = null
 
 
 func _ready() -> void:
 	pressed.connect(_on_pressed)
+	mouse_entered.connect(_on_hover.bind(true))
+	mouse_exited.connect(_on_hover.bind(false))
 	_apply_base_style()
+	pivot_offset = custom_minimum_size / 2.0
 	if _selected:
 		set_selected(true)
+
+
+## Hover lift — a quick scale pop around the card's center (pivot_offset).
+## Layout-safe: scale is render-only, the HBox slots don't move. z_index
+## lifts the card above its neighbors while it's enlarged.
+func _on_hover(over: bool) -> void:
+	if _hover_tween != null:
+		_hover_tween.kill()
+	z_index = 1 if over else 0
+	_hover_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hover_tween.tween_property(self, "scale", Vector2(1.06, 1.06) if over else Vector2.ONE, 0.08)
 
 
 func set_card(card: Dictionary) -> void:
@@ -115,6 +130,7 @@ func set_card(card: Dictionary) -> void:
 
 
 func _on_pressed() -> void:
+	Sfx.play("click")
 	card_clicked.emit(card_id)
 
 
