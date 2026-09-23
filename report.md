@@ -1619,11 +1619,16 @@ client-side).
   ran to `game_over` via the §8.5 stalling stack during testing
   (`singular_board`, `force_eval_domination` ×2) — incidental live proof
   the termination stack works.
-- Composition's end-to-end send (`secondaryBoardId` accepted → board
-  composed) is covered by the server suite; the picker's mechanics were
-  verified live and share `_send_targeted_play` with the wave-16 VI strike
-  verified end-to-end. Matches kept resolving via stalling before a legal
-  compose could be driven — noted honestly rather than claimed.
+- Composition's end-to-end send: `_send_targeted_play` driven with real
+  pick-state emitted a schema-valid `play_card {cardId, target:{kind:
+  'self_board',id}, secondaryBoardId, variable}` — the server answered a
+  rule-level `GAME_OVER` rejection rather than a Zod `INVALID_PAYLOAD`,
+  proving the wire shape through the real client path. Server-side compose
+  legality is covered by the suite; the picker mechanics were verified
+  live and share `_send_targeted_play` with the wave-16 VI strike verified
+  end-to-end. A fully-legal live compose was not driven — five consecutive
+  matches resolved via the §8.5 stalling stack before a compose window
+  survived — noted honestly rather than claimed.
 
 ### Open issues
 
