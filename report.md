@@ -1869,3 +1869,43 @@ M7 was a genuine coverage hole: every prior test pair was far past or
 far short of 2× (100v30, 60v30), so a 3× mutant was indistinguishable.
 Added a band-pinning test (70v30 dominates; 65v33 and 66v33 do not) —
 re-ran the mutant and the suite now kills it. Suite: **671/3**.
+
+**Batch 2** — ten more mutants across different subsystems:
+
+| # | Mutant | Site | Result |
+|---|--------|------|--------|
+| M8 | aggressive gate `||` → `&&` | `commands/base isAggressiveActionUsed` | **Killed** — command test fails |
+| M9 | drop `+ recyclable` | `drawSupplyFor` | **SURVIVED** → fixed |
+| M10 | rejoin token `===` → `!==` | `json-bridge seat reclaim` | **Killed** — 10 rejoin tests fail |
+| M11 | VI reduced `<=` → `<` | `updateIsolationTimers` | **Killed** — 16 isolation tests fail |
+| M12 | winnerless `'draw'` → `'loss'` | `recordMatch` | **Killed** — abandoned-match test fails |
+| M13 | privacy `!==` → `===` | `getStateSnapshotForPlayer` | **Killed** — 8 snapshot tests fail |
+| M14 | auto-draw `needed = 2` → `1` | `autoDrawForDeadline` | **Killed** — 2 deadline tests fail |
+| M15 | room-name regex inverted | `normalizeRoomName` | **Killed** — 17 join tests fail |
+| M16 | `turns: turnIndex` → `+ 1` | `recordMatch` | **SURVIVED** → fixed |
+| M17 | redistribution `>` → `>=` | `evalEngine` failed-nomination | **Killed** — 2 showdown tests fail |
+
+Two real gaps fixed: M9 — the graveyard-recycling term in `drawSupplyFor`
+had no coverage (auto-draw now gets a pile-empty + graveyard-seeded test);
+M16 — `turns` reached the wire via `stats.recent` but was never asserted
+(bridge persistence test now pins it to `state.turnIndex` exactly).
+Re-ran both mutants — now killed. Suite: **676/3** (17 mutants total,
+3 survivors, all closed).
+
+### Colyseus-path persistence parity (wave-21)
+
+Wave-20's match store only recorded bridge matches — `recordMatch` lived
+in `json-bridge.ts`, so the Colyseus transport (:2567) silently skipped
+persistence. Extracted the record builder into
+`persistence/match-store.ts` as `recordGameOver(store, ctx, details)`
+(structural `GameOverState` — no room imports into persistence); the
+bridge delegates to it and `NerdiClashRoom` calls it from its existing
+`game_over` listener branch. The store reaches the room through
+`server.define(name, room, defaultOptions)` — colyseus merges
+defaultOptions into `onCreate` options (`MatchMaker.handleCreateRoom`),
+the same channel `mode` already used; `appConfig` now builds one shared
+`MatchStore` for both transports. `rooms/match-persistence.test.ts`
+drives the real `onCreate` (prototype-constructed room, colyseus
+`#private`-backed accessors shadowed) through a real `hp_zero` game_over
+and an abandoned draw; live bridge re-verified via soak match →
+`server/data/nerdicard.db` row.
