@@ -1741,3 +1741,55 @@ backstop.
 `typecheck` clean; `npm test` **652/3** (+2: tick-path draw at cap,
 boundary at 19→20); coverage 91.49/83.02/89.96 above floor. Evidence:
 `.sisyphus/evidence/wave-19-cap-fix.md`.
+
+## Wave 20 — Persistent Match Store + Lobby Stats (first DB)
+
+**Scope.** Post-MVP item: the game had zero persistence — every match
+evaporated with its room. Adds a `node:sqlite` store (Node 24 builtin, zero
+deps) recording every finished match, plus a lobby-level `get_stats` query
+and a small client surface (name field + stats line).
+
+### What landed
+
+- `server/src/persistence/match-store.ts` — two tables:
+  `matches(room, mode, win_reason, turns, started_at, ended_at)` +
+  `match_players(match_id, session_id, display_name, result∈win|loss|draw)`.
+  Aggregates: `statsFor` (W/L/D + per-mode), `recentFor` (newest-first with
+  opponent), `topPlayers` (wins leaderboard). `createRequire` for the
+  `node:sqlite` specifier — vite's builtin table predates it and a static
+  import fails under vitest (typings still come from `typeof import`).
+- Bridge wiring (`json-bridge.ts`): `GameSlot.matchStartedAt` +
+  `matchRecorded` set at game creation and rematch swap; `recordMatch`
+  fires on the `game_over` event inside `broadcastGameEvent` — once per
+  game object, best-effort (a store failure can never break game over).
+  Rematch counts as a new match (fresh game object → fresh row set).
+- `get_stats {name?}` is answered pre-`findClientByWs` like `list_rooms` —
+  unseated lobby sockets can query. `name` defaults to the requesting
+  seat's displayName → reply `stats {name, you, recent, top}`.
+- `appConfig` constructs `MatchStore(matchDbPath)` — `NERDICARD_DB` env
+  overrides (`:memory:`, `off`); default `server/data/nerdicard.db`
+  (gitignored). `JsonBridgeServer` defaults to storeless so existing tests
+  are untouched.
+- Client: display-name `LineEdit` on the connect row →
+  `join_room.displayName` (identity is displayName — the only stable
+  surface; sessionIds are per-seat ephemeral). Stats `Label` under the
+  room list refreshes on every `room_listed` — renders
+  `you: 3W 1L 0D · top: alice 5w/7`.
+
+### Identity caveat (recorded, not hidden)
+
+displayName is the only identity the wire exposes — two players sharing a
+name share a record, and names are unauthenticated. Stats are
+leaderboard-flavored, not authoritative ranking. A real identity model
+(signed join tokens, stable ids) is a product-level follow-up.
+
+### Verification
+
+- `npm test` **670/3** (+11: 7 store units, 4 bridge persistence —
+  decided match + lobby-socket stats, abandoned→draw rows, rematch
+  second-match counting, unknown-name zeroed reply).
+- Coverage 91.85/83.15/90.67 — `match-store.ts` 100%.
+- Live: soak match persisted (`stalled`, 25 turns, SoakA/SoakB), rows
+  verified in `server/data/nerdicard.db`, stats survived a server
+  restart, and a Godot client's lobby pull rendered
+  `you: 0W 0L 1D · top: SoakA 0w/1, SoakB 0w/1` on the stats label.

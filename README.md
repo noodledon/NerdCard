@@ -98,7 +98,7 @@ Main scene: `client/game.tscn`. Autoloads: `GameModel`, `ConnectionManager`.
 - **Join handshake (bridge):** client sends `join_room` → server replies `joined` with `sessionId`, `role`, and a `reconnectToken`; rejoin requires the `sessionId` + token pair. A ~10s WS heartbeat drops dead sockets and frees their seats.
 - **Wire protocol:** gameplay intents are validated against `server/src/shared/messages.ts` (Zod) and serialized through a per-game queue. The client message types are `build_function`, `play_card`, `draw_cards`, `set_trap`, `play_defense`, `eval_function`, `force_eval`, `end_turn`, and `leave_room`. Server→client: `state_snapshot`, `game_event`, `defense_resumed`, and a dedicated `game_over` frame on win.
 - **State snapshots** stream every 100ms and hide the opponent's hand/deck/trap card (opponent sees a `trapSet` boolean instead).
-- **Games are ephemeral** — no database, no persistence.
+- **Match store:** finished matches persist to a local SQLite file (`server/data/nerdicard.db`, `node:sqlite` — no extra dependency; `NERDICARD_DB` env overrides, `:memory:`/`off` supported). Lobby-level `get_stats {name?}` → `stats {name, you, recent, top}` — W/L/D keyed by `displayName`, recent matches with opponents, and a wins leaderboard. The client shows it under the room list (name field on the connect row sets `join_room.displayName`).
 
 ## Project layout
 
