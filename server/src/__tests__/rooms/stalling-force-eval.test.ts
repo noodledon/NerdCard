@@ -126,12 +126,10 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
     expect(game.state.global_no_eval_turns).toBe(2);
   });
 
-  it('fires the showdown via tick when the global counter reaches 20', async () => {
+  it('resolves a stalled draw via tick when the global counter reaches 20 (wave-19)', async () => {
     const game = await gameInPlay('x^3', 'x');
     const p1 = requirePlayer(game, 'p1');
-    const p2 = requirePlayer(game, 'p2');
     p1.hp10 = 100;
-    p2.hp10 = 100;
     addSpareBoard(game, 'p1');
     const events = collectEvents(game);
     // consecutive was reset mid-game (e.g., an earlier eval) — only global trips.
@@ -139,17 +137,58 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
 
     game.tick(game.state.turnDeadline + 1);
 
+    // At the never-resetting cap the profile's 'draw' resolution fires once —
+    // the per-trip showdown does NOT run (boards/HP untouched, wave-19: the
+    // CC soak showed symmetric forced evals never terminate otherwise).
     expect(events).toContainEqual(expect.objectContaining({
       event: 'force_eval',
       actorId: 'p1',
-      details: expect.objectContaining({ trigger: 'stalling', counter: 'global' }),
+      details: expect.objectContaining({ trigger: 'stalling', counter: 'global', resolution: 'draw' }),
     }));
+    expect(firstBoard(game, 'p1').isActive).toBe(true);
+    expect(firstBoard(game, 'p1').expression).toBe('x^3');
+    expect(p1.hp10).toBe(100);
+    expect(game.state.phase).toBe(Phase.gameOver);
+    expect(game.state.winner).toBe('');
+    expect(game.state.winReason).toBe('stalled');
+    expect(game.state.global_no_eval_turns).toBe(20);
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(1);
+  });
+
+  it('still runs the per-trip showdown one turn below the cap, then draws at 20', async () => {
+    // Pins the boundary: global trips only AT 20 — a consecutive trip landing
+    // global at 19 keeps the standard §8.5 showdown; the next no-eval turn
+    // hits the cap and the once-only draw resolves the match.
+    const game = await gameInPlay('x^3', 'x');
+    const p1 = requirePlayer(game, 'p1');
+    const p2 = requirePlayer(game, 'p2');
+    p1.hp10 = 100;
+    p2.hp10 = 100;
+    addSpareBoard(game, 'p1');
+    const events = collectEvents(game);
+    setCounters(game, 4, 18);
+
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+
+    // Consecutive trip (4→5) with global 18→19 — per-trip showdown, no draw.
+    expect(events).toContainEqual(expect.objectContaining({
+      event: 'force_eval',
+      actorId: 'p1',
+      details: expect.objectContaining({ trigger: 'stalling', counter: 'consecutive' }),
+    }));
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(0);
     expect(firstBoard(game, 'p1').isActive).toBe(false);
     expect(p1.hp10).toBe(50);
-    expect(game.state.consecutive_no_eval_turns).toBe(0);
-    expect(game.state.global_no_eval_turns).toBe(20);
     expect(game.state.phase).toBe(Phase.draw);
-    expect(game.state.currentTurnPlayerId).toBe('p2');
+    expect(game.state.global_no_eval_turns).toBe(19);
+
+    // p2's quiet turn lands global at 20 — the draw resolves there.
+    await dispatch(game, 'p2', 'draw_cards', { deckChoices: [{ deck: 'number', count: 2 }] });
+    expect(game.requestEndTurn('p2').ok).toBe(true);
+    expect(game.state.phase).toBe(Phase.gameOver);
+    expect(game.state.winner).toBe('');
+    expect(game.state.winReason).toBe('stalled');
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(1);
   });
 
   it('declares a domination win through the auto showdown', async () => {

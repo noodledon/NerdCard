@@ -969,9 +969,10 @@ export class NerdiClashGame {
     const counter = this.state.consecutive_no_eval_turns >= STALLING_CONSECUTIVE_LIMIT ? 'consecutive' : 'global';
     // Once the never-resetting global counter sits at its cap a non-terminal
     // answer would fire every turn forever — the profile's endgame resolution
-    // takes over there (wave-14 T2 / OQ-8: VI's every-turn soft_wipe left no
-    // win path). 'soft_wipe' means "no special resolution — keep the per-trip
-    // stallingEval", which preserves v1 behavior for both v1 modes.
+    // takes over there (wave-14 T2 / OQ-8; wave-19: every shipped profile now
+    // resolves 'draw' — the CC soak showed per-trip showdowns never terminate
+    // under symmetric play). 'soft_wipe' means "no special resolution — keep
+    // the per-trip stallingEval" and ships unused by design.
     const resolution = this.state.global_no_eval_turns >= STALLING_GLOBAL_LIMIT
       ? this.profile.stallingResolution
       : 'soft_wipe';

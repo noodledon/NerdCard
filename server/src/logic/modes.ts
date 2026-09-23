@@ -88,16 +88,18 @@ export interface ModeProfile {
    * every-turn soft_wipe left no win path — an unterminable limbo).
    *
    * - 'soft_wipe': no terminal resolution — the mode's `stallingEval` keeps
-   *   running on each tripped turn (v1 default: v1 modes need none because
-   *   their standard showdown is already decisive — a failed nomination
-   *   keeps costing boards and hp0/domination/board-wipe still end the
-   *   match).
+   *   running on each tripped turn. Non-terminal: only safe where another
+   *   guaranteed endgame exists (none shipped — wave-19: the wave-14 claim
+   *   that v1's standard showdown is "already decisive" was disproved by
+   *   soak testing — symmetric forced evals moved HP symmetrically and 3/5
+   *   CC matches ran 240s+ post-cap without gameOver).
    * - 'showdown': run the standard force-eval showdown (evaluate both mains
    *   at vvc=1, domination/penalty outcome). Does not by itself guarantee
    *   termination — a mode with `win.forceDomination` off never declares
    *   the domination branch, so a failed nomination just costs a board.
    * - 'draw': declare the match a draw once — game over, no winner,
-   *   winReason 'stalled'.
+   *   winReason 'stalled'. The only terminal answer; every shipped profile
+   *   uses it so the global cap is a guaranteed endgame bound.
    */
   stallingResolution: 'soft_wipe' | 'showdown' | 'draw';
   /**
@@ -113,7 +115,10 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
   // §8.5 showdown, v1 card targeting. W14 fidelity: isolationMinVars 0 so
   // the kill matches the countdown's ≤1 semantics (§10.3), and the §10.1
   // undefined-eval loss is armed — the two deliberate departures from the
-  // pre-fidelity shipped semantics.
+  // pre-fidelity shipped semantics. W19: stallingResolution 'draw' — soak
+  // testing proved the per-trip post-cap showdown non-terminal (symmetric
+  // forced evals → symmetric HP, 3/5 CC matches unbounded); the global cap
+  // must resolve once or a match can run forever.
   nerdiclash: {
     win: { hpZero: true, isolation: true, forceDomination: true, boardWipe: true, undefinedIntegralLoss: true },
     isolationMaxVars: 1,
@@ -123,7 +128,7 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
     rebuildDestroyedBoards: false,
     forceEvalCard: true,
     stallingEval: 'standard',
-    stallingResolution: 'soft_wipe',
+    stallingResolution: 'draw',
     offensiveTargeting: {},
   },
   // Doc §3 — "win only by isolating opponent's variables". HP stays live but
@@ -151,7 +156,9 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
   // stay on per OQ-9 (disabling them dead-cards Showdown / creates zombie
   // states); the §10.1 undefined-eval loss stays on with them; everything
   // else unchanged from v1 (isolationMinVars is dormant while the path is
-  // off but shares the corrected ≤1 semantics).
+  // off but shares the corrected ≤1 semantics). W19: 'draw' resolution like
+  // v1 — the W14 'soft_wipe' assumption (per-trip showdowns stay decisive)
+  // was empirically false under symmetric play.
   classic_clash: {
     win: { hpZero: true, isolation: false, forceDomination: true, boardWipe: true, undefinedIntegralLoss: true },
     isolationMaxVars: 1,
@@ -161,7 +168,7 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
     rebuildDestroyedBoards: false,
     forceEvalCard: true,
     stallingEval: 'standard',
-    stallingResolution: 'soft_wipe',
+    stallingResolution: 'draw',
     offensiveTargeting: {},
   },
 };

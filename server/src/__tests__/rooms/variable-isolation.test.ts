@@ -459,8 +459,9 @@ describe('variable isolation rules (wave-13 M4)', () => {
  * Wave-14 T2 — VI global-stalling limbo (report.md OQ-8): past
  * global_no_eval_turns = 20 the every-turn soft_wipe left a VI match with no
  * remaining win path. The profile's `stallingResolution` now governs the
- * global-cap branch: VI declares the match a stalled draw once, while v1
- * modes keep their per-trip §8.5 behavior unchanged.
+ * global-cap branch: every shipped profile declares the match a stalled draw
+ * once (wave-19 extended it to v1/CC — the CC soak showed the per-trip
+ * showdowns never terminate under symmetric play).
  */
 describe('VI global-stalling limbo resolution (wave-14 T2)', () => {
   it('ends the VI match in a stalled draw the turn global_no_eval_turns hits 20', async () => {
@@ -524,55 +525,53 @@ describe('VI global-stalling limbo resolution (wave-14 T2)', () => {
     expect(game.state.global_no_eval_turns).toBe(19);
   });
 
-  it('v1 regression: past the global cap the standard showdown still fires every turn', async () => {
-    // 'x^3' vs 'x' both evaluate to 1 at vvc=1 — a tie, so each stalling
-    // showdown is a failed nomination (board destroyed + hp halved).
+  it('v1 regression (wave-19): the global cap resolves as the same once-only stalled draw', async () => {
+    // Pre-wave-19 v1 kept firing the standard showdown on every turn past the
+    // cap — the CC soak showed symmetric forced evals move HP symmetrically
+    // and never terminate. v1 now draws once like VI: boards/HP untouched,
+    // exactly one game_over, every further intent refused.
     const game = await gameInPlay('nerdiclash', 'x^3', 'x');
     const p1 = requirePlayer(game, 'p1');
     const p2 = requirePlayer(game, 'p2');
     p1.hp10 = 100;
     p2.hp10 = 100;
-    // A spare live board keeps p1 in the game through the first showdown.
-    const spare = new FunctionBoardSchema();
-    spare.boardId = 'p1_board_extra';
-    spare.ownerSessionId = 'p1';
-    spare.expression = 'x + 1';
-    spare.domain = 'poly';
-    spare.isActive = true;
-    p1.boards.push(spare);
-    p1.boardCount = p1.boards.length;
     const events = collectEvents(game);
     game.phaseController.fsm.state.global_no_eval_turns = 19;
 
     expect(game.requestEndTurn('p1').ok).toBe(true);
 
-    // Unchanged v1: the per-turn showdown nominates the just-ended player.
     expect(events).toContainEqual(expect.objectContaining({
       event: 'force_eval',
       actorId: 'p1',
-      details: expect.objectContaining({ trigger: 'stalling', counter: 'global' }),
+      details: expect.objectContaining({ trigger: 'stalling', counter: 'global', resolution: 'draw' }),
     }));
-    expect(firstBoard(game, 'p1').isActive).toBe(false);
-    expect(p1.hp10).toBe(50);
-    // No soft_wipe in v1 — the opponent's board keeps its expression.
-    expect(firstBoard(game, 'p2').expression).toBe('x');
-    expect(game.state.phase).toBe(Phase.draw);
-    expect(game.state.winner).toBe('');
-
-    // It fires AGAIN on the next no-eval turn — the cap keeps tripping every
-    // turn until the showdowns themselves end the game (p2's failed
-    // nomination destroys their only board → board-wipe win for p1).
-    await passTurn(game, 'p2');
-
-    expect(events).toContainEqual(expect.objectContaining({
-      event: 'force_eval',
-      actorId: 'p2',
-      details: expect.objectContaining({ trigger: 'stalling' }),
-    }));
-    expect(firstBoard(game, 'p2').isActive).toBe(false);
-    expect(p2.hp10).toBe(50);
-    expect(game.state.winner).toBe('p1');
-    expect(game.state.winReason).toBe('singular_board');
     expect(game.state.phase).toBe(Phase.gameOver);
+    expect(game.state.winner).toBe('');
+    expect(game.state.winReason).toBe('stalled');
+    // The draw replaces the showdown — no board destroyed, no HP halved.
+    expect(firstBoard(game, 'p1').isActive).toBe(true);
+    expect(firstBoard(game, 'p1').expression).toBe('x^3');
+    expect(firstBoard(game, 'p2').expression).toBe('x');
+    expect(p1.hp10).toBe(100);
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(1);
+    const stray = await dispatch(game, 'p2', 'end_turn', {});
+    expect(stray).toEqual({ ok: false, reason: 'game is over' });
+  });
+
+  it('classic_clash regression (wave-19): the global cap resolves as a stalled draw too', async () => {
+    // The soak finding was CC-specific: 3/5 matches ran 240s+ of post-cap
+    // showdowns without gameOver. Same once-only draw as v1/VI.
+    const game = await gameInPlay('classic_clash', 'x^3', 'x');
+    const events = collectEvents(game);
+    game.phaseController.fsm.state.global_no_eval_turns = 19;
+
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+
+    expect(game.state.phase).toBe(Phase.gameOver);
+    expect(game.state.winner).toBe('');
+    expect(game.state.winReason).toBe('stalled');
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(1);
+    expect(firstBoard(game, 'p1').expression).toBe('x^3');
+    expect(firstBoard(game, 'p2').expression).toBe('x');
   });
 });
