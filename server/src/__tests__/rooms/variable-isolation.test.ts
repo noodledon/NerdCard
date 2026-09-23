@@ -348,7 +348,10 @@ describe('variable isolation rules (wave-13 M4)', () => {
     const spare = new FunctionBoardSchema();
     spare.boardId = 'p2_board_extra';
     spare.ownerSessionId = 'p2';
-    spare.expression = 't + 2';
+    // Two vars — inside the wipe's reach. A ≤1-var board is now SPARED (it
+    // is the isolation win path's progress, not stall debris); that case is
+    // pinned by the next test.
+    spare.expression = 's + t';
     spare.domain = 'poly';
     spare.isActive = true;
     p2.boards.push(spare);
@@ -384,6 +387,77 @@ describe('variable isolation rules (wave-13 M4)', () => {
     // The forced eval still counts as an eval: consecutive restarts, global keeps counting.
     expect(game.state.consecutive_no_eval_turns).toBe(0);
     expect(game.state.global_no_eval_turns).toBe(1);
+  });
+
+  it('spares boards already inside the isolation net — a running countdown survives the wipe (VI pacing)', async () => {
+    // Regression for the soak finding: every §8.5 trip wiped reduced boards
+    // to '' and the next tickIsolationTimers deleted their timers, so the
+    // stall counter rescued the about-to-be-isolated player on schedule and
+    // matches drew 'stalled' despite double-digit strikes.
+    const game = await gameInPlay('variable_isolation', 'x + y', 'x + y');
+    // p2's main board is reduced and its countdown is mid-flight.
+    firstBoard(game, 'p2').expression = 'x';
+    game.state.variable_isolation_timers.set('p2', 2);
+    // An unreduced extra board on p1 must still wipe — the no-eval cost is
+    // preserved for boards outside the net.
+    const unreduced = new FunctionBoardSchema();
+    unreduced.boardId = 'p1_board_extra';
+    unreduced.ownerSessionId = 'p1';
+    unreduced.expression = 's + t';
+    unreduced.domain = 'poly';
+    unreduced.isActive = true;
+    requirePlayer(game, 'p1').boards.push(unreduced);
+    requirePlayer(game, 'p1').boardCount = requirePlayer(game, 'p1').boards.length;
+
+    const events = collectEvents(game);
+    game.phaseController.fsm.state.consecutive_no_eval_turns = 4;
+
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+
+    expect(events).toContainEqual(expect.objectContaining({
+      event: 'force_eval',
+      actorId: 'p1',
+      details: expect.objectContaining({ trigger: 'stalling', counter: 'consecutive' }),
+    }));
+    // The reduced board keeps its expression and the same settleTurnEnd's
+    // tickIsolationTimers advanced its countdown instead of deleting it.
+    expect(firstBoard(game, 'p2').expression).toBe('x');
+    expect(game.state.variable_isolation_timers.get('p2')).toBe(1);
+    // p1's own reduced-free boards still wiped — symmetric cost intact.
+    expect(firstBoard(game, 'p1').expression).toBe('');
+    expect(unreduced.expression).toBe('');
+    expect(game.state.winner).toBe('');
+
+    // And the surviving countdown still kills on schedule: two more
+    // no-eval turns land p2's timer at 0 without another wipe rescuing it.
+    await passTurn(game, 'p2');
+    expect(game.state.variable_isolation_timers.get('p2')).toBe(0);
+    expect(game.state.winner).toBe('p1');
+    expect(game.state.winReason).toBe('variable_isolation');
+  });
+
+  it('still wipes reduced boards when the soft_wipe profile lacks the isolation win path', async () => {
+    // The spare is gated on profile.win.isolation: a future soft_wipe mode
+    // without an isolation path has no "net" to preserve, so ≤1-var boards
+    // must wipe like any other. No shipped profile combines the two, so
+    // override just this instance's overlay — deep-copy first; mutating
+    // MODE_PROFILES.shared would leak into every other test.
+    const game = await gameInPlay('variable_isolation', 'x + y', 'x + y');
+    // Construction needs ≥2 vars in VI — reduce p1's board post-hoc instead.
+    firstBoard(game, 'p1').expression = 'x';
+    const noIsolation = {
+      ...MODE_PROFILES.variable_isolation,
+      win: { ...MODE_PROFILES.variable_isolation.win, isolation: false },
+    };
+    Object.defineProperty(game, 'profile', { value: noIsolation });
+    game.phaseController.fsm.state.consecutive_no_eval_turns = 4;
+
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+
+    // Both boards wiped — the 1-var board included, gate off.
+    expect(firstBoard(game, 'p1').expression).toBe('');
+    expect(firstBoard(game, 'p2').expression).toBe('');
+    expect(game.state.winner).toBe('');
   });
 
   it('advances the isolation countdown on the deadline auto-pass path (§10.1)', async () => {
