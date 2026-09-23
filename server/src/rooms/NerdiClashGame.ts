@@ -993,9 +993,28 @@ export class NerdiClashGame {
       // vvc=1 and wipes each to '' (post-eval state, rebuildable through the
       // existing play-phase build_function path). No HP moves, nothing is
       // destroyed — stalling resets the siege for everyone.
+      //
+      // VI pacing (wt/vi-pacing): a board already inside the isolation net —
+      // ≤ isolationMaxVars distinct vars, the same predicate the countdown
+      // and the kill share — is the win path's progress, not stall debris.
+      // Wiping it erased the strike AND cleared a running countdown ('' is
+      // unparseable, so the next tickIsolationTimers deleted the timer):
+      // every §8.5 trip rescued the about-to-be-isolated player, and soak
+      // matches drew 'stalled' at the global cap despite double-digit
+      // strikes. Reduced boards now keep their expressions (and their
+      // timers) while every unreduced board still wipes — mid-siege strike
+      // progress keeps its no-eval cost, and a reduced player can still
+      // escape only by playing their way out (addTerm/eval/addBoard), not
+      // by the stall counter firing on schedule.
       for (const player of this.state.players.values()) {
         for (const board of player.boards) {
           if (!board || !board.isActive) continue;
+          const vars = distinctVariablesInExpression(board.expression);
+          if (
+            this.profile.win.isolation
+            && vars !== undefined
+            && vars <= this.profile.isolationMaxVars
+          ) continue;
           evaluate({ expression: board.expression }, 0, 1);
           board.expression = '';
         }
