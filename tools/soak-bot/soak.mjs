@@ -29,11 +29,12 @@ const require = createRequire(join(HERE, '../../server/package.json'));
 const { WebSocket } = require('ws');
 
 // ---------------------------------------------------------------- CLI --
-const opts = { matches: 5, mode: 'nerdiclash', room: `soak-${process.pid}`, url: 'ws://localhost:2568', preferCompose: false, verbose: false };
+const opts = { matches: 5, mode: 'nerdiclash', room: `soak-${process.pid}`, url: 'ws://localhost:2568', preferCompose: false, verbose: false, noEval: false };
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
   if (a === '--verbose') opts.verbose = true;
   else if (a === '--prefer-compose') opts.preferCompose = true;
+  else if (a === '--no-eval') opts.noEval = true; // stall-regression: never eval → forces the global cap → 'stalled' draw (wave-19)
   else if (a === '--matches') opts.matches = Number(process.argv[++i]);
   else if (a === '--mode') opts.mode = process.argv[++i];
   else if (a === '--room') opts.room = process.argv[++i];
@@ -96,17 +97,36 @@ const oppId = (s, sid) => Object.keys(s?.players ?? {}).find(k => k !== sid);
 const liveBoards = (p) => (p?.boards ?? []).filter(b => b && b.isActive !== false && b.destroyed !== true);
 const exprBoards = (p) => liveBoards(p).filter(b => String(b.expression ?? '').trim() !== '');
 const emptyBoards = (p) => liveBoards(p).filter(b => String(b.expression ?? '').trim() === '');
+// VI allows build_function to resurrect destroyed boards (rebuildDestroyedBoards)
+// — for builds, "empty" means any board with a blank expression.
+const buildableBoards = (p) => opts.mode === 'variable_isolation'
+  ? (p?.boards ?? []).filter(b => b && String(b.expression ?? '').trim() === '')
+  : emptyBoards(p);
 const card = (p, pred) => (p?.hand ?? []).find(pred);
 const byType = (t) => (c) => String(c.cardType) === t;
+const occurrences = (expr, v) => (String(expr ?? '').match(new RegExp(`\\b${v}\\b`, 'g')) ?? []).length;
 
-const BUILD_EXPRS = ['x*y + t', 'x^2 + y', 'x + z + w', 'x*y*z'];
-const DRAW_TRIES = [
-  [{ deck: 'action', count: 2 }],
-  [{ deck: 'action', count: 1 }, { deck: 'number', count: 1 }],
-  [{ deck: 'number', count: 2 }],
-  [{ deck: 'fcc', count: 2 }],
-  [{ deck: 'number', count: 1 }, { deck: 'fcc', count: 1 }],
-];
+// --no-eval also pins every build to the same expression: symmetric boards
+// tie at vvc=1 → stalling showdowns keep failing → the match survives to
+// the global cap, reproducing wave-18's unbounded-showdown regime so the
+// 'stalled' resolution is observable (wave-19).
+const BUILD_EXPRS = opts.noEval ? ['x^2 + y'] : ['x*y + t', 'x^2 + y', 'x + z + w', 'x*y*z'];
+const DRAW_TRIES = opts.mode === 'variable_isolation'
+  ? [ // VI: strikes live in the FCC deck — draw it first, action second
+      // (Eval action cards still reset the consecutive counter).
+      [{ deck: 'fcc', count: 2 }],
+      [{ deck: 'fcc', count: 1 }, { deck: 'action', count: 1 }],
+      [{ deck: 'action', count: 2 }],
+      [{ deck: 'number', count: 2 }],
+      [{ deck: 'number', count: 1 }, { deck: 'fcc', count: 1 }],
+    ]
+  : [
+      [{ deck: 'action', count: 2 }],
+      [{ deck: 'action', count: 1 }, { deck: 'number', count: 1 }],
+      [{ deck: 'number', count: 2 }],
+      [{ deck: 'fcc', count: 2 }],
+      [{ deck: 'number', count: 1 }, { deck: 'fcc', count: 1 }],
+    ];
 
 // --------------------------------------------------------- match state --
 function freshStats() {
@@ -142,7 +162,20 @@ async function pConstruction(c, s, sid) {
 }
 
 async function pDraw(c, s, sid) {
-  for (const choices of DRAW_TRIES) {
+  // Hand-aware preference: VI needs fcc strikes AND action Evals — pick by
+  // what's missing rather than always the first successful entry (an
+  // fcc-only diet starved Eval draws → consecutive-cap soft_wipes every
+  // 5 turns wiped all strike progress → stalled, never isolated).
+  const hand = me(c.snap(), sid)?.hand ?? [];
+  const hasStrike = hand.some(h => String(h.cardType) === 'derivative' || String(h.cardType) === 'limit');
+  const hasEval = hand.some(h => String(h.subtype) === 'Eval');
+  let tries = DRAW_TRIES;
+  if (opts.mode === 'variable_isolation') {
+    if (!hasStrike) tries = [[{ deck: 'fcc', count: 2 }], [{ deck: 'fcc', count: 1 }, { deck: 'action', count: 1 }], ...DRAW_TRIES.slice(2)];
+    else if (!hasEval) tries = [[{ deck: 'action', count: 2 }], [{ deck: 'fcc', count: 1 }, { deck: 'action', count: 1 }], ...DRAW_TRIES];
+    else tries = [[{ deck: 'fcc', count: 1 }, { deck: 'action', count: 1 }], ...DRAW_TRIES];
+  }
+  for (const choices of tries) {
     c.send({ type: 'draw_cards', deckChoices: choices });
     await sleep(350);
     const s2 = c.snap();
@@ -168,11 +201,29 @@ async function pPlay(c, s, sid, stats) {
     if (still()) actions++;
   }
 
-  // 2. (re)build any empty own boards — free, not an action.
+  // 2. (re)build any empty own boards — free, not an action. VI also
+  //    resurrects destroyed boards (rebuildDestroyedBoards).
   if (still()) {
-    for (const b of emptyBoards(snapMe())) {
+    for (const b of buildableBoards(snapMe())) {
       await send({ type: 'build_function', boardId: b.boardId, expression: BUILD_EXPRS[Math.floor(Math.random() * BUILD_EXPRS.length)] });
       if (!still()) return;
+    }
+  }
+
+  // 2.5 VI strike — the mode's win path. derivative/limit on the opponent's
+  //     most-isolated board (fewest vars); variable pick = rarest-occurring
+  //     var (differentiating a lone additive var collapses the board hardest,
+  //     e.g. d/dw(x*z + w) = 1 → constant → ≤1 var → isolation countdown).
+  if (opts.mode === 'variable_isolation' && actions < 2 && still()) {
+    p = snapMe();
+    const strike = card(p, (h) => String(h.cardType) === 'derivative' || String(h.cardType) === 'limit');
+    const oppBoards = exprBoards(snapOpp());
+    if (strike && oppBoards.length) {
+      const target = [...oppBoards].sort((a, b) => varsOf(a.expression).length - varsOf(b.expression).length)[0];
+      const v = varsOf(target.expression).sort((a, b) => occurrences(target.expression, a) - occurrences(target.expression, b) || a.localeCompare(b))[0];
+      dbg(`${c.name} VI strike: ${strike.cardType} on opp board '${target.expression}' var=${v}`);
+      await send({ type: 'play_card', cardId: strike.id, target: { kind: 'opp_board', id: target.boardId }, ...(v ? { variable: v } : {}) });
+      if (still()) { actions++; aggressive = true; stats.strikes = (stats.strikes ?? 0) + 1; }
     }
   }
 
@@ -197,12 +248,13 @@ async function pPlay(c, s, sid, stats) {
   }
 
   // 4. eval — survival: resets the consecutive no-eval counter. Needs an
-  //    'Eval' action card (subtype) + an Anchor (cardType 'eval').
+  //    'Eval' action card (subtype) + an Anchor (cardType 'eval'). Showdown
+  //    (forceEval) is a dead card in VI — OQ-10 rejects it, so skip there.
   p = snapMe();
-  const evalCard = card(p, (h) => String(h.subtype) === 'Eval' || String(h.cardType) === 'forceEval');
+  const evalCard = card(p, (h) => String(h.subtype) === 'Eval' || (opts.mode !== 'variable_isolation' && String(h.cardType) === 'forceEval'));
   const anchor = card(p, (h) => String(h.subtype) === 'Anchor' || (String(h.cardType) === 'eval' && String(h.subtype) !== 'Eval'));
   const tgt = exprBoards(p)[0];
-  if (evalCard && anchor && tgt && actions < 2 && still()) {
+  if (!opts.noEval && evalCard && anchor && tgt && actions < 2 && still()) {
     if (String(evalCard.cardType) === 'forceEval') {
       await send({ type: 'force_eval', variableValueCardId: anchor.id });
     } else {
@@ -330,7 +382,7 @@ async function main() {
       c.errors.length = 0; c.events.length = 0;
     }
     results.push(stats);
-    log(`match ${n}: ${stats.winReason} winner=${stats.winner} turns=${stats.turns} showdowns=${stats.showdowns} comp=${stats.compositionLanded} errors=${JSON.stringify(stats.errors)} evals=${JSON.stringify(stats.evals)}`);
+    log(`match ${n}: ${stats.winReason} winner=${stats.winner} turns=${stats.turns} showdowns=${stats.showdowns} strikes=${stats.strikes ?? 0} comp=${stats.compositionLanded} errors=${JSON.stringify(stats.errors)} evals=${JSON.stringify(stats.evals)}`);
     if (n < opts.matches) {
       p1.send({ type: 'rematch' });
       p2.send({ type: 'rematch' });
