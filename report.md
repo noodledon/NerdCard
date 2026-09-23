@@ -1699,3 +1699,45 @@ Evidence: `.sisyphus/evidence/wave-18-compose-e2e.log`.
 
 `typecheck` clean; `npm test` 650/3 unchanged (wave adds no server code).
 Evidence: `.sisyphus/evidence/wave-18-soak.md`, `-nerdiclash.log`, `-cc.log`.
+
+---
+
+## Wave 19 — Post-Global-Cap Termination Fix + VI Soak
+
+The wave-18 FINDING is fixed: `stallingResolution: 'draw'` now ships on
+**all three** profiles (was VI-only). `global_no_eval_turns` is a lifetime
+budget — pinned at 20 it used to fire `runForceEval` every turn-end
+forever under symmetric play (3/5 CC matches ≥240s, 246–286 showdowns,
+no `gameOver`). The cap now resolves once via `declareStalledDraw` →
+`game_over {winner:null, winReason:'stalled'}`; the enum keeps
+`'soft_wipe'`/`'showdown'` (non-terminal, unused by shipped profiles).
+
+### Post-fix soak (all ws:2568)
+
+| mode | matches | outcome |
+|------|---------|---------|
+| nerdiclash | 10 | 10/10 terminated — singular_board 6, hp_zero 2, domination 1, **stalled 1** (live cap-resolution observation); median 6 turns |
+| classic_clash | 15 | 15/15 terminated, all natural wins, **0 STEP_CAP** (was 3/5 pre-fix); median 2–3 turns |
+| variable_isolation | 10 | 10/10 terminated — variable_isolation wins 3, stalled draws 5, comp 2; median ~19 turns |
+
+Soak-bot gained: VI strike policy (`derivative`/`limit` → most-isolated
+opp board, rarest-occurring variable pick — `d/dw(x*z + w) = 1` collapses
+hardest), hand-aware VI draws (fcc-first + Eval top-up), destroyed-board
+rebuilds in VI, and `--no-eval` stall-regression flag (identical builds →
+symmetric showdowns) for future cap-path verification.
+
+### VI pacing datapoint (honest)
+
+VI kills land fast when they land (~11 turns, ~5 strikes); the stalled
+matches show 11–13 strikes vs ~8 soft-wipe showdowns — every 5 no-eval
+turns wipes all expressions, erasing strike progress, and Eval cards are
+scarce (1 of 9 action cards; Anchors also needed). Termination is
+guaranteed; the kill/draw ratio under this policy is a balance datapoint,
+not a defect — VI is designed as a fast isolation race with the draw as
+backstop.
+
+### Gate
+
+`typecheck` clean; `npm test` **652/3** (+2: tick-path draw at cap,
+boundary at 19→20); coverage 91.49/83.02/89.96 above floor. Evidence:
+`.sisyphus/evidence/wave-19-cap-fix.md`.
