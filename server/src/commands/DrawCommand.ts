@@ -1,5 +1,6 @@
 import {
-  failure, getPlayer, phaseAllowed, success, type CommandCard, type CommandResult, GameCommand,
+  cardDisplayName, failure, getPlayer, phaseAllowed, success, type CommandCard,
+  type CommandResult, GameCommand,
 } from './base.js';
 import { drawFromDeck } from '../logic/deck.js';
 
@@ -31,6 +32,8 @@ export class DrawCommand extends GameCommand<DrawPayload> {
     this.context()?.emitGameEvent?.('draw_cards', playerId, {
       deck,
       cardIds: drawn.map((card) => card.id),
+      // Same order as cardIds — the client renders names without a catalog.
+      cardNames: drawn.map((card) => cardDisplayName(card.id, card)),
     });
     return success({ drawn: drawn.length });
   }

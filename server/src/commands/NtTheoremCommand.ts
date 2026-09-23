@@ -1,6 +1,7 @@
 import { parseExpression, serialize, type MathNode } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getOpponent,
@@ -81,6 +82,7 @@ export class NtTheoremCommand extends GameCommand<NtTheoremPayload> {
       this.context()?.emitGameEvent?.('fizzle', payload.playerId, {
         source: 'play_card',
         cardId: payload.cardId,
+        cardName: cardDisplayName(payload.cardId, card),
         targetId: payload.targetBoardId,
         reason: 'target_gone',
       });
@@ -103,6 +105,7 @@ export class NtTheoremCommand extends GameCommand<NtTheoremPayload> {
     moveCardToGraveyard(player, payload.cardId);
     this.context()?.emitGameEvent?.('play_card', payload.playerId, {
       cardId: payload.cardId,
+      cardName: cardDisplayName(payload.cardId, card),
       targetBoardId: payload.targetBoardId,
       theorem: payload.theorem,
       modulus,

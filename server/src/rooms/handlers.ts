@@ -50,7 +50,7 @@ export interface HandlerRoom {
 }
 
 type PayloadSchema = z.ZodType<Record<string, unknown>>;
-type TargetKind = 'self' | 'opp' | 'self_board' | 'opp_board' | 'card' | 'global' | 'none';
+type TargetKind = 'self' | 'opp' | 'self_board' | 'opp_board' | 'none';
 
 interface TargetPayload {
   kind: TargetKind;
@@ -113,7 +113,7 @@ function readTarget(value: unknown): TargetPayload | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const candidate = value as { kind?: unknown; id?: unknown };
   const kinds: readonly TargetKind[] = [
-    'self', 'opp', 'self_board', 'opp_board', 'card', 'global', 'none',
+    'self', 'opp', 'self_board', 'opp_board', 'none',
   ];
   if (typeof candidate.kind !== 'string' || !kinds.includes(candidate.kind as TargetKind)) return undefined;
   if (candidate.id !== undefined && typeof candidate.id !== 'string') return undefined;
@@ -136,7 +136,6 @@ function requireTarget(room: HandlerRoom, client: HandlerClient, rawTarget: unkn
   let isValid = false;
   switch (target.kind) {
     case 'none':
-    case 'global':
       isValid = targetId === undefined;
       break;
     case 'self':
@@ -150,11 +149,6 @@ function requireTarget(room: HandlerRoom, client: HandlerClient, rawTarget: unkn
       break;
     case 'opp_board':
       isValid = players.some((player) => player.sessionId !== client.sessionId && hasActiveBoard(player));
-      break;
-    case 'card':
-      isValid = Boolean(targetId) && players.some(
-        (player) => [...player.hand].some((card) => card.id === targetId),
-      );
       break;
   }
 

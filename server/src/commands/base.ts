@@ -1,6 +1,6 @@
 import { Command } from '@colyseus/command';
 import { CardSchema } from '../state/schema.js';
-import { catalogEffectParams } from '../data/load-catalog.js';
+import { catalogCardName, catalogEffectParams } from '../data/load-catalog.js';
 import type { ModeProfile } from '../logic/modes.js';
 
 export interface CommandResult {
@@ -275,6 +275,17 @@ export function catalogParams(
   card: CommandCard | undefined,
 ): Record<string, unknown> | undefined {
   return card ? catalogEffectParams(card.id) : undefined;
+}
+
+/**
+ * Display name for a card id, for `cardName`/`cardNames` in game_event
+ * details — CardSchema drops `name`, so events re-join through the catalog
+ * like snapshot hand entries do. Unknown ids fall back to the card's own
+ * subtype (a synthetic/missing-id CardSchema carries ''), then the raw id,
+ * so every emitted card reference carries a renderable label.
+ */
+export function cardDisplayName(cardId: string, card?: CommandCard): string {
+  return catalogCardName(cardId) ?? (card?.subtype ? card.subtype : cardId);
 }
 
 export function cardNumericValue(card: CommandCard | undefined): number {

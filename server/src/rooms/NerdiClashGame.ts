@@ -1,5 +1,5 @@
 import { GameRoomState, PlayerSchema, FunctionBoardSchema, addToHand, catalogCardToSchema, shuffleArraySchema } from '../state/schema.js';
-import { catalogEffectParams, loadCatalog } from '../data/load-catalog.js';
+import { catalogCardName, catalogEffectParams, loadCatalog } from '../data/load-catalog.js';
 import { Phase, STALLING_CONSECUTIVE_LIMIT, STALLING_GLOBAL_LIMIT } from '../logic/fsm.js';
 import type { BaseDomain } from '../shared/types.js';
 import { PhaseController } from './phaseController.js';
@@ -26,8 +26,9 @@ const WIN_REASON_BY_ENGINE: Record<string, string> = {
   dim0: 'singular_board',
 };
 
-/** Catalog id → display name, used to enrich hand entries in snapshots. */
-const CARD_NAME_BY_ID = new Map(loadCatalog().map((card) => [card.id, card.name]));
+// Catalog id → display name: `catalogCardName` in data/load-catalog.ts —
+// shared with commands/* so game_event details and snapshot card entries
+// resolve names through the same join (CardSchema has no name field).
 
 /** play_card cardTypes that toCommandIntent already routes to a command. */
 const ROUTED_PLAY_CARD_TYPES = new Set([
@@ -584,11 +585,21 @@ export class NerdiClashGame {
               // Display name joined from the catalog — CardSchema deliberately
               // has no name field (keeps the ≤64-field guard happy); unknown
               // ids fall back to the subtype so clients always get a label.
-              name: CARD_NAME_BY_ID.get(c.id) ?? c.subtype,
+              name: catalogCardName(c.id) ?? c.subtype,
               cardType: c.cardType,
               subtype: c.subtype,
               numericValue: c.numericValue,
               value: c.value,
+            })),
+            // Public discard pile — schema.ts: "both players see the
+            // discard/graveyard". Every entry keeps the field (opponent
+            // views included — getStateSnapshotForPlayer must NOT strip it).
+            // Same catalog name join as hand entries.
+            graveyard: [...player.discardGraveyard].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({
+              id: c.id,
+              name: catalogCardName(c.id) ?? c.subtype,
+              cardType: c.cardType,
+              subtype: c.subtype,
             })),
             variableUsagesLeft: player.variableUsagesLeft,
             baseFunctionUnlocked: player.baseFunctionUnlocked,

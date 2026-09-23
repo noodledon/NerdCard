@@ -97,6 +97,18 @@ export function catalogEffectParams(cardId: string): Record<string, unknown> | u
   return cached?.byId.get(cardId)?.effectParams;
 }
 
+/**
+ * Catalog id → display name — same shared lookup as catalogEffectParams.
+ * CardSchema deliberately drops `name` (the ≤64-field guard), so snapshot
+ * entries and game_event details re-join names here. Unknown ids (test
+ * cards, synthetic graveyard entries) yield undefined — callers fall back
+ * to the card's subtype or the raw id.
+ */
+export function catalogCardName(cardId: string): string | undefined {
+  loadCatalog();
+  return cached?.byId.get(cardId)?.name;
+}
+
 export function getCardsByArchetype(effectType: EffectType): Card[] {
   const indexed = buildIndex(loadCatalog());
   return indexed.byArchetype.get(effectType) ?? [];

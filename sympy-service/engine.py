@@ -167,24 +167,6 @@ def limit(
     return str(result)
 
 
-def continuity_check(expr: str, variable: str, point: str | int | float) -> bool:
-    """Return whether ``expr`` is continuous at ``point``."""
-    parsed = _sympify_expression(expr, variable)
-    var = sp.Symbol(variable)
-    parsed_point = _parse_point(point)
-
-    try:
-        value_at_point = parsed.subs(var, parsed_point)
-        if not value_at_point.is_finite:
-            return False
-        lim = sp.limit(parsed, var, parsed_point)
-        return bool(lim == value_at_point)
-    except NotImplementedError as exc:
-        raise UnsupportedExpressionError("unsupported expression") from exc
-    except Exception as exc:
-        raise ComputationError(f"computation error: {exc}") from exc
-
-
 def rref(matrix_str: str) -> str:
     """Return the reduced row echelon form of ``matrix_str`` as JSON."""
     matrix = _parse_matrix(matrix_str)

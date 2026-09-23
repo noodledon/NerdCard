@@ -1,7 +1,7 @@
 import {
-  cardNumericValue, failure, findCard, findCardBySubtype, findBoard, getPlayer,
-  isBoardAlive, moveCardToGraveyard, phaseAllowed, success, type CommandResult,
-  GameCommand,
+  cardDisplayName, cardNumericValue, failure, findCard, findCardBySubtype,
+  findBoard, getPlayer, isBoardAlive, moveCardToGraveyard, phaseAllowed,
+  success, type CommandResult, GameCommand,
 } from './base.js';
 
 export interface EvalPayload { playerId: string; boardIndex: number; vvcCardId: string; }
@@ -29,6 +29,7 @@ export class EvalCommand extends GameCommand<EvalPayload> {
       this.context()?.emitGameEvent?.('fizzle', playerId, {
         source: 'eval_function',
         vvcCardId,
+        cardName: cardDisplayName(vvcCardId, vvc),
         reason: 'target_gone',
       });
       return success({ fizzled: true });
@@ -47,6 +48,7 @@ export class EvalCommand extends GameCommand<EvalPayload> {
       this.context()?.emitGameEvent?.('eval_function', playerId, {
         boardIndex,
         vvcCardId,
+        cardName: cardDisplayName(vvcCardId, vvc),
         boardDestroyed: true,
       });
       return success({ boardDestroyed: true });
@@ -61,6 +63,7 @@ export class EvalCommand extends GameCommand<EvalPayload> {
     this.context()?.emitGameEvent?.('eval_function', playerId, {
       boardIndex,
       vvcCardId,
+      cardName: cardDisplayName(vvcCardId, vvc),
       hpGain10: result.hpGain10,
     });
     return success({ hpGain10: result.hpGain10 });

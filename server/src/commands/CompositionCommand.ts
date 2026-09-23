@@ -1,6 +1,7 @@
 import {
-  failure, findBoard, getPlayer, isBoardAlive, isFailure, moveCardToGraveyard,
-  phaseAllowed, requiredCard, success, type CommandResult, GameCommand,
+  cardDisplayName, failure, findBoard, getPlayer, isBoardAlive, isFailure,
+  moveCardToGraveyard, phaseAllowed, requiredCard, success, type CommandResult,
+  GameCommand,
 } from './base.js';
 import {
   parseExpression, serialize, substituteVariable, type MathNode,
@@ -21,6 +22,14 @@ export class CompositionCommand extends GameCommand<CompositionPayload> {
     const inner = findBoard(player, innerBoardId);
     if (!outer || !inner || !isBoardAlive(outer) || !isBoardAlive(inner)) {
       moveCardToGraveyard(player, cardId);
+      this.context()?.emitGameEvent?.('fizzle', playerId, {
+        source: 'play_card',
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        outerBoardId,
+        innerBoardId,
+        reason: 'target_gone',
+      });
       return success({ fizzled: true });
     }
     if (outer === inner) return failure('composition requires two distinct boards');
@@ -47,6 +56,13 @@ export class CompositionCommand extends GameCommand<CompositionPayload> {
     outer.expression = serialize(substituteVariable(outerNode, resolvedVariable, innerNode));
     outer.compositionDepth = (outer.compositionDepth ?? 0) + 1;
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId: outer.boardId,
+      secondaryBoardId: inner.boardId,
+      variable: resolvedVariable,
+    });
     return success();
   }
 }

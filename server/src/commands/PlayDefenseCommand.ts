@@ -1,6 +1,6 @@
 import {
-  catalogParams, failure, getPlayer, isFailure, moveCardToGraveyard,
-  requiredCard, success, type CommandResult, GameCommand,
+  cardDisplayName, catalogParams, failure, getPlayer, isFailure,
+  moveCardToGraveyard, requiredCard, success, type CommandResult, GameCommand,
 } from './base.js';
 
 export interface PlayDefensePayload {
@@ -41,6 +41,7 @@ export class PlayDefenseCommand extends GameCommand<PlayDefensePayload> {
     state.defenseResponseUsed = true;
     this.context()?.emitGameEvent?.('play_defense', payload.playerId, {
       cardId: payload.cardId,
+      cardName: cardDisplayName(payload.cardId, card),
       targetTriggerId: payload.targetTriggerId,
     });
     return success();

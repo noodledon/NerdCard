@@ -3,6 +3,7 @@ import { isMatrixExpression, matrixRowCount } from '../math/linalg.js';
 import { mathEngine } from '../math/index.js';
 import { FunctionBoardSchema } from '../state/schema.js';
 import {
+  cardDisplayName,
   failure,
   getPlayer,
   isFailure,
@@ -61,6 +62,11 @@ export class MatrixCommand extends GameCommand<MatrixPayload> {
     player.boardCount = player.boards.length;
 
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId,
+    });
     return success({ boardId });
   }
 }

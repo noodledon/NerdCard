@@ -34,6 +34,9 @@ export class TrapCommand extends GameCommand<TrapPayload> {
 
     player.trapCardId = trapCardId;
     markAggressiveActionUsed(player);
+    // No card identity in the event — the trap's cardId/name is private
+    // (opponent snapshots expose only the trapSet boolean).
+    this.context()?.emitGameEvent?.('trap_set', playerId, {});
     return success();
   }
 }

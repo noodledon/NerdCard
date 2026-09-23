@@ -8,7 +8,6 @@ from engine import (
     ComputationError,
     ParseError,
     UnsupportedExpressionError,
-    continuity_check,
     integrate,
     limit,
     rank,
@@ -39,14 +38,6 @@ def test_limit_polynomial():
 def test_limit_left_direction():
     result = limit("1/x", "x", 0, "-")
     assert result in {"-oo", "-inf", "zoo"}
-
-
-def test_continuity_pole():
-    assert continuity_check("1/x", "x", 0) is False
-
-
-def test_continuity_polynomial():
-    assert continuity_check("x^2 + 1", "x", 2) is True
 
 
 def test_rank_dependent_rows():

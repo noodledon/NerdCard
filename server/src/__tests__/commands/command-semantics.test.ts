@@ -69,6 +69,7 @@ describe('deferred attack resolution', () => {
       event: 'play_card',
       details: {
         cardId: 'atk-1',
+        cardName: 'atk-1', // off-catalog test id — falls back to the raw id
         targetPlayerId: 'p2',
         targetBoardId: undefined,
         damage10: 5,
@@ -265,7 +266,9 @@ describe('trap semantics', () => {
     expect(events).toEqual([{
       event: 'trap_triggered',
       actorId: 'p2',
-      details: { trapCardId: 'trap-9', countered: 'force_eval', attackerId: 'p1' },
+      details: {
+        trapCardId: 'trap-9', cardName: 'trap-9', countered: 'force_eval', attackerId: 'p1',
+      },
     }]);
   });
 

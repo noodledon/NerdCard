@@ -1,7 +1,7 @@
 import {
-  cardNumericValue, failure, findCard, getPlayer, isFailure, moveCardToGraveyard,
-  phaseAllowed, playerValues, requiredCard, success, type CommandResult,
-  GameCommand,
+  cardDisplayName, cardNumericValue, failure, findCard, getPlayer, isFailure,
+  moveCardToGraveyard, phaseAllowed, playerValues, requiredCard, success,
+  type CommandResult, GameCommand,
 } from './base.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
 
@@ -29,6 +29,7 @@ export class ForceEvalCommand extends GameCommand<ForceEvalPayload> {
       this.context()?.emitGameEvent?.('fizzle', playerId, {
         source: 'force_eval',
         cardId,
+        cardName: cardDisplayName(cardId, card),
         reason: 'already_resolved',
       });
       return success({ fizzled: true });
@@ -41,12 +42,13 @@ export class ForceEvalCommand extends GameCommand<ForceEvalPayload> {
     );
     if (defender) {
       const trapCardId = defender.trapCardId ?? '';
-      moveCardToGraveyard(defender, trapCardId);
+      const trapCard = moveCardToGraveyard(defender, trapCardId);
       defender.trapCardId = '';
       moveCardToGraveyard(player, cardId);
       moveCardToGraveyard(player, vvcCardId);
       this.context()?.emitGameEvent?.('trap_triggered', defender.sessionId ?? defender.id ?? '', {
         trapCardId,
+        cardName: cardDisplayName(trapCardId, trapCard),
         countered: 'force_eval',
         attackerId: playerId,
       });
@@ -55,7 +57,10 @@ export class ForceEvalCommand extends GameCommand<ForceEvalPayload> {
     state.forceEvalRequested = true;
     moveCardToGraveyard(player, cardId);
     moveCardToGraveyard(player, vvcCardId);
-    this.context()?.emitGameEvent?.('force_eval', playerId, { cardId });
+    this.context()?.emitGameEvent?.('force_eval', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+    });
     this.context()?.forceEval?.(state, playerId, cardNumericValue(vvc));
     return success();
   }

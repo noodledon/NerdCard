@@ -2,6 +2,7 @@ import { listVariables } from '../math/counters.js';
 import { parseExpression } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getPlayer,
@@ -46,9 +47,22 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
     if (isFailure(card)) return card;
     if (card.cardType !== 'integral') return failure('integral card required');
 
+    // Every fizzle emits with a normalized snake_case reason — the card is
+    // spent, so a silent fizzle leaves the client watching it vanish.
+    const emitFizzle = (reason: string): void => {
+      this.context()?.emitGameEvent?.('fizzle', playerId, {
+        source: 'play_card',
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        targetId: boardId,
+        reason,
+      });
+    };
+
     const board = findBoard(player, boardId);
     if (!board || !isBoardAlive(board)) {
       moveCardToGraveyard(player, cardId);
+      emitFizzle('target_gone');
       return success({ fizzled: true });
     }
 
@@ -65,6 +79,7 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
         // failure — an unguarded throw escapes the command and rejects the
         // serialized intent lane with no error surfaced to the client.
         moveCardToGraveyard(player, cardId);
+        emitFizzle('unparseable_expression');
         return success({ fizzled: true, reason: 'unparseable board expression' });
       }
     }
@@ -74,6 +89,7 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
       engineResult = await Promise.resolve(mathEngine.integrate(board.expression, selectedVariable));
     } catch (error) {
       moveCardToGraveyard(player, cardId);
+      emitFizzle('engine_error');
       return success({ fizzled: true, reason: error instanceof Error ? error.message : 'integrate failed' });
     }
 
@@ -82,6 +98,7 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
         return failure(engineResult.reason);
       }
       moveCardToGraveyard(player, cardId);
+      emitFizzle('engine_unsupported');
       return success({ fizzled: true });
     }
 
@@ -90,6 +107,12 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
       : String(engineResult.value);
     board.expression = resultString;
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId: board.boardId,
+      variable: selectedVariable,
+    });
     return success();
   }
 }

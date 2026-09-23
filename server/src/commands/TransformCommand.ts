@@ -1,6 +1,7 @@
 import { isMatrixExpression } from '../math/linalg.js';
 import { mathEngine } from '../math/index.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getPlayer,
@@ -47,6 +48,7 @@ export class TransformCommand extends GameCommand<TransformPayload> {
       this.context()?.emitGameEvent?.('fizzle', playerId, {
         source: 'play_card',
         cardId,
+        cardName: cardDisplayName(cardId, card),
         targetId: boardId,
         reason: 'not_matrix',
       });
@@ -60,6 +62,11 @@ export class TransformCommand extends GameCommand<TransformPayload> {
     }
 
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId: board.boardId,
+    });
     return success({ boardId: board.boardId });
   }
 }

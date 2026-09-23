@@ -33,7 +33,6 @@ describe("card catalog", () => {
       "derivative",
       "integral",
       "limit",
-      "continuity",
       "modular",
       "prime",
       "nt_theorem",

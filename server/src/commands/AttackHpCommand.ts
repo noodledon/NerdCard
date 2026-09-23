@@ -1,5 +1,6 @@
 import {
   bindFactor,
+  cardDisplayName,
   cardNumericValue,
   catalogParams,
   failure,
@@ -47,6 +48,7 @@ export class AttackHpCommand extends GameCommand<AttackHpPayload> {
       this.context()?.emitGameEvent?.('fizzle', payload.playerId, {
         source: 'play_card',
         cardId: payload.cardId,
+        cardName: cardDisplayName(payload.cardId, card),
         targetId: payload.targetBoardId,
         reason: 'target_gone',
       });
@@ -89,6 +91,7 @@ export class AttackHpCommand extends GameCommand<AttackHpPayload> {
     if (payload.numberCardId) moveCardToGraveyard(player, payload.numberCardId);
     this.context()?.emitGameEvent?.('play_card', payload.playerId, {
       cardId: payload.cardId,
+      cardName: cardDisplayName(payload.cardId, card),
       targetPlayerId: payload.targetPlayerId,
       targetBoardId: payload.targetBoardId,
       damage10,

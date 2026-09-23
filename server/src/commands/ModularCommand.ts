@@ -1,5 +1,6 @@
 import { parseExpression, serialize } from '../math/expressions.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getPlayer,
@@ -44,6 +45,13 @@ export class ModularCommand extends GameCommand<ModularPayload> {
     const board = findBoard(player, boardId);
     if (!board || !isBoardAlive(board)) {
       moveCardToGraveyard(player, cardId);
+      this.context()?.emitGameEvent?.('fizzle', playerId, {
+        source: 'play_card',
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        targetId: boardId,
+        reason: 'target_gone',
+      });
       return success({ fizzled: true });
     }
 
@@ -54,6 +62,11 @@ export class ModularCommand extends GameCommand<ModularPayload> {
     }
 
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId: board.boardId,
+    });
     return success();
   }
 }

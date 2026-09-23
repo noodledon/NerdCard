@@ -1,6 +1,7 @@
 import { MAX_BOARD_COUNT } from '../logic/limits.js';
 import { FunctionBoardSchema } from '../state/schema.js';
 import {
+  cardDisplayName,
   failure,
   getPlayer,
   isFailure,
@@ -55,6 +56,11 @@ export class VectorCommand extends GameCommand<VectorPayload> {
     player.boardCount = player.boards.length;
 
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId,
+    });
     return success({ boardId });
   }
 }

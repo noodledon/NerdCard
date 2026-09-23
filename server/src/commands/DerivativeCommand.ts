@@ -3,6 +3,7 @@ import { parseExpression } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getOpponent,
@@ -66,14 +67,15 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
     const board = findBoard(boardOwner, targetsOpponent ? targetBoardId : boardId);
     if (!board || !isBoardAlive(board)) {
       moveCardToGraveyard(player, cardId);
-      if (targetsOpponent) {
-        this.context()?.emitGameEvent?.('fizzle', playerId, {
-          source: 'play_card',
-          cardId,
-          targetId: targetBoardId,
-          reason: 'target_gone',
-        });
-      }
+      // The card is spent either way — the self-board path fizzled silently
+      // before wave-17 (the card vanished with no client-facing trace).
+      this.context()?.emitGameEvent?.('fizzle', playerId, {
+        source: 'play_card',
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        targetId: targetsOpponent ? targetBoardId : boardId,
+        reason: 'target_gone',
+      });
       return success({ fizzled: true });
     }
 
@@ -94,6 +96,7 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
       moveCardToGraveyard(player, cardId);
       this.context()?.emitGameEvent?.('play_card', playerId, {
         cardId,
+        cardName: cardDisplayName(cardId, card),
         targetBoardId,
         variable: selectedVariable,
       });
@@ -101,6 +104,12 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
     }
 
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId: board.boardId,
+      variable: selectedVariable,
+    });
     return success();
   }
 }

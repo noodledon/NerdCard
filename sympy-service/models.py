@@ -31,14 +31,6 @@ class LimitRequest(BaseModel):
     direction: str | None = None
 
 
-class ContinuityRequest(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    expr: str = Field(min_length=1)
-    variable: str = Field(min_length=1)
-    point: str | int | float
-
-
 class MatrixRequest(BaseModel):
     model_config = ConfigDict(frozen=True)
 

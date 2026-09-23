@@ -7,7 +7,6 @@ import engine
 from errors import ComputationError, ParseError, UnsupportedExpressionError
 from fastapi import FastAPI
 from models import (
-    ContinuityRequest,
     EngineResult,
     HealthResponse,
     IntegrateRequest,
@@ -21,7 +20,6 @@ app = FastAPI(title="NerdCard SymPy Service")
 class Operation(Enum):
     INTEGRATE = "integrate"
     LIMIT = "limit"
-    CONTINUITY = "continuity_check"
     RREF = "rref"
     RANK = "rank"
 
@@ -52,9 +50,6 @@ def _run_operation(operation: Operation, request: object) -> str:
         case Operation.LIMIT:
             req = LimitRequest.model_validate(request)
             return engine.limit(req.expr, req.variable, req.point, req.direction)
-        case Operation.CONTINUITY:
-            req = ContinuityRequest.model_validate(request)
-            return "true" if engine.continuity_check(req.expr, req.variable, req.point) else "false"
         case Operation.RREF:
             req = MatrixRequest.model_validate(request)
             return engine.rref(req.matrix)
@@ -78,11 +73,6 @@ def integrate(request: IntegrateRequest) -> EngineResult:
 @app.post("/limit")
 def limit(request: LimitRequest) -> EngineResult:
     return _dispatch(Operation.LIMIT, request)
-
-
-@app.post("/continuity")
-def continuity(request: ContinuityRequest) -> EngineResult:
-    return _dispatch(Operation.CONTINUITY, request)
 
 
 @app.post("/rref")

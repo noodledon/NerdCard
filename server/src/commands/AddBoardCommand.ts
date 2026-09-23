@@ -1,4 +1,5 @@
 import {
+  cardDisplayName,
   failure, getPlayer, isFailure, moveCardToGraveyard, phaseAllowed,
   requiredCard, success, type CommandResult, GameCommand,
 } from './base.js';
@@ -26,6 +27,11 @@ export class AddBoardCommand extends GameCommand<AddBoardPayload> {
     player.boards.push(board);
     player.boardCount = player.boards.length;
     moveCardToGraveyard(player, cardId);
+    this.context()?.emitGameEvent?.('play_card', playerId, {
+      cardId,
+      cardName: cardDisplayName(cardId, card),
+      boardId,
+    });
     return success();
   }
 }

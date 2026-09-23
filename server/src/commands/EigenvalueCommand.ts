@@ -1,6 +1,7 @@
 import { isMatrixExpression } from '../math/linalg.js';
 import { mathEngine } from '../math/index.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getOpponent,
@@ -70,6 +71,7 @@ export class EigenvalueCommand extends GameCommand<EigenvaluePayload> {
       this.context()?.emitGameEvent?.('fizzle', payload.playerId, {
         source: 'play_card',
         cardId: payload.cardId,
+        cardName: cardDisplayName(payload.cardId, card),
         targetId: payload.targetBoardId,
         reason: 'not_matrix',
       });
@@ -85,6 +87,7 @@ export class EigenvalueCommand extends GameCommand<EigenvaluePayload> {
     moveCardToGraveyard(player, payload.cardId);
     this.context()?.emitGameEvent?.('play_card', payload.playerId, {
       cardId: payload.cardId,
+      cardName: cardDisplayName(payload.cardId, card),
       targetPlayerId: payload.targetPlayerId,
       targetBoardId: payload.targetBoardId,
       boardDestroyed: singular,

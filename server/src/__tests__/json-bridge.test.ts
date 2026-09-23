@@ -8,6 +8,7 @@ import { mathEngine } from '../math/index.js';
 import type { EngineResult } from '../math/index.js';
 import type { NerdiClashGame } from '../rooms/NerdiClashGame.js';
 import { CardSchema, FunctionBoardSchema, addToHand } from '../state/schema.js';
+import { getCardById } from '../data/load-catalog.js';
 
 /**
  * In-repo smoke coverage for the JSON bridge — the only transport the Godot
@@ -26,7 +27,8 @@ interface BridgeMessage {
 }
 
 interface SnapshotPlayer {
-  hand?: Array<{ id: string; cardType?: string; subtype?: string }>;
+  hand?: Array<{ id: string; name?: string; cardType?: string; subtype?: string }>;
+  graveyard?: Array<{ id: string; name?: string; cardType?: string; subtype?: string }>;
   boards?: Array<{ boardId: string; expression?: string; isActive?: boolean }>;
   isConnected?: boolean;
   hp10?: number;
@@ -321,10 +323,15 @@ describe('JsonBridgeServer', () => {
     for (const key of ['hand', 'deckFCC', 'deckNumber', 'deckAction']) {
       expect(theirs).not.toHaveProperty(key);
     }
+    // The graveyard is PUBLIC (schema.ts: "both players see the
+    // discard/graveyard") — present on both entries, opponent included.
+    expect(Array.isArray(mine?.graveyard)).toBe(true);
+    expect(Array.isArray(theirs?.graveyard)).toBe(true);
 
     const snap2 = await c2.waitFor(isSnapshot, 3000, 'state_snapshot');
     const players2 = snapshotState(snap2).players ?? {};
     expect(players2[sid1]).not.toHaveProperty('hand');
+    expect(Array.isArray(players2[sid1]?.graveyard)).toBe(true);
     expect(Array.isArray(players2[sid2]?.hand)).toBe(true);
   });
 
@@ -1496,6 +1503,98 @@ describe('JsonBridgeServer', () => {
       const over = snapshotState(await c1.waitForNext(isSnapshot, 3000, 'gameOver snapshot'));
       expect(over.phase).toBe('gameOver');
       expect(over.winner).toBeFalsy();
+    });
+
+    /**
+     * Wave-17 T1: game_event details carry display names (cardName for a
+     * single card, cardNames parallel to cardIds) so the client renders
+     * match lines without a catalog — and the public graveyard rides every
+     * snapshot player entry with the same catalog name join as hand cards.
+     */
+    it('names the played card on play_card and lands it named in the opponent-visible graveyard', async () => {
+      const { turnClient, offClient, turnId, offId } = await driveToPlay('x*y + x', 'x + y');
+      const game = liveGame();
+      seedHand(game, turnId, 'act-offensive-001');
+
+      turnClient.send({
+        type: 'play_card',
+        cardId: 'act-offensive-001',
+        target: { kind: 'opp', id: offId },
+      });
+      const play = await turnClient.waitFor(isResponse, 3000, 'play_card response');
+      expect(play).toMatchObject({ type: 'ack', intent: 'play_card' });
+
+      for (const watcher of [turnClient, offClient]) {
+        const event = await watcher.waitFor(gameEvent('play_card'), 3000, 'play_card event');
+        expect(event.actorId).toBe(turnId);
+        expect(event.details).toMatchObject({
+          cardId: 'act-offensive-001',
+          cardName: 'Power Spike',
+        });
+      }
+
+      // The spent card sits in the PUBLIC graveyard — the defender's view of
+      // the attacker's entry carries it with the catalog name joined (and
+      // the attacker's own view sees it too).
+      const theirSnap = snapshotState(await offClient.waitForNext(isSnapshot, 3000, 'post-play snapshot'));
+      expect(theirSnap.players?.[turnId]?.graveyard).toEqual([
+        { id: 'act-offensive-001', name: 'Power Spike', cardType: 'offensive', subtype: 'Offensive' },
+      ]);
+      expect(theirSnap.players?.[offId]?.graveyard).toEqual([]);
+      const ownSnap = snapshotState(await turnClient.waitForNext(isSnapshot, 3000, 'own post-play snapshot'));
+      expect(ownSnap.players?.[turnId]?.graveyard).toEqual([
+        { id: 'act-offensive-001', name: 'Power Spike', cardType: 'offensive', subtype: 'Offensive' },
+      ]);
+    });
+
+    it('emits fizzle with cardName and a snake_case reason when an attack targets a dead board', async () => {
+      const { turnClient, offClient, turnId, offId } = await driveToPlay('x*y + x', 'x + y');
+      const game = liveGame();
+      seedHand(game, turnId, 'act-offensive-001');
+      // A second live board keeps the defender in the game — killing their
+      // only board would let the post-play win check end the match mid-test.
+      addLiveBoard(game, offId, 'x + 1');
+      const deadBoard = game.getPlayer(offId)?.boards[0];
+      expect(deadBoard).toBeDefined();
+      deadBoard!.isActive = false;
+
+      turnClient.send({
+        type: 'play_card',
+        cardId: 'act-offensive-001',
+        target: { kind: 'opp_board', id: deadBoard!.boardId },
+      });
+      const play = await turnClient.waitFor(isResponse, 3000, 'play_card response');
+      expect(play).toMatchObject({ type: 'ack', intent: 'play_card' });
+
+      for (const watcher of [turnClient, offClient]) {
+        const event = await watcher.waitFor(gameEvent('fizzle'), 3000, 'fizzle event');
+        expect(event.actorId).toBe(turnId);
+        expect(event.details).toMatchObject({
+          source: 'play_card',
+          cardId: 'act-offensive-001',
+          cardName: 'Power Spike',
+          targetId: deadBoard!.boardId,
+          reason: 'target_gone',
+        });
+      }
+    });
+
+    it('carries cardNames (same order as cardIds) on draw_cards events', async () => {
+      // driveToPlay's draw step emits the event before it resolves — it is
+      // buffered on BOTH clients (game_events are room-local broadcasts).
+      const { turnClient, offClient, turnId } = await driveToPlay('x*y + x', 'x + y');
+
+      for (const watcher of [turnClient, offClient]) {
+        const event = await watcher.waitFor(gameEvent('draw_cards'), 3000, 'draw_cards event');
+        expect(event.actorId).toBe(turnId);
+        const details = event.details as { cardIds?: unknown; cardNames?: unknown };
+        expect(Array.isArray(details.cardIds)).toBe(true);
+        expect(Array.isArray(details.cardNames)).toBe(true);
+        const cardIds = details.cardIds as string[];
+        const cardNames = details.cardNames as string[];
+        expect(cardIds).toHaveLength(2);
+        expect(cardNames).toEqual(cardIds.map((id) => getCardById(id).name));
+      }
     });
   });
 

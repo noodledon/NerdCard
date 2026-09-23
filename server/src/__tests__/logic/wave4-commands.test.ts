@@ -48,11 +48,13 @@ describe('Wave 4 command edges', () => {
     expect(command.execute({ playerId: 'p1', cardId: 'force-2', vvcCardId: 'vvc-1' })).toMatchObject({ ok: true, fizzled: true });
 
     expect(events).toEqual([
-      { event: 'force_eval', actorId: 'p1', details: { cardId: 'force-1' } },
+      { event: 'force_eval', actorId: 'p1', details: { cardId: 'force-1', cardName: 'force-1' } },
       {
         event: 'fizzle',
         actorId: 'p1',
-        details: { source: 'force_eval', cardId: 'force-2', reason: 'already_resolved' },
+        details: {
+          source: 'force_eval', cardId: 'force-2', cardName: 'force-2', reason: 'already_resolved',
+        },
       },
     ]);
     expect(p1.discardGraveyard.map((card) => card.id)).toEqual(['force-1', 'vvc-1']);
@@ -78,7 +80,8 @@ describe('Wave 4 command edges', () => {
     expect(events).toEqual([{
       event: 'fizzle',
       details: {
-        source: 'play_card', cardId: 'attack-1', targetId: 'p2-board', reason: 'target_gone',
+        source: 'play_card', cardId: 'attack-1', cardName: 'attack-1',
+        targetId: 'p2-board', reason: 'target_gone',
       },
     }]);
   });

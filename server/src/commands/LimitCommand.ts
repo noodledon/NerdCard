@@ -3,6 +3,7 @@ import { parseExpression } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
 import {
+  cardDisplayName,
   failure,
   findBoard,
   getOpponent,
@@ -75,16 +76,21 @@ export class LimitCommand extends GameCommand<LimitPayload> {
     }
 
     const board = findBoard(boardOwner, targetsOpponent ? targetBoardId : boardId);
+    const fizzleTargetId = targetsOpponent ? targetBoardId : boardId;
+    const emitFizzle = (reason: string): void => {
+      this.context()?.emitGameEvent?.('fizzle', playerId, {
+        source: 'play_card',
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        targetId: fizzleTargetId,
+        reason,
+      });
+    };
     if (!board || !isBoardAlive(board)) {
       moveCardToGraveyard(player, cardId);
-      if (targetsOpponent) {
-        this.context()?.emitGameEvent?.('fizzle', playerId, {
-          source: 'play_card',
-          cardId,
-          targetId: targetBoardId,
-          reason: 'target_gone',
-        });
-      }
+      // The card is spent either way — the self-board path fizzled silently
+      // before wave-17 (the card vanished with no client-facing trace).
+      emitFizzle('target_gone');
       return success({ fizzled: true });
     }
 
@@ -93,6 +99,7 @@ export class LimitCommand extends GameCommand<LimitPayload> {
       // the opponent path the strike whiffs like any other dead target.
       if (targetsOpponent) {
         moveCardToGraveyard(player, cardId);
+        emitFizzle('empty_expression');
         return success({ fizzled: true, reason: 'target expression empty' });
       }
       return failure('board expression is empty');
@@ -106,6 +113,7 @@ export class LimitCommand extends GameCommand<LimitPayload> {
         // Same unguarded-parse hole as IntegralCommand — fizzle, don't throw
         // through the serialized intent lane.
         moveCardToGraveyard(player, cardId);
+        emitFizzle('unparseable_expression');
         return success({ fizzled: true, reason: 'unparseable board expression' });
       }
     }
@@ -116,6 +124,7 @@ export class LimitCommand extends GameCommand<LimitPayload> {
       engineResult = await Promise.resolve(mathEngine.limit(board.expression, selectedVariable, 0));
     } catch (error) {
       moveCardToGraveyard(player, cardId);
+      emitFizzle('engine_error');
       return success({ fizzled: true, reason: error instanceof Error ? error.message : 'limit failed' });
     }
 
@@ -124,6 +133,7 @@ export class LimitCommand extends GameCommand<LimitPayload> {
         return failure(engineResult.reason);
       }
       moveCardToGraveyard(player, cardId);
+      emitFizzle('engine_unsupported');
       return success({ fizzled: true });
     }
 
@@ -135,7 +145,15 @@ export class LimitCommand extends GameCommand<LimitPayload> {
       markAggressiveActionUsed(player);
       this.context()?.emitGameEvent?.('play_card', playerId, {
         cardId,
+        cardName: cardDisplayName(cardId, card),
         targetBoardId,
+        variable: selectedVariable,
+      });
+    } else {
+      this.context()?.emitGameEvent?.('play_card', playerId, {
+        cardId,
+        cardName: cardDisplayName(cardId, card),
+        boardId: board.boardId,
         variable: selectedVariable,
       });
     }
