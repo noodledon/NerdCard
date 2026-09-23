@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import http from 'http';
 import { WebSocket } from 'ws';
 import { JsonBridgeServer } from '../json-bridge.js';
+import { MatchStore } from '../persistence/match-store.js';
 import { ErrorCode } from '../shared/ErrorCode.js';
 import { Phase } from '../logic/fsm.js';
 import { mathEngine } from '../math/index.js';
@@ -234,14 +235,14 @@ async function joinRoomWithRetry(
   return { client, msg };
 }
 
-async function joinTwoPlayers(): Promise<{
+async function joinTwoPlayers(names: [string?, string?] = []): Promise<{
   c1: BridgeClient; c2: BridgeClient; sid1: string; sid2: string; tok1: string; tok2: string;
 }> {
   const c1 = await connect();
-  const j1 = await joinRoom(c1);
+  const j1 = await joinRoom(c1, names[0] ? { displayName: names[0] } : {});
   expect(j1.type).toBe('joined');
   const c2 = await connect();
-  const j2 = await joinRoom(c2);
+  const j2 = await joinRoom(c2, names[1] ? { displayName: names[1] } : {});
   expect(j2.type).toBe('joined');
   return {
     c1, c2,
@@ -1238,10 +1239,10 @@ describe('JsonBridgeServer', () => {
      * side's expression is chosen by seat: `exprTurn` always lands on the
      * player who holds turn 1.
      */
-    async function driveToPlay(exprTurn: string, exprOff: string): Promise<{
+    async function driveToPlay(exprTurn: string, exprOff: string, names: [string?, string?] = []): Promise<{
       turnClient: BridgeClient; offClient: BridgeClient; turnId: string; offId: string; offTok: string;
     }> {
-      const { c1, c2, sid1, sid2, tok1, tok2 } = await joinTwoPlayers();
+      const { c1, c2, sid1, sid2, tok1, tok2 } = await joinTwoPlayers(names);
       const conSnap = await c1.waitFor(snapshotPhase('construction'), 3000, 'construction snapshot');
       const conState = snapshotState(conSnap);
       const turnId = String(conState.currentTurnPlayerId);
@@ -1595,6 +1596,135 @@ describe('JsonBridgeServer', () => {
         expect(cardIds).toHaveLength(2);
         expect(cardNames).toEqual(cardIds.map((id) => getCardById(id).name));
       }
+    });
+
+    /**
+     * Wave-20 persistence: the bridge records each finished match into the
+     * injected MatchStore on the game_over event and serves get_stats at
+     * lobby level (any socket, seated or not). Each test swaps the outer
+     * beforeEach's storeless bridge for one backed by an in-memory store —
+     * the helpers below read `bridge`/`bridgeUrl` dynamically, so nothing
+     * else needs to know.
+     */
+    describe('match persistence', () => {
+      let store: MatchStore;
+
+      beforeEach(async () => {
+        bridge.dispose();
+        store = new MatchStore(':memory:');
+        bridge = new JsonBridgeServer(store);
+        bridge.start(0);
+        const server = (bridge as unknown as { httpServer?: http.Server }).httpServer;
+        if (!server) throw new Error('JsonBridgeServer did not create its http server');
+        if (!server.listening) {
+          await new Promise<void>((resolve) => server.once('listening', resolve));
+        }
+        const address = server.address();
+        if (address === null || typeof address === 'string') {
+          throw new Error('JsonBridgeServer is not bound to a TCP port');
+        }
+        bridgeUrl = `ws://localhost:${address.port}`;
+      });
+
+      /** Drive to game_over via a real force_eval domination. */
+      async function driveToGameOver(): Promise<{ turnId: string; offId: string }> {
+        const { turnClient, turnId, offId } = await driveToPlay('x*y + x', 'x - y', ['alice', 'bob']);
+        seedHand(liveGame(), turnId, 'act-special-force-eval-001');
+        turnClient.send({ type: 'force_eval', variableValueCardId: 'vvc-4' });
+        const over = await turnClient.waitFor(ofType('game_over'), 3000, 'game_over frame');
+        expect(over).toMatchObject({ winnerId: turnId, winReason: 'force_eval_domination' });
+        // The ack lands after the game_over broadcast on the wire — drain it
+        // so a later isResponse/intent wait can't trip on the stale frame.
+        expect(await ackFor(turnClient, 'force_eval')).toMatchObject({ type: 'ack' });
+        return { turnId, offId };
+      }
+
+      async function getStats(client: BridgeClient, name?: string): Promise<BridgeMessage> {
+        client.send(name === undefined ? { type: 'get_stats' } : { type: 'get_stats', name });
+        return client.waitFor(ofType('stats'), 3000, 'stats reply');
+      }
+
+      /** Intent-matched ack wait — skips stale responses buffered earlier. */
+      function ackFor(client: BridgeClient, intent: string): Promise<BridgeMessage> {
+        return client.waitFor(
+          (msg) => (msg.type === 'ack' || msg.type === 'error') && msg.intent === intent,
+          3000,
+          `${intent} response`,
+        );
+      }
+
+      it('records a decided match and answers get_stats on an unseated lobby socket', async () => {
+        await driveToGameOver();
+
+        const browser = await connect(); // never joins — get_stats is lobby-level
+        const alice = await getStats(browser, 'alice');
+        expect(alice).toMatchObject({ type: 'stats', name: 'alice' });
+        expect(alice.you).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+        expect((alice.you as { byMode: Record<string, unknown> }).byMode['nerdiclash'])
+          .toMatchObject({ wins: 1 });
+        expect(alice.recent).toEqual([
+          expect.objectContaining({ result: 'win', opponent: 'bob', winReason: 'force_eval_domination' }),
+        ]);
+        expect(alice.top).toEqual([
+          expect.objectContaining({ name: 'alice', wins: 1, matches: 1 }),
+          expect.objectContaining({ name: 'bob', wins: 0, matches: 1 }),
+        ]);
+
+        const bob = await getStats(browser, 'bob');
+        expect(bob.you).toMatchObject({ wins: 0, losses: 1, draws: 0 });
+      });
+
+      it('records a winnerless (abandoned) match as a draw for both seats', async () => {
+        const { c1 } = await joinTwoPlayers(['alice', 'bob']);
+        await c1.waitFor(snapshotPhase('construction'), 3000, 'construction snapshot');
+        liveGame().phaseController.fsm.state.turnDeadline = Date.now() - 1;
+        await c1.waitFor(ofType('game_over'), 3000, 'game_over frame');
+
+        const stats = await getStats(c1, 'alice');
+        expect(stats.you).toMatchObject({ wins: 0, losses: 0, draws: 1 });
+        const bob = await getStats(c1, 'bob');
+        expect(bob.you).toMatchObject({ wins: 0, losses: 0, draws: 1 });
+      });
+
+      it('counts a rematch as a second match — one row set per game, never a double-record', async () => {
+        await driveToGameOver();
+
+        // Both seated sockets vote rematch → fresh game, second match.
+        const [c1, c2] = clients.slice(-2);
+        c1.send({ type: 'rematch' });
+        expect(await ackFor(c1, 'rematch')).toMatchObject({ type: 'ack' });
+        c2.send({ type: 'rematch' });
+        expect(await ackFor(c2, 'rematch')).toMatchObject({ type: 'ack' });
+
+        const conSnap = await c1.waitFor(snapshotPhase('construction'), 3000, 'rematch construction');
+        const conState = snapshotState(conSnap);
+        const turnId2 = String(conState.currentTurnPlayerId);
+        const players = conState.players ?? {};
+        // Same pattern as driveToPlay: build each seat's first board, the
+        // turn owner's expression chosen to dominate (vvc-4 → 110 vs 0).
+        for (const [client, sid] of [[c1, Object.keys(players)[0]], [c2, Object.keys(players)[1]]] as const) {
+          const boardId = players[sid]?.boards?.[0]?.boardId;
+          client.send({ type: 'build_function', boardId, expression: sid === turnId2 ? 'x*y + x' : 'x - y' });
+          expect(await ackFor(client, 'build_function')).toMatchObject({ type: 'ack' });
+        }
+        const turnClient2 = Object.keys(players)[0] === turnId2 ? c1 : c2;
+        await drawToPlay(turnClient2, turnId2);
+        seedHand(liveGame(), turnId2, 'act-special-force-eval-001');
+        turnClient2.send({ type: 'force_eval', variableValueCardId: 'vvc-4' });
+        await turnClient2.waitFor(ofType('game_over'), 3000, 'second game_over');
+
+        const stats = await getStats(c1, 'alice');
+        const you = stats.you as { wins: number; losses: number; draws: number };
+        expect(you.wins + you.losses + you.draws).toBe(2);
+      });
+
+      it('answers get_stats for an unknown name with zeroed aggregates', async () => {
+        const browser = await connect();
+        const stats = await getStats(browser, 'ghost');
+        expect(stats.you).toMatchObject({ wins: 0, losses: 0, draws: 0 });
+        expect(stats.recent).toEqual([]);
+        expect(stats.top).toEqual([]);
+      });
     });
   });
 

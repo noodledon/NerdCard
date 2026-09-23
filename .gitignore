@@ -61,3 +61,6 @@ server/*probe*.mjs
 # Client dev tools
 client/tools/
 tools/soak-bot/last-run.json
+
+# Match store (wave-20)
+server/data/

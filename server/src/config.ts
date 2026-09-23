@@ -22,3 +22,10 @@ export const sympyUrl: string = process.env.SYMPY_URL ?? 'http://localhost:2569'
 
 const envBridgePort = Number.parseInt(process.env.BRIDGE_PORT ?? '', 10);
 export const bridgePort: number = Number.isNaN(envBridgePort) ? 2568 : envBridgePort;
+
+/**
+ * Wave-20 persistent match store (node:sqlite). NERDICARD_DB overrides the
+ * path — ':memory:' for probes, 'off' to run the bridge without a store.
+ */
+export const matchDbPath: string =
+  process.env.NERDICARD_DB ?? new URL('../data/nerdicard.db', import.meta.url).pathname;

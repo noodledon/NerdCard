@@ -2,7 +2,8 @@ import colyseus from 'colyseus';
 import http from 'http';
 import { NerdiClashRoom } from './rooms/NerdiClashRoom.js';
 import { JsonBridgeServer } from './json-bridge.js';
-import { bridgePort as defaultBridgePort } from './config.js';
+import { bridgePort as defaultBridgePort, matchDbPath } from './config.js';
+import { MatchStore } from './persistence/match-store.js';
 
 const { Server } = colyseus as unknown as {
   Server: new (opts?: Record<string, unknown>) => {
@@ -27,7 +28,11 @@ export function appConfig(
   const server = new Server({});
   server.define('nerdiclash', NerdiClashRoom);
 
-  const jsonBridge = new JsonBridgeServer();
+  // Wave-20 persistent match store — NERDICARD_DB=off runs the bridge
+  // without one (stats requests then answer with empty aggregates).
+  const jsonBridge = new JsonBridgeServer(
+    matchDbPath === 'off' ? undefined : new MatchStore(matchDbPath),
+  );
   if (startBridge) {
     jsonBridge.start(bridgePort);
   }

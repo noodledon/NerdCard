@@ -7,6 +7,7 @@ import { DEFAULT_MODE, GAME_MODES, isGameMode, type GameMode } from './logic/mod
 import { ErrorCode, errorCodeForReason } from './shared/ErrorCode.js';
 import { parseClientMessage } from './shared/messages.js';
 import type { CommandResult } from './commands/base.js';
+import type { MatchStore } from './persistence/match-store.js';
 
 interface JsonClient {
   ws: WebSocket;
@@ -65,6 +66,14 @@ interface GameSlot {
    * waits — their seat (and their vote) is theirs if they rejoin.
    */
   rematchVotes: Set<string>;
+  /**
+   * Wall-clock when the current match's game object was created (first join
+   * or rematch swap). Recorded into the match store on game_over so match
+   * duration is derivable. matchRecorded makes persistence idempotent —
+   * a second game_over from the same game object must not double-count.
+   */
+  matchStartedAt: number;
+  matchRecorded: boolean;
 }
 
 /**
@@ -117,6 +126,16 @@ export class JsonBridgeServer {
   private httpServer: http.Server | undefined;
   /** Last-seen-pong flag per socket for the heartbeat sweep. */
   private readonly socketLiveness = new WeakMap<WebSocket, boolean>();
+  /**
+   * Optional persistent match store (wave-20). Undefined when the bridge is
+   * built without one (tests, NERDICARD_DB=off) — game_over recording and
+   * get_stats simply no-op.
+   */
+  private readonly matchStore: MatchStore | undefined;
+
+  constructor(matchStore?: MatchStore) {
+    this.matchStore = matchStore;
+  }
 
   /**
    * Default-room views kept for single-room tooling and the pre-multi-room
@@ -204,6 +223,10 @@ export class JsonBridgeServer {
       // Lobby-level like join_room: any connected socket may browse the
       // directory — a seat in a room is not required to ask what exists.
       this.handleListRooms(ws);
+      return;
+    }
+    if (msgType === 'get_stats') {
+      this.handleGetStats(ws, msg);
       return;
     }
 
@@ -364,6 +387,8 @@ export class JsonBridgeServer {
       intentQueue: Promise.resolve(),
       tickQueued: false,
       rematchVotes: new Set(),
+      matchStartedAt: 0,
+      matchRecorded: false,
     };
     this.slots.set(room, slot);
     return slot;
@@ -406,6 +431,8 @@ export class JsonBridgeServer {
         return;
       }
       slot.game.setEventListener((ev) => this.broadcastGameEvent(slot, ev));
+      slot.matchStartedAt = Date.now();
+      slot.matchRecorded = false;
     }
     const game = slot.game;
 
@@ -563,6 +590,8 @@ export class JsonBridgeServer {
     const fresh = new NerdiClashGame(slot.mode);
     fresh.setEventListener((ev) => this.broadcastGameEvent(slot, ev));
     slot.game = fresh;
+    slot.matchStartedAt = Date.now();
+    slot.matchRecorded = false;
     slot.rematchVotes.clear();
     for (const seat of seats) {
       const freshPlayer = fresh.addPlayer(seat.sessionId, seat.displayName);
@@ -620,10 +649,60 @@ export class JsonBridgeServer {
           winReason: typeof ev.details.winReason === 'string' ? ev.details.winReason : null,
         }
       : undefined;
+    if (gameOver) this.recordMatch(slot, ev.details);
     for (const client of slot.clients.values()) {
       this.send(client.ws, payload);
       if (gameOver) this.send(client.ws, gameOver);
     }
+  }
+
+  /**
+   * Persist one finished match (wave-20). Runs once per game object via
+   * slot.matchRecorded — declareWinner already guards its own emit, the
+   * flag is belt-and-braces against any future duplicate path. Persistence
+   * is best-effort: a store failure must never break the game over flow.
+   */
+  private recordMatch(slot: GameSlot, details: Record<string, unknown>): void {
+    if (!this.matchStore || slot.matchRecorded || !slot.game) return;
+    slot.matchRecorded = true;
+    try {
+      const winner = typeof details.winner === 'string' ? details.winner : null;
+      const winReason = typeof details.winReason === 'string' ? details.winReason : 'unknown';
+      this.matchStore.recordMatch({
+        room: slot.name,
+        mode: slot.mode,
+        winReason,
+        turns: slot.game.state.turnIndex,
+        startedAt: slot.matchStartedAt,
+        endedAt: Date.now(),
+        players: [...slot.game.state.players.values()].map((p) => ({
+          sessionId: p.sessionId,
+          displayName: p.displayName,
+          result: winner === null ? 'draw' : p.sessionId === winner ? 'win' : 'loss',
+        })),
+      });
+    } catch (err) {
+      console.error('[JsonBridge] match record failed:', err);
+    }
+  }
+
+  /**
+   * get_stats {name?} → stats {name, you, recent, top}. Lobby-level like
+   * list_rooms: an unseated socket may ask. Identity is displayName — the
+   * only stable per-player surface the wire exposes; `name` defaults to the
+   * requesting socket's seated player when omitted.
+   */
+  private handleGetStats(ws: WebSocket, msg: Record<string, unknown>): void {
+    const client = this.findClientByWs(ws);
+    const seated = client ? client.slot.game?.getPlayer(client.sessionId)?.displayName : undefined;
+    const name = typeof msg.name === 'string' && msg.name !== '' ? msg.name : seated;
+    this.send(ws, {
+      type: 'stats',
+      name: name ?? null,
+      you: name ? (this.matchStore?.statsFor(name) ?? null) : null,
+      recent: name ? (this.matchStore?.recentFor(name, 8) ?? []) : [],
+      top: this.matchStore?.topPlayers(5) ?? [],
+    });
   }
 
   // A (re)joining defender needs the open window + deadline — mirrors the
@@ -701,5 +780,6 @@ export class JsonBridgeServer {
       slot.game = undefined;
     }
     this.slots.clear();
+    this.matchStore?.close();
   }
 }
