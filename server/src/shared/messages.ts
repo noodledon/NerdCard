@@ -88,6 +88,17 @@ export const ListRoomsSchema = z.object({
   type: z.literal('list_rooms'),
 });
 
+/**
+ * Stable per-install identity — carried on `join_room` and `get_stats`,
+ * both handled at the transport layer (they never enter the ClientMessage
+ * union). Godot persists one in user://identity.cfg on first launch and
+ * sends it on every join so match stats key on it instead of the mutable,
+ * unauthenticated displayName. Loose on purpose: any non-empty ≤64-char
+ * string qualifies — the server treats it as an opaque stats key, never a
+ * credential (seat ownership still requires the reconnectToken).
+ */
+export const IdentitySchema = z.string().min(1).max(64);
+
 export const ClientMessage = z.discriminatedUnion('type', [
   BuildFunctionSchema,
   PlayCardSchema,

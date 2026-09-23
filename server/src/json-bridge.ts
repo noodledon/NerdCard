@@ -5,9 +5,9 @@ import { NerdiClashGame } from './rooms/NerdiClashGame.js';
 import { Phase } from './logic/fsm.js';
 import { DEFAULT_MODE, GAME_MODES, isGameMode, type GameMode } from './logic/modes.js';
 import { ErrorCode, errorCodeForReason } from './shared/ErrorCode.js';
-import { parseClientMessage } from './shared/messages.js';
+import { IdentitySchema, parseClientMessage } from './shared/messages.js';
 import type { CommandResult } from './commands/base.js';
-import { recordGameOver, type MatchStore } from './persistence/match-store.js';
+import { recordGameOver, type MatchStore, type StatsKey } from './persistence/match-store.js';
 
 interface JsonClient {
   ws: WebSocket;
@@ -114,6 +114,17 @@ function normalizeRoomName(raw: unknown): string | null {
 function normalizeMode(raw: unknown): GameMode | null {
   if (raw === undefined || raw === null || raw === '') return DEFAULT_MODE;
   return isGameMode(raw) ? raw : null;
+}
+
+/**
+ * Missing/empty → undefined (pre-identity clients stay name-keyed); a
+ * present value must satisfy IdentitySchema or the request is
+ * INVALID_PAYLOAD — the same convention normalizeMode uses.
+ */
+function normalizeIdentity(raw: unknown): string | null | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const parsed = IdentitySchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
 }
 
 export class JsonBridgeServer {
@@ -416,6 +427,18 @@ export class JsonBridgeServer {
       });
       return;
     }
+    // Optional stable per-install id (wave-22) — validated up front like
+    // mode so a malformed join fails before any slot is created. Absent
+    // keeps the seat on the legacy name-keyed stats surface.
+    const identity = normalizeIdentity(msg.identity);
+    if (identity === null) {
+      this.send(ws, {
+        type: 'error',
+        code: ErrorCode.INVALID_PAYLOAD,
+        message: 'identity must be a non-empty string (<=64 chars)',
+      });
+      return;
+    }
     const slot = this.slotForJoin(ws, msg, mode);
     if (!slot) return;
 
@@ -462,7 +485,7 @@ export class JsonBridgeServer {
         const role: 'p1' | 'p2' = [...game.state.players.keys()][0] === rejoinId ? 'p1' : 'p2';
         slot.clients.set(rejoinId, { ws, sessionId: rejoinId, role, slot });
         prior?.ws.close();
-        game.reconnectPlayer(rejoinId, displayName);
+        game.reconnectPlayer(rejoinId, displayName, identity);
         this.send(ws, { type: 'joined', sessionId: rejoinId, role, reconnectToken: seatToken, mode: slot.mode });
         this.sendDefenseResumedIfNeeded(ws, slot);
         this.broadcastSnapshots(slot);
@@ -492,7 +515,7 @@ export class JsonBridgeServer {
     const reconnectToken = randomUUID();
     const role: 'p1' | 'p2' = game.playerCount() === 0 ? 'p1' : 'p2';
 
-    game.addPlayer(sessionId, displayName ?? sessionId);
+    game.addPlayer(sessionId, displayName ?? sessionId, identity);
     slot.reconnectTokens.set(sessionId, reconnectToken);
     slot.clients.set(sessionId, { ws, sessionId, role, slot });
 
@@ -586,6 +609,7 @@ export class JsonBridgeServer {
     const seats = [...game.state.players.values()].map((p) => ({
       sessionId: p.sessionId,
       displayName: p.displayName,
+      identity: p.identity,
     }));
     const fresh = new NerdiClashGame(slot.mode);
     fresh.setEventListener((ev) => this.broadcastGameEvent(slot, ev));
@@ -594,7 +618,7 @@ export class JsonBridgeServer {
     slot.matchRecorded = false;
     slot.rematchVotes.clear();
     for (const seat of seats) {
-      const freshPlayer = fresh.addPlayer(seat.sessionId, seat.displayName);
+      const freshPlayer = fresh.addPlayer(seat.sessionId, seat.displayName, seat.identity);
       // addPlayer marks every seat connected — a seat with no live socket
       // must stay reclaimable, or the absent player's own rejoin reads the
       // ghost seat as occupied and falls through to ROOM_FULL forever.
@@ -678,20 +702,40 @@ export class JsonBridgeServer {
   }
 
   /**
-   * get_stats {name?} → stats {name, you, recent, top}. Lobby-level like
-   * list_rooms: an unseated socket may ask. Identity is displayName — the
-   * only stable per-player surface the wire exposes; `name` defaults to the
-   * requesting socket's seated player when omitted.
+   * get_stats {name?, identity?} → stats {name, you, recent, top}.
+   * Lobby-level like list_rooms: an unseated socket may ask. Key
+   * resolution order: an explicit `identity` wins (wave-22 — a returning
+   * player's own record regardless of name edits), then an explicit
+   * `name` (legacy lookup surface), then the requesting seat's stored
+   * identity, then the seat's displayName — so a bare get_stats from a
+   * seated pre-identity client behaves exactly as before.
    */
   private handleGetStats(ws: WebSocket, msg: Record<string, unknown>): void {
+    const identity = normalizeIdentity(msg.identity);
+    if (identity === null) {
+      this.send(ws, {
+        type: 'error',
+        code: ErrorCode.INVALID_PAYLOAD,
+        message: 'identity must be a non-empty string (<=64 chars)',
+      });
+      return;
+    }
     const client = this.findClientByWs(ws);
-    const seated = client ? client.slot.game?.getPlayer(client.sessionId)?.displayName : undefined;
-    const name = typeof msg.name === 'string' && msg.name !== '' ? msg.name : seated;
+    const seated = client ? client.slot.game?.getPlayer(client.sessionId) : undefined;
+    const seatIdentity = seated && seated.identity !== '' ? seated.identity : undefined;
+    const name = typeof msg.name === 'string' && msg.name !== '' ? msg.name : undefined;
+    const key: StatsKey | undefined = identity !== undefined
+      ? { identity }
+      : name !== undefined
+        ? { name }
+        : seatIdentity !== undefined
+          ? { identity: seatIdentity }
+          : seated ? { name: seated.displayName } : undefined;
     this.send(ws, {
       type: 'stats',
-      name: name ?? null,
-      you: name ? (this.matchStore?.statsFor(name) ?? null) : null,
-      recent: name ? (this.matchStore?.recentFor(name, 8) ?? []) : [],
+      name: name ?? seated?.displayName ?? null,
+      you: key ? (this.matchStore?.statsFor(key) ?? null) : null,
+      recent: key ? (this.matchStore?.recentFor(key, 8) ?? []) : [],
       top: this.matchStore?.topPlayers(5) ?? [],
     });
   }

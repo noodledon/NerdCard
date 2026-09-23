@@ -95,9 +95,9 @@ describe('NerdiClashRoom match persistence', () => {
     await driveToHpZeroWin(game);
 
     expect(broadcasts.some((b) => b.type === 'game_over')).toBe(true);
-    expect(store.statsFor('Alice')).toMatchObject({ wins: 1, losses: 0, draws: 0 });
-    expect(store.statsFor('Bob')).toMatchObject({ wins: 0, losses: 1, draws: 0 });
-    const recent = store.recentFor('Alice', 1);
+    expect(store.statsFor({ name: 'Alice' })).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+    expect(store.statsFor({ name: 'Bob' })).toMatchObject({ wins: 0, losses: 1, draws: 0 });
+    const recent = store.recentFor({ name: 'Alice' }, 1);
     expect(recent).toHaveLength(1);
     expect(recent[0]).toMatchObject({
       result: 'win',
@@ -121,8 +121,8 @@ describe('NerdiClashRoom match persistence', () => {
     game.tick(game.state.turnDeadline);
     if (game.state.winner !== '') throw new Error(`expected no winner, got ${game.state.winner}`);
 
-    expect(store.statsFor('Alice')).toMatchObject({ wins: 0, losses: 0, draws: 1 });
-    expect(store.statsFor('Bob')).toMatchObject({ wins: 0, losses: 0, draws: 1 });
+    expect(store.statsFor({ name: 'Alice' })).toMatchObject({ wins: 0, losses: 0, draws: 1 });
+    expect(store.statsFor({ name: 'Bob' })).toMatchObject({ wins: 0, losses: 0, draws: 1 });
     store.close();
   });
 
@@ -136,7 +136,7 @@ describe('NerdiClashRoom match persistence', () => {
     room.recordMatch({ winner: 'p1', winReason: 'hp_zero' });
     room.recordMatch({ winner: 'p1', winReason: 'hp_zero' });
 
-    expect(store.statsFor('Alice')).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+    expect(store.statsFor({ name: 'Alice' })).toMatchObject({ wins: 1, losses: 0, draws: 0 });
     store.close();
   });
 

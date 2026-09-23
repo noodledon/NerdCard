@@ -174,10 +174,12 @@ var _room_line_edit: LineEdit
 var _refresh_rooms_button: Button
 var _rooms_vbox: VBoxContainer
 
-## Display-name field + persistent-stats line (wave-20). The name rides
-## join_room.displayName — the only identity the bridge stats key on, so
-## re-entering the same name rejoins your record. The stats label sits
-## under the room list and is refreshed on every lobby pull.
+## Display-name field + persistent-stats line (wave-20/22). The name rides
+## join_room.displayName as the display surface; the durable stats key is
+## the per-install identity (user://identity.cfg) that ConnectionManager
+## sends on every join + stats pull — a name edit no longer forfeits your
+## record. The stats label sits under the room list and is refreshed on
+## every lobby pull.
 var _name_line_edit: LineEdit
 var _stats_label: Label
 
@@ -318,8 +320,8 @@ func _build_room_field() -> void:
 
 
 ## Display-name field (wave-20) — index 1, between IpLineEdit and the room
-## field. Blank is fine (server falls back to sessionId); a real name makes
-## persistent stats addressable across sessions.
+## field. Blank is fine (server falls back to sessionId); the name is the
+## display surface — stats follow the stored identity, not this field.
 func _build_name_field() -> void:
 	_name_line_edit = LineEdit.new()
 	_name_line_edit.placeholder_text = "name"
@@ -585,7 +587,9 @@ func _on_refresh_rooms_pressed() -> void:
 
 func _on_room_listed(rooms: Array) -> void:
 	## The lobby pull doubles as the stats pull — get_stats is lobby-level,
-	## so browse_rooms and seated refreshes both get an answer.
+	## so browse_rooms and seated refreshes both get an answer. The name
+	## field is only a hint: send_stats_request also attaches the stored
+	## identity, which the bridge resolves first (wave-22).
 	ConnectionManager.send_stats_request(_name_line_edit.text)
 	for child in _rooms_vbox.get_children():
 		child.queue_free()

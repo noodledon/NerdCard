@@ -235,14 +235,17 @@ async function joinRoomWithRetry(
   return { client, msg };
 }
 
-async function joinTwoPlayers(names: [string?, string?] = []): Promise<{
+async function joinTwoPlayers(
+  names: [string?, string?] = [],
+  extras: [Record<string, unknown>, Record<string, unknown>] = [{}, {}],
+): Promise<{
   c1: BridgeClient; c2: BridgeClient; sid1: string; sid2: string; tok1: string; tok2: string;
 }> {
   const c1 = await connect();
-  const j1 = await joinRoom(c1, names[0] ? { displayName: names[0] } : {});
+  const j1 = await joinRoom(c1, { ...(names[0] ? { displayName: names[0] } : {}), ...extras[0] });
   expect(j1.type).toBe('joined');
   const c2 = await connect();
-  const j2 = await joinRoom(c2, names[1] ? { displayName: names[1] } : {});
+  const j2 = await joinRoom(c2, { ...(names[1] ? { displayName: names[1] } : {}), ...extras[1] });
   expect(j2.type).toBe('joined');
   return {
     c1, c2,
@@ -286,6 +289,23 @@ describe('JsonBridgeServer', () => {
     client.sendRaw('not valid json {{{');
     const resp = await client.waitFor(ofType('error'), 3000, 'error');
     expect(resp.code).toBe('INVALID_JSON');
+  });
+
+  it('rejects a malformed join identity with INVALID_PAYLOAD; a missing one still joins', async () => {
+    const nonString = await connect();
+    nonString.send({ type: 'join_room', identity: 42 });
+    const err1 = await nonString.waitFor(ofType('error'), 3000, 'error');
+    expect(err1.code).toBe(ErrorCode.INVALID_PAYLOAD);
+
+    const tooLong = await connect();
+    tooLong.send({ type: 'join_room', identity: 'x'.repeat(65) });
+    const err2 = await tooLong.waitFor(ofType('error'), 3000, 'error');
+    expect(err2.code).toBe(ErrorCode.INVALID_PAYLOAD);
+
+    // Pre-identity clients — no field at all — seat exactly as before.
+    const client = await connect();
+    const joined = await joinRoom(client);
+    expect(joined.type).toBe('joined');
   });
 
   it('replies INVALID_PAYLOAD with the failing path to schema-invalid intents', async () => {
@@ -1087,7 +1107,12 @@ describe('JsonBridgeServer', () => {
       const game = (bridge as unknown as { game?: NerdiClashGame }).game;
       if (!game) throw new Error('default-room game missing after two joins');
       game.state.winner = sid1;
-      game.state.phase = Phase.gameOver;
+      // Go through the FSM, not a bare schema write: every 250ms bridge
+      // tick mirrors fsm.state → game.state, so writing only the schema
+      // lets the still-'construction' FSM revert the phase on the next
+      // tick — racing any vote cast after a >250ms gap (the rejoin test
+      // below hit this intermittently).
+      game.phaseController.requestTransition(Phase.gameOver);
       return { c1, c2, sid1, sid2, tok2 };
     }
 
@@ -1239,10 +1264,15 @@ describe('JsonBridgeServer', () => {
      * side's expression is chosen by seat: `exprTurn` always lands on the
      * player who holds turn 1.
      */
-    async function driveToPlay(exprTurn: string, exprOff: string, names: [string?, string?] = []): Promise<{
+    async function driveToPlay(
+      exprTurn: string,
+      exprOff: string,
+      names: [string?, string?] = [],
+      extras: [Record<string, unknown>, Record<string, unknown>] = [{}, {}],
+    ): Promise<{
       turnClient: BridgeClient; offClient: BridgeClient; turnId: string; offId: string; offTok: string;
     }> {
-      const { c1, c2, sid1, sid2, tok1, tok2 } = await joinTwoPlayers(names);
+      const { c1, c2, sid1, sid2, tok1, tok2 } = await joinTwoPlayers(names, extras);
       const conSnap = await c1.waitFor(snapshotPhase('construction'), 3000, 'construction snapshot');
       const conState = snapshotState(conSnap);
       const turnId = String(conState.currentTurnPlayerId);
@@ -1639,8 +1669,11 @@ describe('JsonBridgeServer', () => {
         return { turnId, offId };
       }
 
-      async function getStats(client: BridgeClient, name?: string): Promise<BridgeMessage> {
-        client.send(name === undefined ? { type: 'get_stats' } : { type: 'get_stats', name });
+      async function getStats(
+        client: BridgeClient,
+        query: { name?: string; identity?: string } = {},
+      ): Promise<BridgeMessage> {
+        client.send({ type: 'get_stats', ...query });
         return client.waitFor(ofType('stats'), 3000, 'stats reply');
       }
 
@@ -1657,7 +1690,7 @@ describe('JsonBridgeServer', () => {
         await driveToGameOver();
 
         const browser = await connect(); // never joins — get_stats is lobby-level
-        const alice = await getStats(browser, 'alice');
+        const alice = await getStats(browser, { name: 'alice' });
         expect(alice).toMatchObject({ type: 'stats', name: 'alice' });
         expect(alice.you).toMatchObject({ wins: 1, losses: 0, draws: 0 });
         expect((alice.you as { byMode: Record<string, unknown> }).byMode['nerdiclash'])
@@ -1677,7 +1710,7 @@ describe('JsonBridgeServer', () => {
           expect.objectContaining({ name: 'bob', wins: 0, matches: 1 }),
         ]);
 
-        const bob = await getStats(browser, 'bob');
+        const bob = await getStats(browser, { name: 'bob' });
         expect(bob.you).toMatchObject({ wins: 0, losses: 1, draws: 0 });
       });
 
@@ -1687,9 +1720,9 @@ describe('JsonBridgeServer', () => {
         liveGame().phaseController.fsm.state.turnDeadline = Date.now() - 1;
         await c1.waitFor(ofType('game_over'), 3000, 'game_over frame');
 
-        const stats = await getStats(c1, 'alice');
+        const stats = await getStats(c1, { name: 'alice' });
         expect(stats.you).toMatchObject({ wins: 0, losses: 0, draws: 1 });
-        const bob = await getStats(c1, 'bob');
+        const bob = await getStats(c1, { name: 'bob' });
         expect(bob.you).toMatchObject({ wins: 0, losses: 0, draws: 1 });
       });
 
@@ -1720,17 +1753,85 @@ describe('JsonBridgeServer', () => {
         turnClient2.send({ type: 'force_eval', variableValueCardId: 'vvc-4' });
         await turnClient2.waitFor(ofType('game_over'), 3000, 'second game_over');
 
-        const stats = await getStats(c1, 'alice');
+        const stats = await getStats(c1, { name: 'alice' });
         const you = stats.you as { wins: number; losses: number; draws: number };
         expect(you.wins + you.losses + you.draws).toBe(2);
       });
 
       it('answers get_stats for an unknown name with zeroed aggregates', async () => {
         const browser = await connect();
-        const stats = await getStats(browser, 'ghost');
+        const stats = await getStats(browser, { name: 'ghost' });
         expect(stats.you).toMatchObject({ wins: 0, losses: 0, draws: 0 });
         expect(stats.recent).toEqual([]);
         expect(stats.top).toEqual([]);
+      });
+
+      /**
+       * Wave-22 stable identity: join_room.identity lands on PlayerSchema
+       * and rides recordGameOver into the store, so two installs sharing a
+       * displayName produce separate stat rows instead of merging.
+       */
+      it('separates same-named players by join identity and resolves get_stats by it', async () => {
+        const { turnClient, turnId, offId } = await driveToPlay(
+          'x*y + x', 'x - y',
+          ['alice', 'alice'], // same displayName on BOTH seats
+          [{ identity: 'uuid-alpha' }, { identity: 'uuid-beta' }],
+        );
+        seedHand(liveGame(), turnId, 'act-special-force-eval-001');
+        turnClient.send({ type: 'force_eval', variableValueCardId: 'vvc-4' });
+        const over = await turnClient.waitFor(ofType('game_over'), 3000, 'game_over frame');
+        expect(over).toMatchObject({ winnerId: turnId, winReason: 'force_eval_domination' });
+        expect(await ackFor(turnClient, 'force_eval')).toMatchObject({ type: 'ack' });
+
+        // Join order doesn't pick the turn owner — read which identity won
+        // straight off the recorded seat.
+        const winnerIdentity = String(liveGame().getPlayer(turnId)?.identity);
+        const loserIdentity = String(liveGame().getPlayer(offId)?.identity);
+        expect([winnerIdentity, loserIdentity].sort()).toEqual(['uuid-alpha', 'uuid-beta']);
+
+        const browser = await connect();
+        const won = await getStats(browser, { identity: winnerIdentity });
+        expect(won.you).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+        expect(won.recent).toEqual([
+          expect.objectContaining({ result: 'win', opponent: 'alice' }),
+        ]);
+        const lost = await getStats(browser, { identity: loserIdentity });
+        expect(lost.you).toMatchObject({ wins: 0, losses: 1, draws: 0 });
+
+        // The legacy name surface still merges both rows under 'alice',
+        // and the leaderboard splits them into two same-named rows.
+        const merged = await getStats(browser, { name: 'alice' });
+        const you = merged.you as { wins: number; losses: number; draws: number };
+        expect(you.wins + you.losses + you.draws).toBe(2);
+        const top = merged.top as Array<{ name: string; matches: number }>;
+        expect(top.filter((t) => t.name === 'alice')).toHaveLength(2);
+      });
+
+      /**
+       * get_stats resolution order: explicit msg.identity → msg.name → the
+       * requesting seat's stored identity → its displayName. A seated
+       * socket that sends neither field still lands on its own record —
+       * proven by seating the same identity under a name that has none.
+       */
+      it('falls back to the seat identity on a bare get_stats', async () => {
+        const { c1 } = await joinTwoPlayers(
+          ['alice', 'bob'],
+          [{ identity: 'uuid-seat' }, { identity: 'uuid-other' }],
+        );
+        await c1.waitFor(snapshotPhase('construction'), 3000, 'construction snapshot');
+        liveGame().phaseController.fsm.state.turnDeadline = Date.now() - 1;
+        await c1.waitFor(ofType('game_over'), 3000, 'game_over frame');
+
+        // Same identity, different room + displayName: a name lookup on
+        // 'whoever' finds nothing, but the bare request resolves the seat's
+        // stored identity and returns the match it recorded as 'alice'.
+        const migrant = await connect();
+        const joined = await joinRoom(migrant, {
+          room: 'beta', displayName: 'whoever', identity: 'uuid-seat',
+        });
+        expect(joined.type).toBe('joined');
+        const stats = await getStats(migrant); // no name, no identity
+        expect(stats.you).toMatchObject({ wins: 0, losses: 0, draws: 1 });
       });
     });
   });

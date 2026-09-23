@@ -81,12 +81,15 @@ export class NerdiClashGame {
 
   // ─── Player lifecycle ──────────────────────────────────────────────────────
 
-  addPlayer(sessionId: string, displayName: string): PlayerSchema {
+  addPlayer(sessionId: string, displayName: string, identity?: string): PlayerSchema {
     let player = this.state.players.get(sessionId);
     if (!player) {
       player = new PlayerSchema();
       player.sessionId = sessionId;
       player.displayName = displayName || sessionId;
+      // Stable per-install id (wave-22) — '' keeps the seat on the legacy
+      // name-keyed stats surface.
+      player.identity = identity ?? '';
 
       this.seedPlayerDecks(player);
 
@@ -97,6 +100,7 @@ export class NerdiClashGame {
     } else {
       player.isConnected = true;
       if (displayName) player.displayName = displayName;
+      if (identity) player.identity = identity;
     }
     return player;
   }
@@ -107,11 +111,12 @@ export class NerdiClashGame {
     player.isConnected = false;
   }
 
-  reconnectPlayer(sessionId: string, displayName?: string): void {
+  reconnectPlayer(sessionId: string, displayName?: string, identity?: string): void {
     const player = this.state.players.get(sessionId);
     if (!player) return;
     player.isConnected = true;
     if (displayName) player.displayName = displayName;
+    if (identity) player.identity = identity;
   }
 
   playerCount(): number {
