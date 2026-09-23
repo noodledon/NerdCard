@@ -1849,3 +1849,23 @@ reply). Shots dir is gitignored — they're local evidence, not assets.
 `typecheck` clean; `npm test` **670/3**; coverage
 **91.84 / 83.15 / 90.93** (lines/branches/functions — above the
 90/82/89 floor). `match-store.ts` 100%, `messages.ts` 100%.
+
+### Mutation-testing pass (manual, wave-21)
+
+Seven hand-injected mutants across hot paths — each run against the
+focused test files, then reverted via `git checkout`:
+
+| # | Mutant | Site | Result |
+|---|--------|------|--------|
+| M1 | `consecutive === LIMIT` → `>` | `fsm.ts` | **Killed** — 8 stalling tests fail |
+| M2 | `global === LIMIT` → `>` | `fsm.ts` | **Killed** — 4 cap tests fail |
+| M3 | `win`/`loss` swap | `json-bridge recordMatch` | **Killed** — persistence test fails |
+| M4 | `wins DESC` → `ASC` | `match-store topPlayers` | **Killed** — leaderboard test fails |
+| M5 | skip `delete playerData.hand` | `getStateSnapshotForPlayer` | **Killed** — privacy test fails |
+| M6 | `drawTotal !== 2` → `!== 3` | `NerdiClashGame` | **Killed** — 2 draw-total tests fail |
+| M7 | domination `2 *` → `3 *` | `evalEngine forceEval` | **SURVIVED** → fixed |
+
+M7 was a genuine coverage hole: every prior test pair was far past or
+far short of 2× (100v30, 60v30), so a 3× mutant was indistinguishable.
+Added a band-pinning test (70v30 dominates; 65v33 and 66v33 do not) —
+re-ran the mutant and the suite now kills it. Suite: **671/3**.

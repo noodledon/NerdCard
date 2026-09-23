@@ -39,6 +39,39 @@ describe('evaluation engine', () => {
     expect(result.redistributions).toEqual([{ from: 'A', to: 'B', hp10Transferred: 50 }]);
   });
 
+  it('pins the domination threshold at strictly more than 2x', () => {
+    // Mutation-testing gap (wave-21): every prior pair was far past or far
+    // short of 2x, so 3x/1.5x mutants survived. Band cases pin the constant:
+    // 70 > 2*30 dominates; 65 > 2*33=66 does not; 66 vs 33 is a tie → no.
+    const win = forceEval(
+      { players: [
+        { id: 'A', hp10: 100, lastForceValue: 70, boards: [{}] },
+        { id: 'B', hp10: 100, lastForceValue: 30, boards: [{}] },
+      ] },
+      { nominatorId: 'A' },
+    );
+    expect(win.winner).toBe('A');
+
+    const lose = forceEval(
+      { players: [
+        { id: 'A', hp10: 100, lastForceValue: 65, boards: [{}] },
+        { id: 'B', hp10: 100, lastForceValue: 33, boards: [{}] },
+      ] },
+      { nominatorId: 'A' },
+    );
+    expect(lose.winner).toBeUndefined();
+    expect(lose.nominatorBoardDestroyed).toBe(true);
+
+    const tie = forceEval(
+      { players: [
+        { id: 'A', hp10: 100, lastForceValue: 66, boards: [{}] },
+        { id: 'B', hp10: 100, lastForceValue: 33, boards: [{}] },
+      ] },
+      { nominatorId: 'A' },
+    );
+    expect(tie.winner).toBeUndefined();
+  });
+
   it('declares the dominator the winner without transferring HP', () => {
     const a = { id: 'A', hp10: 100, lastForceValue: 100, boards: [{}] };
     const b = { id: 'B', hp10: 305, lastForceValue: 30, boards: [{}] };
