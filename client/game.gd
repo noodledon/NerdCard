@@ -174,6 +174,13 @@ var _room_line_edit: LineEdit
 var _refresh_rooms_button: Button
 var _rooms_vbox: VBoxContainer
 
+## Display-name field + persistent-stats line (wave-20). The name rides
+## join_room.displayName — the only identity the bridge stats key on, so
+## re-entering the same name rejoins your record. The stats label sits
+## under the room list and is refreshed on every lobby pull.
+var _name_line_edit: LineEdit
+var _stats_label: Label
+
 ## Leave button on the connect row, code-built like the room browser.
 ## Visible only while seated — leave_room unseats us but keeps the socket,
 ## so leaving returns to this lobby row without a reconnect (wave-12 T2).
@@ -275,14 +282,20 @@ func _ready() -> void:
 	ConnectionManager.connect("error", Callable(self, "_on_connection_error"))
 	ConnectionManager.connect("rematch_offered", Callable(self, "_on_rematch_offered"))
 	ConnectionManager.connect("room_listed", Callable(self, "_on_room_listed"))
+	ConnectionManager.connect("stats_received", Callable(self, "_on_stats_received"))
 	ConnectionManager.connect("room_left", Callable(self, "_on_room_left"))
 	ConnectionManager.connect("auto_drawn", Callable(self, "_on_auto_drawn"))
 	ConnectionManager.connect("match_event", Callable(self, "_on_match_event"))
 	_build_defense_banner()
 	_build_room_field()
+	_build_stats_row()
 	_build_room_browser()
 	_build_leave_button()
 	_build_mode_picker()
+	## Runs after the index-pinning builders (Refresh@3, Leave@4, Mode@2) —
+	## inserting the name field at index 1 shifts them all one right, which
+	## is exactly where it belongs (ip, name, room, mode, connect, …).
+	_build_name_field()
 	_build_mode_badge()
 	_build_isolation_badges()
 	_build_hp_delta_labels()
@@ -302,6 +315,29 @@ func _build_room_field() -> void:
 	_room_line_edit.custom_minimum_size = Vector2(120, 0)
 	connect_row.add_child(_room_line_edit)
 	connect_row.move_child(_room_line_edit, 1)
+
+
+## Display-name field (wave-20) — index 1, between IpLineEdit and the room
+## field. Blank is fine (server falls back to sessionId); a real name makes
+## persistent stats addressable across sessions.
+func _build_name_field() -> void:
+	_name_line_edit = LineEdit.new()
+	_name_line_edit.placeholder_text = "name"
+	_name_line_edit.max_length = 24
+	_name_line_edit.custom_minimum_size = Vector2(110, 0)
+	connect_row.add_child(_name_line_edit)
+	connect_row.move_child(_name_line_edit, 1)
+
+
+## Persistent-stats line under the room list (wave-20). Built before
+## _build_room_browser so the rooms VBox lands at index connect_row+1 and
+## this label sits directly beneath it. Refreshed by _on_room_listed.
+func _build_stats_row() -> void:
+	_stats_label = Label.new()
+	_stats_label.add_theme_color_override("font_color", TEXT_DIM)
+	_stats_label.text = ""
+	main_vbox.add_child(_stats_label)
+	main_vbox.move_child(_stats_label, connect_row.get_index() + 1)
 
 
 ## Refresh goes on the connect row (between ConnectButton and StatusLabel);
@@ -548,6 +584,9 @@ func _on_refresh_rooms_pressed() -> void:
 
 
 func _on_room_listed(rooms: Array) -> void:
+	## The lobby pull doubles as the stats pull — get_stats is lobby-level,
+	## so browse_rooms and seated refreshes both get an answer.
+	ConnectionManager.send_stats_request(_name_line_edit.text)
 	for child in _rooms_vbox.get_children():
 		child.queue_free()
 	if rooms.is_empty():
@@ -577,6 +616,27 @@ func _on_room_listed(rooms: Array) -> void:
 		_rooms_vbox.add_child(row)
 
 
+## Render the stats reply: "you: 3W 1L 0D · top: alice 5w/7, bob 2w/4".
+## you is null for a name with no recorded matches; top is empty when the
+## store has seen no finished games (or persistence is off).
+func _on_stats_received(stats: Dictionary) -> void:
+	var parts: PackedStringArray = []
+	var you: Variant = stats.get("you")
+	if you is Dictionary:
+		var y: Dictionary = you
+		var total: int = int(y.get("wins", 0)) + int(y.get("losses", 0)) + int(y.get("draws", 0))
+		if total > 0:
+			parts.append("you: %dW %dL %dD" % [int(y.get("wins", 0)), int(y.get("losses", 0)), int(y.get("draws", 0))])
+	var top: Array = stats.get("top", [])
+	if not top.is_empty():
+		var leaders: PackedStringArray = []
+		for entry in top:
+			var t: Dictionary = entry
+			leaders.append("%s %dw/%d" % [String(t.get("name", "?")), int(t.get("wins", 0)), int(t.get("matches", 0))])
+		parts.append("top: " + ", ".join(leaders))
+	_stats_label.text = " · ".join(parts)
+
+
 func _on_connect_button_pressed() -> void:
 	## Already seated: ConnectionManager ignores the call, so don't clobber
 	## the status line with a "Connecting..." that never resolves.
@@ -586,7 +646,7 @@ func _on_connect_button_pressed() -> void:
 	## (ConnectionManager._rejoin_attempted) — say so up front.
 	_reconnect_pending = GameModel.local_session_id != ""
 	status_label.text = "Reconnecting…" if _reconnect_pending else "Connecting..."
-	ConnectionManager.connect_to_server(ip_line_edit.text, "", _room_line_edit.text, _selected_mode())
+	ConnectionManager.connect_to_server(ip_line_edit.text, _name_line_edit.text, _room_line_edit.text, _selected_mode())
 
 
 ## leave_room needs a seat, so send_intent's _joined gate is the right

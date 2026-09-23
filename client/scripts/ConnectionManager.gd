@@ -55,6 +55,8 @@ signal rematch_offered(actor_id: String)
 signal auto_drawn(actor_id: String)
 ## Carries the rooms array of a room_list reply (see send_list_rooms).
 signal room_listed(rooms: Array)
+## Carries a `stats` reply (wave-20): {name, you, recent, top}.
+signal stats_received(stats: Dictionary)
 ## Emitted when the bridge answers our leave_room with left_room — the
 ## socket stays open (lobby browsing still works), but the seat is gone
 ## and GameModel was already reset: sessionId/token are cleared so the
@@ -294,6 +296,8 @@ func _on_ws_message(data: Dictionary) -> void:
 				emit_signal("auto_drawn", actor_id)
 		"room_list":
 			emit_signal("room_listed", data.get("rooms", []))
+		"stats":
+			emit_signal("stats_received", data)
 		"left_room":
 			## Voluntary unseat (wave-12 T2): exactly a drop server-side,
 			## but the socket lives on for the lobby. Unlike a transient
@@ -342,6 +346,16 @@ func send_intent(kind: String, payload: Dictionary = {}) -> void:
 ## RawWsClient.send_json itself no-ops when the peer isn't open.
 func send_list_rooms() -> void:
 	ws.send_json({"type": "list_rooms"})
+
+
+## get_stats is lobby-level like list_rooms — any open socket may ask, no
+## seat required. `name` is a displayName; empty lets the bridge fall back
+## to the requesting seat's name (sessionId for a nameless seat).
+func send_stats_request(name: String = "") -> void:
+	var msg: Dictionary = {"type": "get_stats"}
+	if name != "":
+		msg["name"] = name
+	ws.send_json(msg)
 
 
 func is_connected_to_room() -> bool:
