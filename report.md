@@ -1633,3 +1633,69 @@ client-side).
 ### Open issues
 
 - None.
+
+---
+
+## Wave 18 — Bot-Driven Soak + Pacing Audit
+
+Motivation: across every live session to date (waves 13–17), **no match had
+ever reached a natural win through real play** — all observed `game_over`s
+came from the §8.5 stalling stack, mostly because test drives card-hunted
+without evaluating. This wave built a competent scripted player to answer:
+is the game actually winnable in practice?
+
+### Deliverable: `tools/soak-bot/soak.mjs`
+
+Node ws bot playing BOTH seats on the JSON bridge (committed — a real
+regression tool, unlike the untracked `server/*.mjs` probes; supersedes the
+stale `playmatch.mjs`). Policy: simultaneous construction builds,
+action-heavy draws, eval whenever an Evaluate card + Anchor are available
+(resets consecutive counter), addBoard→composition, offensive/ntTheorem,
+trap, shield-in-defense, pass otherwise. Edge-triggers one policy run per
+phase-window; tolerates deadline races. CLI: `--matches N --mode --room
+--verbose --prefer-compose`; writes `last-run.json`.
+
+### Results
+
+**nerdiclash ×10** — all terminated: `force_eval_domination` 6, `hp_zero`
+3, `singular_board` 1, `stalled`/`abandoned`/hangs **0**. Median 10 turns.
+Composition landed 8/10. Zero `INVALID_PAYLOAD`.
+
+**classic_clash ×5** — `hp_zero` 1, `force_eval_domination` 1, **STEP_CAP
+3** (matches 3–5 ran 246/284/286 stalling showdowns over ≥240s each
+without reaching `gameOver`).
+
+### Pacing verdict
+
+**Healthy under competent play** — eval-when-able reaches natural wins;
+the §8.5 stack terminates degenerate no-eval play without hijacking active
+matches (earlier session deaths were the machinery working on hunt-style
+drives). Stalling showdowns fire ~2/match but don't decide outcomes.
+
+### FINDING — unbounded post-global-cap showdown regime in v1/CC
+
+`global_no_eval_turns` never resets — past the 20 cap, v1/CC fire the
+per-trip stalling showdown on **every** subsequent turn-end (only VI got
+the once-only `'stalled'` draw, wave-14 T2). Each trip evaluates all
+boards at vvc=1: symmetric boards → symmetric HP → no win path progresses
+(domination needs a gap, hp_zero needs loss, safe polys never go
+singular). 3/5 CC matches demonstrated ≥240s without `gameOver` — the same
+CLASS of unendable-match hole wave-15 closed for draw-parking: a reachable
+regime with no forced termination.
+
+**Candidate fix (product call, not this wave):** extend the wave-14
+`'stalled'` draw resolution to v1/CC — `stallingResolution` already exists
+per-profile in `modes.ts` — or a hard turn cap.
+
+### Composition E2E — wave-17's live gap closed
+
+Bot `play_card {target:{kind:'self_board',id}, secondaryBoardId,
+variable}` accepted; server performed correct AST substitution in
+snapshots (`x^2 + y` ∘ `x^2 + y` @ x → `(x ^ 2 + y) ^ 2 + y`; `x + z + w`
+∘ `x*y*z` @ w → `x + z + (x * y * z)`; nested depth-2 compose observed).
+Evidence: `.sisyphus/evidence/wave-18-compose-e2e.log`.
+
+### Gate
+
+`typecheck` clean; `npm test` 650/3 unchanged (wave adds no server code).
+Evidence: `.sisyphus/evidence/wave-18-soak.md`, `-nerdiclash.log`, `-cc.log`.
