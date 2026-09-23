@@ -6,6 +6,7 @@ import { registerHandlers, type HandlerClient } from './handlers.js';
 import { NerdiClashGame } from './NerdiClashGame.js';
 import { DEFAULT_MODE, isGameMode, type GameMode } from '../logic/modes.js';
 import { MatchStore, recordGameOver } from '../persistence/match-store.js';
+import { IdentitySchema } from '../shared/messages.js';
 
 interface NerdiClashClient {
   sessionId: string;
@@ -36,7 +37,7 @@ interface RoomBase {
 type RoomConstructor = new (...args: never[]) => RoomBase;
 const ColyseusRoom = (colyseus as unknown as { Room: RoomConstructor }).Room;
 
-type JoinOptions = { displayName?: string };
+type JoinOptions = { displayName?: string; identity?: string };
 
 /** options.mode → GameMode; anything absent/unknown keeps the v1 default. */
 function readModeOption(options: unknown): GameMode {
@@ -151,7 +152,7 @@ export class NerdiClashRoom extends ColyseusRoom {
   ): Promise<void> {
     this.cancelScheduledDisconnect();
     const joinOptions = this.readJoinOptions(options);
-    const player = this.game.addPlayer(client.sessionId, joinOptions.displayName ?? client.sessionId);
+    const player = this.game.addPlayer(client.sessionId, joinOptions.displayName ?? client.sessionId, joinOptions.identity);
 
     this.registerPrivateView(client, player);
     if (this.game.state.phase === Phase.defense && this.game.state.turnDeadline > Date.now()) {
@@ -261,10 +262,15 @@ export class NerdiClashRoom extends ColyseusRoom {
 
   private readJoinOptions(options: unknown): JoinOptions {
     if (typeof options !== 'object' || options === null) return {};
-    const candidate = options as { displayName?: unknown };
-    return typeof candidate.displayName === 'string'
-      ? { displayName: candidate.displayName }
-      : {};
+    const candidate = options as { displayName?: unknown; identity?: unknown };
+    // Lenient like displayName — the bridge hard-validates its wire, but a
+    // malformed Colyseus join option just falls back to name-keyed stats
+    // rather than blocking the seat.
+    const identity = IdentitySchema.safeParse(candidate.identity);
+    return {
+      ...(typeof candidate.displayName === 'string' ? { displayName: candidate.displayName } : {}),
+      ...(identity.success ? { identity: identity.data } : {}),
+    };
   }
 }
 

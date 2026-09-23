@@ -19,7 +19,10 @@
 ##     "mode": <GameMode — blank falls back to "nerdiclash"; a live room
 ##     that disagrees answers MODE_MISMATCH (wave-13 M1)>,
 ##     "displayName": <optional>, "sessionId": <optional>,
-##     "reconnectToken": <optional>}` outbound,
+##     "reconnectToken": <optional>,
+##     "identity": <optional — stable per-install UUID from
+##     user://identity.cfg; the bridge keys match stats on it (wave-22)>}`
+##     outbound,
 ##     `{"type": "joined", "sessionId": "...", "role": "p1"|"p2",
 ##     "reconnectToken": "...", "mode": <the room's GameMode>}` inbound.
 ##     Sending the prior sessionId + reconnectToken pair reclaims a
@@ -79,6 +82,12 @@ const RETRY_DELAY_SEC: float = 1.0
 var ws: Node = null
 var endpoint: String = "ws://localhost:2568"
 var room_name: String = "nerdiclash"
+## Stable per-install identity (wave-22): a random UUID generated on first
+## launch, persisted to user://identity.cfg, and sent on every join_room +
+## get_stats. The bridge keys match stats on it — displayName stays the
+## display surface, so a name edit no longer forfeits history and two
+## players who pick the same name stay separate records.
+var identity: String = ""
 ## GameMode picked on the connect row (server/src/logic/modes.ts
 ## GAME_MODES) — sent on every join_room; a live room that disagrees
 ## answers MODE_MISMATCH.
@@ -108,12 +117,47 @@ var _want_room_list_after_join: bool = false
 
 
 func _ready() -> void:
+	identity = _load_or_create_identity()
 	ws = RawWsClientScript.new()
 	add_child(ws)
 	ws.connect("connected", Callable(self, "_on_ws_connected"))
 	ws.connect("disconnected", Callable(self, "_on_ws_disconnected"))
 	ws.connect("state_received", Callable(self, "_on_ws_message"))
 	ws.connect("connection_failed", Callable(self, "_on_ws_connection_failed"))
+
+
+const IDENTITY_PATH: String = "user://identity.cfg"
+
+
+## Read the persisted identity; mint and save a fresh UUID on first launch
+## (or after a corrupt/missing file). ConfigFile keeps this writable on
+## every export target — user:// is per-install by definition.
+func _load_or_create_identity() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(IDENTITY_PATH) == OK:
+		var saved := String(cfg.get_value("identity", "uuid", ""))
+		if saved != "":
+			return saved
+	var fresh := _generate_uuid()
+	cfg.set_value("identity", "uuid", fresh)
+	# Best-effort: a failed save only means the next launch mints a new id —
+	# never block startup on it.
+	cfg.save(IDENTITY_PATH)
+	return fresh
+
+
+## RFC-4122 v4 UUID from random bytes — Godot has no built-in UUID.
+func _generate_uuid() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var hex: PackedStringArray = []
+	for i in 16:
+		hex.append("%02x" % rng.randi_range(0, 255))
+	var s := "".join(hex)
+	# Version 4 (byte 6 high nibble = 0100) + variant 10xx (byte 8).
+	s = s.substr(0, 12) + "4" + s.substr(13, 3) + "8" + s.substr(17)
+	return "%s-%s-%s-%s-%s" % [
+		s.substr(0, 8), s.substr(8, 4), s.substr(12, 4), s.substr(16, 4), s.substr(20, 12)]
 
 
 func connect_to_server(url: String, name_hint: String = "", room_hint: String = "", mode_hint: String = "") -> void:
@@ -183,6 +227,9 @@ func _send_join() -> void:
 	var join_msg: Dictionary = {"type": "join_room", "room": room_name, "mode": game_mode}
 	if display_name != "":
 		join_msg["displayName"] = display_name
+	## The stable stats key — displayName above is only the display surface.
+	if identity != "":
+		join_msg["identity"] = identity
 	## Seat reclaim (T5 + wave-10 T3): a held sessionId + reconnectToken
 	## always ride along on join_room, so both the auto-retry and a manual
 	## Connect act as "Reconnect". The bridge falls through to a fresh join
@@ -349,12 +396,16 @@ func send_list_rooms() -> void:
 
 
 ## get_stats is lobby-level like list_rooms — any open socket may ask, no
-## seat required. `name` is a displayName; empty lets the bridge fall back
-## to the requesting seat's name (sessionId for a nameless seat).
+## seat required. The stored identity always rides along: the bridge
+## resolves it before `name`, so a returning player sees their own record
+## regardless of what the name field currently says. `name` stays the
+## legacy lookup key for identity-less records.
 func send_stats_request(name: String = "") -> void:
 	var msg: Dictionary = {"type": "get_stats"}
 	if name != "":
 		msg["name"] = name
+	if identity != "":
+		msg["identity"] = identity
 	ws.send_json(msg)
 
 

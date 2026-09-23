@@ -152,6 +152,19 @@ export class PlayerSchema extends Schema {
   @type('string')
   displayName: string = '';
 
+  /**
+   * Stable per-install identity the client persists (user://identity.cfg)
+   * and sends on join — the match store keys stats on it so a displayName
+   * edit no longer forfeits history and same-named players stay distinct.
+   * '' for pre-identity clients (their rows stay name-keyed). PRIVATE like
+   * hand: it is a cross-match identifier the opponent has no use for.
+   */
+  @filter(function (this: PlayerSchema, client: ClientView, _value: string) {
+    return client.sessionId === this.sessionId;
+  })
+  @type('string')
+  identity: string = '';
+
   /** HP stored as integer ×10 for FP determinism. Display = hp10 / 10. */
   @type('number')
   hp10: number = 0;
