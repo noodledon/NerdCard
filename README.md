@@ -93,8 +93,8 @@ Main scene: `client/game.tscn`. Autoloads: `GameModel`, `ConnectionManager`.
 
 - **Authoritative server.** The client never validates rules; it only renders state and sends intents like `play_card` or `eval_function`.
 - **Two transports, one game core**
-  - Colyseus native: `ws://localhost:2567`, room `nerdiclash`
-  - JSON WebSocket bridge (what Godot uses): `ws://localhost:2568`
+  - Colyseus native: `ws://localhost:2567`, room `nerdiclash` — secondary/dev transport; single room, no lobby/rematch/stats surface (matches do still persist). Kept for Colyseus tooling and as the second transport for parity tests — the shipped client does not use it.
+  - JSON WebSocket bridge (what Godot uses): `ws://localhost:2568` — the product surface: rooms, lobby, reconnect, rematch, stats.
 - **Join handshake (bridge):** client sends `join_room` → server replies `joined` with `sessionId`, `role`, and a `reconnectToken`; rejoin requires the `sessionId` + token pair. A ~10s WS heartbeat drops dead sockets and frees their seats.
 - **Wire protocol:** gameplay intents are validated against `server/src/shared/messages.ts` (Zod) and serialized through a per-game queue. The client message types are `build_function`, `play_card`, `draw_cards`, `set_trap`, `play_defense`, `eval_function`, `force_eval`, `end_turn`, and `leave_room`. Server→client: `state_snapshot`, `game_event`, `defense_resumed`, and a dedicated `game_over` frame on win.
 - **State snapshots** stream every 100ms and hide the opponent's hand/deck/trap card (opponent sees a `trapSet` boolean instead).
