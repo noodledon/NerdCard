@@ -41,7 +41,7 @@ npm run test:coverage # vitest + v8 coverage gate (lines/stmts 78, funcs 84, bra
 
 ### SymPy mode
 
-Normal development and `npm test` use math.js and do not require Python. Set `USE_SYMPY=true` to route integration, limit, RREF, and rank operations to the FastAPI service. `SYMPY_URL` defaults to `http://localhost:2569`.
+Normal development auto-prefers a running SymPy service (`USE_SYMPY` unset → `auto` mode: SymPy per call, math.js fallback, 30s circuit-breaker). `USE_SYMPY=true`/`required` forces strict SymPy-only routing for integrate/limit/rref/rank; `false`/`off` forces math.js. `SYMPY_URL` defaults to `http://localhost:2569`. Tests pin `off` unless run via `test-with-sympy.sh`.
 
 ```bash
 python -m venv sympy-service/.venv
@@ -169,7 +169,7 @@ npx vitest run --testNamePattern="schema"
 - **TypeScript `strict: true`** — no ESLint/Prettier; quality gate is `tsc --noEmit` + vitest.
 - **Decorators:** `experimentalDecorators` + `useDefineForClassFields: false` (required for `@colyseus/schema`).
 - **Colyseus Godot SDK unavailable for Godot 4.7** — the client uses a custom raw WebSocket client (`client/scripts/raw-ws-client.gd`). `ColyseusConnection.gd` is an inert stub.
-- **SymPy is optional by default.** `USE_SYMPY=true` enables the hybrid engine; configure its endpoint with `SYMPY_URL`.
+- **SymPy is auto-preferred when running.** Default `auto` mode uses it per call with math.js fallback; `USE_SYMPY=true` forces strict, `false` disables; endpoint via `SYMPY_URL`.
 
 ## Notes
 

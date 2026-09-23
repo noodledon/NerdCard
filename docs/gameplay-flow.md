@@ -477,7 +477,7 @@ math.js has no native function to count "distinct variable terms" or "nested com
 
 ## 19. SymPy Operations — optional service
 
-The "Full math domain" scope includes calculus/number theory/linear algebra. math.js can't do everything, so five operations route to the optional Python/SymPy FastAPI service when `USE_SYMPY=true` (`SYMPY_URL`, default `http://localhost:2569`). On the default math.js engine they return `{ supported: false }` and the card fizzles:
+The "Full math domain" scope includes calculus/number theory/linear algebra. math.js can't do everything, so the integrate/limit/rref/rank operations prefer the Python/SymPy FastAPI service when reachable (`USE_SYMPY` tri-state — default `auto` prefers it with math.js fallback; `true`/`required` = strict, `false`/`off` = math.js; `SYMPY_URL` default `http://localhost:2569`). When neither engine covers an operation they return `{ supported: false }` and the card fizzles:
 
 | Operation | Status | Reason |
 |-----------|--------|--------|
