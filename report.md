@@ -1909,3 +1909,51 @@ drives the real `onCreate` (prototype-constructed room, colyseus
 `#private`-backed accessors shadowed) through a real `hp_zero` game_over
 and an abandoned draw; live bridge re-verified via soak match →
 `server/data/nerdicard.db` row.
+
+### Wave-22: VI pacing fix + stable player identity (worktree subagents)
+
+**VI pacing** (`f10e989`): soak data showed ~50% of VI matches stalling
+under competent play. Root cause was mechanical, not tuning: the VI
+`soft_wipe` §8.5 form wiped *every* active board to `expression=''`,
+which both erased strike progress AND deleted the isolation countdown
+(`''` is unparseable → `tickIsolationTimers` cleared the timer). The
+wipe was therefore the about-to-lose player's only systemic rescue —
+and Eval scarcity (1 Eval card, 5 non-renewable Anchors/player) meant
+counters tripped on schedule regardless of play. Fix: inside the
+`soft_wipe` branch only, spare boards already at ≤ `isolationMaxVars`
+(the shared countdown/kill predicate). Unreduced boards still wipe —
+anti-stall cost preserved mid-siege. Measured: `stalled` 5/10 → 1/20,
+median 16 → ~5–6 turns, `variable_isolation` wins 19/20. v1/CC never
+enter the branch; a 5-match nerdiclash soak re-verified natural wins.
+Rejected alternates: `isolationRebuildTurns` 3→2 alone (still 3/10
+stalled — shrinks the rescue window, keeps the rescue) and Eval
+availability (anchors cap evals anyway; stretches stalls longer).
+
+**Stable player identity** (`e5f7078`): `PlayerSchema.identity` —
+optional client-generated UUID, `@filter`'d owner-only on the Colyseus
+schema (never in JSON-bridge snapshots); `join_room.identity`
+(`IdentitySchema`, ≤64 chars, optional with name-keyed fallback) +
+`get_stats {identity?|name?}` resolution order identity → name → seat
+identity → seat displayName. `match_players.identity TEXT` via a real
+`migrate()` (PRAGMA + ALTER — pre-identity DBs upgrade in place);
+`StatsKey` API (`statsFor`/`recentFor`); `topPlayers` groups
+`COALESCE(identity, display_name)` and presents the group's latest name.
+Client generates an RFC-4122 v4 UUID once, persists `user://identity.cfg`,
+sends it on every join + stats pull. Same-displayName-different-identity
+clients get separate stat rows end-to-end; `recentFor`'s opponent
+subquery fixed to compare `session_id` (same-name seats previously
+resolved NULL opponent). Also fixed a pre-existing rematch flake:
+`joinFinishedGame` set only the schema phase — the 250ms FSM `mirror()`
+reverted it and raced rematch votes; now uses `requestTransition`.
+Identity is an unauthenticated stats key, not a credential.
+
+**Live 2P playtest** (`.sisyphus/evidence/w21-2p-playtest.md`): two real
+Godot clients — name field → `join_room.displayName` → seats render as
+"Alice"/"Bob"; real match to `game_over` on both wire logs
+(`singular_board`, turn 4 — failed-nomination showdown destroyed the
+loser's last board); "You Win!"/"You Lose" + Rematch modals; match row +
+Alice=loss/Bob=win persisted to `server/data/nerdicard.db`; post-game
+intents correctly rejected `GAME_OVER`.
+
+Suite on merged main: **686/3**, coverage 92.39/83.21/91.66, headless
+Godot clean. Colyseus :2567 documented as secondary/dev transport.
