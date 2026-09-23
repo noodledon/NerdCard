@@ -211,7 +211,7 @@ Evaluation is how you gain HP. Here's the exact flow:
 
 ## 10. Force Evaluation — The Showdown Card
 
-Force Evaluation is a high-stakes card that compels **all players to evaluate simultaneously**. It can be played manually from hand OR is auto-triggered when either `consecutive_no_eval_turns` reaches 5 or `global_no_eval_turns` reaches 20 (see §12 stalling prevention). The card's effect params encode both trigger thresholds: `triggeredByConsecutive: 5`, `triggeredByGlobal: 20`.
+Force Evaluation is a high-stakes card that compels **all players to evaluate simultaneously**. It can be played manually from hand OR is auto-triggered when either `consecutive_no_eval_turns` reaches 5 or `global_no_eval_turns` reaches 20 (see §12 stalling prevention). The thresholds live in `server/src/logic/fsm.ts` (`STALLING_CONSECUTIVE_LIMIT`/`STALLING_GLOBAL_LIMIT`).
 
 ### Resolution Logic (per rulebook §8.4)
 
@@ -329,7 +329,7 @@ All ten FCCs route to live commands as of wave 8 — the last six (Mod Cage thro
 | 15 | Euler's Ward | Artifact Theorem |
 | 16 | Second Foundation | Add Board |
 | 17 | Nested Chaos | Composition |
-| 18 | Showdown | Force Evaluation (`triggeredByConsecutive: 5`, `triggeredByGlobal: 20`) |
+| 18 | Showdown | Force Evaluation |
 | 19 | Evaluate | Evaluation trigger |
 
 ### Number Cards (6)

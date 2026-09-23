@@ -1549,3 +1549,82 @@ modes keep the `self_board` fallthrough. Fallthrough comment now names
 
 - None new. `sympy-service/` retains a `/continuity` endpoint that no
   engine calls (dead service surface for a deferred feature).
+
+---
+
+## Wave 17 — Event-Stream UX + Residual Sweep (client feed, composition picker, snapshot graveyard, service cleanup)
+
+Follow-on to the wave-16 audit: the `game_event` stream (~13 types emitted
+per match) was still dead-letter in the client — only `rematch`/`auto_draw`
+got reactions — and `graveyard` was a public schema field the bridge snapshot
+omitted entirely (discards invisible, event `cardId`s unresolvable
+client-side).
+
+### T1 — Server event details + graveyard exposure
+
+- `cardDisplayName` helper (catalog join) in `load-catalog.ts`; success-path
+  `play_card` emits across **all** commands now carry `cardName`
+  (AddTerm/Integral/Modular/Transform/Composition/Vector/Matrix/AddBoard/
+  Derivative-self/Limit-self previously emitted nothing — opponents saw
+  silent board changes). `eval_function` events carry `hpGain10`; `fizzle`
+  carries `reason`.
+- `graveyard` added to bridge `state_snapshot` player entries (public info —
+  both players already saw it in the Colyseus schema; the bridge was just
+  omitting it). Lets the client resolve event `cardId`s to names and show
+  discards.
+
+### T2 — Client match-event feed
+
+- `ConnectionManager.match_event` signal emitted for every `game_event`;
+  `game.gd._format_match_event` renders a transient HUD line per type with
+  name-fallbacks (hand `name` → `cardName` detail → graveyard lookup → id).
+  Verified live: "You built a function", "You evaluated a board (+1.0 HP)",
+  "You played Second Foundation", "You set a trap" / "Opponent set a trap",
+  auto-draw, error surfacing (`INVALID_TARGET — requires an Evaluate card`).
+
+### T3 — Composition targeting (generalized bar)
+
+- The wave-16 `_vi_target_bar` generalized to `_target_bar` with two flows:
+  `vi_strike` (VI mode, own+opp boards) and `composition` (any mode, own
+  boards only): outer pick → inner pick (outer excluded) → variable pick
+  over the outer board's vars → `play_card {target:{kind:'self_board',id},
+  secondaryBoardId, variable?}`. Up-front guard: "Needs two active boards
+  to compose". Auto-cancels on phase/turn/candidate-set change (verified
+  live — the pick correctly cancelled when the play deadline expired
+  mid-pick).
+
+### T4 — Residual sweep + closeout
+
+- `TrapCommand` now emits privacy-safe `game_event trap_set {actorId}` — no
+  `cardId`/`trapCardId` leak (opponent snapshot shows only `trapSet:true`;
+  verified live both perspectives).
+- `handlers.ts`: unreachable `'card'`/`'global'` target-kind parsing removed
+  (dead behind the wave-16 Zod enum anyway).
+- `shared/types.ts` `EffectType` `'continuity'` removed; catalog schema enum
+  cleaned.
+- `sympy-service`: orphaned `/continuity` endpoint + `continuity` model +
+  engine op + tests removed (closes wave-16's last open issue).
+- `game.gd`: vestigial `trigger` field no longer sent with `set_trap`.
+- `gameplay-flow.md`: dead force-eval `triggeredBy*` params removed.
+
+### Verification
+
+- `npm run typecheck` clean; `npm test` **650 passed / 3 skipped**
+  (+3 = T1 emit/graveyard coverage). Headless Godot clean.
+- **Live 2-client playtest (testkit, nerdiclash):** event feed lines for
+  build/eval/play_card/trap_set/auto_draw all rendered with correct
+  actor-perspective ("You…"/"Opponent…"); trap privacy verified (opponent
+  saw `trapSet` only, no `trapCardId`); composition guard + picker
+  candidate list + deadline auto-cancel all exercised live. Three matches
+  ran to `game_over` via the §8.5 stalling stack during testing
+  (`singular_board`, `force_eval_domination` ×2) — incidental live proof
+  the termination stack works.
+- Composition's end-to-end send (`secondaryBoardId` accepted → board
+  composed) is covered by the server suite; the picker's mechanics were
+  verified live and share `_send_targeted_play` with the wave-16 VI strike
+  verified end-to-end. Matches kept resolving via stalling before a legal
+  compose could be driven — noted honestly rather than claimed.
+
+### Open issues
+
+- None.
