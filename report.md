@@ -1957,3 +1957,42 @@ intents correctly rejected `GAME_OVER`.
 
 Suite on merged main: **686/3**, coverage 92.39/83.21/91.66, headless
 Godot clean. Colyseus :2567 documented as secondary/dev transport.
+
+### Wave-22 (cont.): Stryker systematic mutation baseline (worktree subagent)
+
+`ed63b08` added `server/stryker.config.mjs` + `test:mutants` — vitest
+runner pinned to 8.7.1 (last release accepting vitest 1.x; 9+/10 need
+vitest ≥2), `perTest` coverage, concurrency 4, `maxTestRunnerReuse: 75`,
+incremental mode, html+clear-text reporters, **no thresholds**
+(report-only). Run: `npm run test:mutants`, or
+`npx stryker run --mutate "src/logic"` for a subset.
+
+**Measured baseline — 4,224 mutants, 69.77% overall** (76.66% on covered
+mutants): 2,840 killed / 107 timeout / 897 survived / 380 no-cov.
+Per-dir (each chunk's dry run executed the full 676-test suite):
+
+| scope | mutants | score | weakest files |
+|---|---|---|---|
+| `src/logic` | 615 | **81.79%** | zones 52.1%, deck 65.5%, composition 76.7% |
+| `src/commands` | 1,485 | **64.92%** | Integral/NtTheorem 48.3%, Limit 49.6%, Eigenvalue 50%, base 53.7% |
+| `src/persistence` | 56 | **87.50%** | match-store survivors: leader-tie orderings, COALESCE edge |
+| `src/rooms` | 2,068 | **69.20%** | NerdiClashRoom 32% — defense-resume guards, VI `payload.variable` validation |
+
+Recurring survivor themes (from `stryker-baseline.md`): 391
+ConditionalExpression, 129 unasserted StringLiterals (error reasons /
+event payloads), 98 OptionalChaining on `context()?.emitGameEvent`.
+Interpretation: the suite pins *behavioral outcomes* hard (caps, privacy,
+wins — manual mutants there all died) but leaves *guard clauses and
+payload shaping* underasserted. The SymPy-backed command scores are
+partially structural — `USE_SYMPY=off` in tests means SymPy branches are
+inherently no-cov.
+
+**Tooling caveats discovered** (now documented in config comments):
+bare `data` in `ignorePatterns` silently excluded `src/data/` → 27 test
+files failed to load in sandboxes → whole dirs reported 0% (the earlier
+"commands/rooms all no-cov" artifact was this, not reality); a single
+4,224-mutant run died silently under load — per-dir chunks + reuse cap
+fixed it; `dryRunTimeoutMinutes` 45 needed under load; logic's 86
+timeouts during the load spike count as *detected* so that score is
+mildly optimistic. Per-chunk HTML reports + incremental caches:
+`.sisyphus/evidence/stryker-reports/` (local-only).
