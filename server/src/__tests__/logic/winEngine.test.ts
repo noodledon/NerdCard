@@ -82,3 +82,47 @@ describe('win engine', () => {
     expect(result.destroyedPlayerBoards).toEqual(['A']);
   });
 });
+
+describe('board wipe', () => {
+  it('declares the opponent winner when every board is destroyed (singular reason)', () => {
+    const result = checkWin({
+      players: [
+        { id: 'A', hp10: 100, boards: [{ destroyed: true, isSingular: true }] },
+        { id: 'B', hp10: 100, boards: [{ isActive: true }] },
+      ],
+    }, V1);
+    expect(result).toMatchObject({ winner: 'B', loser: 'A', reason: 'singular' });
+  });
+
+  it('reports dim0 when no destroyed board is singular', () => {
+    const result = checkWin({
+      players: [
+        { id: 'A', hp10: 100, boards: [{ destroyed: true }] },
+        { id: 'B', hp10: 100, boards: [{ isActive: true }] },
+      ],
+    }, V1);
+    expect(result).toMatchObject({ winner: 'B', loser: 'A', reason: 'dim0' });
+  });
+
+  it('singular wins even when a destroyed non-singular board shares the wipe', () => {
+    // pins `destroyed.some(isSingular)` — `every` would require ALL wiped
+    // boards to be singular and mislabel this a dim0.
+    const result = checkWin({
+      players: [
+        { id: 'A', hp10: 100, boards: [{ destroyed: true, isSingular: true }, { destroyed: true }] },
+        { id: 'B', hp10: 100, boards: [{ isActive: true }] },
+      ],
+    }, V1);
+    expect(result).toMatchObject({ winner: 'B', reason: 'singular' });
+  });
+
+  it('isActive === false counts as destroyed for the wipe check', () => {
+    const result = checkWin({
+      players: [
+        { id: 'A', hp10: 100, boards: [{ isActive: false }] },
+        { id: 'B', hp10: 100, boards: [{ isActive: true }] },
+      ],
+    }, V1);
+    expect(result).toMatchObject({ winner: 'B', loser: 'A' });
+  });
+});

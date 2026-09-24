@@ -203,3 +203,13 @@ describe('NerdiClashGame profile gating', () => {
     expect(cc.state.winReason).toBe('hp_zero');
   });
 });
+
+describe('isGameMode guard', () => {
+  it('rejects non-string and unknown values', () => {
+    expect(isGameMode('bogus')).toBe(false);
+    expect(isGameMode(42)).toBe(false);
+    expect(isGameMode(null)).toBe(false);
+    expect(isGameMode(undefined)).toBe(false);
+    expect(isGameMode('NERDICLASH')).toBe(false);
+  });
+});

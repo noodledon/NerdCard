@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate, forceEval } from '../../logic/evalEngine.js';
+import type { ForceEvalBoard } from '../../logic/evalEngine.js';
 
 describe('evaluation engine', () => {
   it('substitutes one VVC value into every variable and computes scaled HP', () => {
@@ -82,5 +83,54 @@ describe('evaluation engine', () => {
     expect(result.nominatorBoardDestroyed).toBe(false);
     expect(a.hp10).toBe(100);
     expect(b.hp10).toBe(305);
+  });
+});
+
+describe('evaluation engine — guard mutants', () => {
+  it('marks Infinity evaluations undefined with a finite-number reason', () => {
+    const result = evaluate({ expression: '1 / 0' }, 0, 2);
+    expect(result.undefined).toBe(true);
+    expect(result.reason).toMatch(/finite/);
+  });
+
+  it('affects the nominated player, not the first in the list', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 60, boards: [{} as ForceEvalBoard] };
+    const b = { id: 'B', hp10: 200, lastForceValue: 60, boards: [{} as ForceEvalBoard] };
+    const result = forceEval({ players: [a, b] }, { nominatorId: 'B' });
+    expect(result.nominatorBoardDestroyed).toBe(true);
+    expect(b.boards![0].destroyed).toBe(true);
+    expect(a.boards![0].destroyed).toBeUndefined();
+    expect(b.hp10).toBe(100);
+  });
+
+  it('no-ops on an unknown nominator id', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 60, boards: [{} as ForceEvalBoard] };
+    const result = forceEval({ players: [a] }, { nominatorId: 'ghost' });
+    expect(result).toEqual({ nominatorBoardDestroyed: false, redistributions: [] });
+    expect(a.boards![0].destroyed).toBeUndefined();
+    expect(a.hp10).toBe(100);
+  });
+
+  it('cannot dominate with zero opponents', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 60, boards: [{} as ForceEvalBoard] };
+    const result = forceEval({ players: [a] }, { nominatorId: 'A' });
+    expect(result.winner).toBeUndefined();
+    expect(result.nominatorBoardDestroyed).toBe(true);
+  });
+
+  it('marks the nominator board destroyed on the board object itself', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 60, boards: [{} as ForceEvalBoard] };
+    const b = { id: 'B', hp10: 300, lastForceValue: 30, boards: [{} as ForceEvalBoard] };
+    forceEval({ players: [a, b] }, { nominatorId: 'A' });
+    expect(a.boards![0].destroyed).toBe(true);
+    expect(a.boards![0].isActive).toBe(false);
+  });
+
+  it('completes without throwing when the nominator has no boards', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 60, boards: [] as ForceEvalBoard[] };
+    const b = { id: 'B', hp10: 300, lastForceValue: 30, boards: [{} as ForceEvalBoard] };
+    const result = forceEval({ players: [a, b] }, { nominatorId: 'A' });
+    expect(result.nominatorBoardDestroyed).toBe(true);
+    expect(a.hp10).toBe(50);
   });
 });

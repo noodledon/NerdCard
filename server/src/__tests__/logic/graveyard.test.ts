@@ -55,3 +55,25 @@ describe('Graveyard', () => {
     expect(g.size()).toBe(2);
   });
 });
+
+describe('Graveyard — guard mutants', () => {
+  it('seeds initial cards via the constructor', () => {
+    const g = new Graveyard([card('a'), card('b')]);
+    expect(g.size()).toBe(2);
+    expect(g.contains('a')).toBe(true);
+    expect(g.contains('b')).toBe(true);
+  });
+
+  it('contains is any-match, not all-match', () => {
+    const g = new Graveyard([card('a'), card('b')]);
+    expect(g.contains('a')).toBe(true);
+  });
+
+  it('resurrect removes the matching card, not the first', () => {
+    const g = new Graveyard([card('a'), card('b')]);
+    const r = g.resurrect('b');
+    expect(r?.id).toBe('b');
+    expect(g.contains('a')).toBe(true);
+    expect(g.contains('b')).toBe(false);
+  });
+});

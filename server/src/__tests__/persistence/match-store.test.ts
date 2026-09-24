@@ -231,3 +231,38 @@ describe('MatchStore identity (wave-22)', () => {
     migrated.close();
   });
 });
+
+describe('recordGameOver coercion guards', () => {
+  const ctx = () => ({
+    room: 'nerdiclash', mode: 'nerdiclash', startedAt: Date.now(),
+    state: { turnIndex: 3, players: { values: () => [
+      { sessionId: 's1', displayName: 'A' }, { sessionId: 's2', displayName: 'B' },
+    ] } },
+  });
+
+  it('non-string winner records a draw, not a bogus match', async () => {
+    const { recordGameOver } = await import('../../persistence/match-store.js');
+    recordGameOver(store, ctx(), { winner: 42, winReason: 'weird' });
+    const a = store.statsFor({ name: 'A' });
+    expect(a.draws).toBe(1);
+    expect(a.losses).toBe(0);
+    expect(a.wins).toBe(0);
+  });
+
+  it('non-string winReason records as unknown', async () => {
+    const { recordGameOver } = await import('../../persistence/match-store.js');
+    recordGameOver(store, ctx(), { winner: 's1', winReason: { nested: true } });
+    const recent = store.recentFor({ name: 'A' });
+    expect(recent[0]?.winReason).toBe('unknown');
+  });
+});
+
+describe('MatchStore path handling', () => {
+  it('creates nested parent directories for a file path', () => {
+    const dir = join(tmpdir(), `nerdicard-nested-${randomUUID()}`);
+    const nested = join(dir, 'sub', 'deeper', 'm.db');
+    const s = new MatchStore(nested);
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

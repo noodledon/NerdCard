@@ -110,4 +110,97 @@ describe('Deck.shuffle', () => {
     b.shuffle('seed-B');
     expect(JSON.stringify(a.toArray())).not.toBe(JSON.stringify(b.toArray()));
   });
+
+  it('pins the exact shuffle order for a fixed seed (golden)', () => {
+    const deck = new Deck('action', makeCards(10), seededRng('ignored-constructor-rng'));
+    deck.shuffle('golden-seed-v1');
+    expect(deck.toArray().map((c) => c.id)).toEqual([
+      'c6', 'c4', 'c9', 'c1', 'c2', 'c8', 'c5', 'c0', 'c7', 'c3',
+    ]);
+  });
+
+  it('pins the seededRng sequence head for a fixed seed (golden)', () => {
+    const r = seededRng('golden-seed-v1');
+    expect([r(), r(), r()]).toEqual([
+      0.3117956283967942, 0.7912339938338846, 0.0666029374115169,
+    ]);
+  });
+
+  it('shuffle() without a seed shuffles with the constructor rng (no throw)', () => {
+    const deck = new Deck('action', makeCards(5), seededRng('ctor'));
+    expect(() => deck.shuffle()).not.toThrow();
+    expect(deck.size()).toBe(5);
+  });
+
+  it('calls rng exactly cards.length - 1 times per shuffle', () => {
+    let calls = 0;
+    const counting = () => {
+      calls += 1;
+      return 0.4;
+    };
+    const deck = new Deck('action', makeCards(10), counting);
+    deck.shuffle();
+    expect(calls).toBe(9);
+  });
+
+  it('peek on an empty deck returns null', () => {
+    expect(new Deck('fcc', []).peek()).toBeNull();
+  });
+});
+
+describe('drawFromDeck (graveyard reshuffle)', () => {
+  const acard = (id: string): CardData => ({ id, deckType: 'fcc', cardType: 'add_term', domain: 'poly' });
+
+  it('returns DECK_EMPTY when pile and graveyard are both empty', async () => {
+    const { drawFromDeck } = await import('../../logic/deck.js');
+    expect(drawFromDeck([], [])).toEqual({ ok: false, code: 'DECK_EMPTY' });
+  });
+
+  it('reshuffles only accepted graveyard cards into the pile', async () => {
+    const { drawFromDeck } = await import('../../logic/deck.js');
+    const deck: CardData[] = [];
+    const graveyard: CardData[] = [acard('g1'), { ...acard('x'), deckType: 'action' }, acard('g2')];
+    const result = drawFromDeck(deck, graveyard, () => 0.9, (c) => c.deckType === 'fcc');
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.card.id).toMatch(/^g/);
+    // rejected card rotated back to the graveyard, not dropped
+    expect(graveyard.map((c) => c.id)).toEqual(['x']);
+    expect(deck).toHaveLength(1);
+  });
+
+  it('returns DECK_EMPTY when the graveyard holds only rejected cards', async () => {
+    const { drawFromDeck } = await import('../../logic/deck.js');
+    const deck: CardData[] = [];
+    const graveyard: CardData[] = [{ ...acard('a'), deckType: 'action' }, { ...acard('b'), deckType: 'number' }];
+    const result = drawFromDeck(deck, graveyard, () => 0.5, (c) => c.deckType === 'fcc');
+    expect(result).toEqual({ ok: false, code: 'DECK_EMPTY' });
+    expect(graveyard).toHaveLength(2);
+  });
+
+  it('an out-of-range rng result cannot corrupt the pile (guard stays)', async () => {
+    const { drawFromDeck } = await import('../../logic/deck.js');
+    const deck: CardData[] = [];
+    const graveyard: CardData[] = [acard('g1'), acard('g2'), acard('g3')];
+    // rng() >= 1.0 makes floor(rng() * (index + 1)) index out of bounds —
+    // the undefined-guard must skip the swap instead of writing undefined in.
+    const result = drawFromDeck(deck, graveyard, () => 1, () => true);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.card).toBeDefined();
+    expect(deck).toHaveLength(2);
+    expect(deck.every((c) => c !== undefined && typeof c.id === 'string')).toBe(true);
+  });
+
+  it('reshuffle order responds to the injected rng', async () => {
+    const { drawFromDeck } = await import('../../logic/deck.js');
+    const mk = () => ({ deck: [] as CardData[], graveyard: [acard('g1'), acard('g2'), acard('g3')] });
+    const a = mk();
+    const b = mk();
+    // 0.9 -> swapIndex = index (self-swaps, graveyard order preserved, pop = last)
+    drawFromDeck(a.deck, a.graveyard, () => 0.9, () => true);
+    // 0.0 -> swapIndex = 0 always (rotates, pop differs)
+    drawFromDeck(b.deck, b.graveyard, () => 0, () => true);
+    const remA = a.deck.map((c) => c.id);
+    const remB = b.deck.map((c) => c.id);
+    expect(remA).not.toEqual(remB);
+  });
 });

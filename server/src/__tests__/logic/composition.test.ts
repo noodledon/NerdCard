@@ -385,3 +385,15 @@ describe('composition play_card routing', () => {
     expect(seeded.expression).toBe('x + y');
   });
 });
+
+describe('composition depth — guard mutants', () => {
+  it('push beyond MAX_COMPOSITION_DEPTH throws a depth error', () => {
+    const t = new CompositionDepthTracker();
+    t.push('s'); t.push('s');
+    expect(() => t.push('s')).toThrow(/exceeds maximum/);
+  });
+
+  it('pop at zero throws an underflow error', () => {
+    expect(() => new CompositionDepthTracker().pop('s')).toThrow(/below 0/);
+  });
+});

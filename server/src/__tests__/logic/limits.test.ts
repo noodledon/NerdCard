@@ -66,3 +66,19 @@ describe('canAddBoard', () => {
     expect(canAddBoard(makePlayer({ boards: Array(3).fill({}) as any }))).toBe(false);
   });
 });
+
+describe('limit violation reasons', () => {
+  it('hand-size reason names the exceeded maximum', () => {
+    const p = makePlayer({ hand: Array(8).fill({}) as any });
+    const r = enforceHandSize(p);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/exceeds maximum/);
+  });
+
+  it('board-count reason names the exceeded maximum', () => {
+    const p = makePlayer({ boards: Array(9).fill({}) as any });
+    const r = enforceBoardCount(p);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/exceeds maximum/);
+  });
+});
