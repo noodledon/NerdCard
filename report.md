@@ -1996,3 +1996,41 @@ fixed it; `dryRunTimeoutMinutes` 45 needed under load; logic's 86
 timeouts during the load spike count as *detected* so that score is
 mildly optimistic. Per-chunk HTML reports + incremental caches:
 `.sisyphus/evidence/stryker-reports/` (local-only).
+
+### Wave-23: mutation-survivor triage (3 parallel lanes)
+
+Manual batch 1+2 found 3 real gaps; the Stryker baseline (4,224 mutants,
+69.77%) exposed the systematic ones. Survivors were classified per-mutant
+into **killable / equivalent / unreachable** — equivalent mutants can't be
+killed by any test (e.g. `??`→`&&` on an always-truthy operand, `i>0`→`i>=0`
+self-swap in Fisher-Yates, `?.`→`.` where the receiver is always present),
+so fixing them means documenting, not testing.
+
+**logic + persistence (main, `0493724`)** — 41 tests: deck seeded path was
+entirely uncovered → golden-order + golden-rng pins + rng call-count (kills
+hash constants, `i<=seed.length`, `i+1→i-1`, `i>0→i>=0`); `drawFromDeck`
+reshuffle incl. hostile `rng=()=>1` out-of-bounds guard; zones moveCard
+extraction/ownership (multi-element collections kill `some`→`every` —
+single-element tests were blind); evalEngine nominator selection +
+zero-opponent domination + board-object destruction; winEngine wipe
+predicate + singular-vs-dim0; graveyard seeded ctor; match-store
+winner/winReason coercion + nested-path mkdir.
+
+**commands (worktree, `a1ab871`)** — 222 tests: **312/330 killed**, 18
+documented-equivalent, 21/21 sampled injections confirmed. Highlights:
+`isCommandContext` quack-guard, `isBoardAlive`→true (24 failures),
+singularity `det < 1e-9` boundary via `matrix([1,0],[0,1e-9])`, NtTheorem
+unaryMinus folding `5!` (math.js `transform` recurses into kept nodes),
+ForceEval defender-predicate letting the nominator counter its own trap.
+
+**rooms (worktree, `ca4ff49`)** — 175 tests across 3 files: **337
+kill-worthy covered**, 105 equivalent/unreachable, 27 `?.` skips, 11
+free-text skips, 15/16 sampled injections killed (1 confirmed-equivalent:
+`isValid` initializer — every enum kind reassigns). Covered: tick
+intercept boundaries, draw-supply/Anchor recycling, §10.1 gate, VI
+soft-wipe, `defense_resumed` boundary under fake timers, error-frame
+shapes, per-intent guard ordering.
+
+**Suite:** 686 → **1124/3**; coverage 92.39→**93.61** stmts,
+83.21→**91.2** branches, 91.66 funcs. Triage evidence:
+`.sisyphus/evidence/{logic,commands,rooms}-survivor-triage.md`.
