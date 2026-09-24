@@ -83,10 +83,6 @@ export class Deck {
     return this.cards.length;
   }
 
-  isEmpty(): boolean {
-    return this.cards.length === 0;
-  }
-
   toArray(): CardData[] {
     return [...this.cards];
   }
