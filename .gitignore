@@ -42,6 +42,7 @@ justfile
 
 # Local learning notes
 teach.md
+teach.zh.md
 
 # Generated Godot screenshots (dev tool)
 client/tools/shots/

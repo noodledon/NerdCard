@@ -35,8 +35,8 @@ NerdiClash server listening on :2567
 ```bash
 cd server
 npm run typecheck    # tsc --noEmit
-npm test             # vitest (500+ tests)
-npm run test:coverage # vitest + v8 coverage gate (lines/stmts 78, funcs 84, branches 74)
+npm test             # vitest (1100+ tests)
+npm run test:coverage # vitest + v8 coverage gate (lines/stmts 90, funcs 89, branches 82)
 ```
 
 ### SymPy mode
@@ -98,7 +98,7 @@ Main scene: `client/game.tscn`. Autoloads: `GameModel`, `ConnectionManager`.
 - **Join handshake (bridge):** client sends `join_room` → server replies `joined` with `sessionId`, `role`, and a `reconnectToken`; rejoin requires the `sessionId` + token pair. A ~10s WS heartbeat drops dead sockets and frees their seats.
 - **Wire protocol:** gameplay intents are validated against `server/src/shared/messages.ts` (Zod) and serialized through a per-game queue. The client message types are `build_function`, `play_card`, `draw_cards`, `set_trap`, `play_defense`, `eval_function`, `force_eval`, `end_turn`, and `leave_room`. Server→client: `state_snapshot`, `game_event`, `defense_resumed`, and a dedicated `game_over` frame on win.
 - **State snapshots** stream every 100ms and hide the opponent's hand/deck/trap card (opponent sees a `trapSet` boolean instead).
-- **Match store:** finished matches persist to a local SQLite file (`server/data/nerdicard.db`, `node:sqlite` — no extra dependency; `NERDICARD_DB` env overrides, `:memory:`/`off` supported). Lobby-level `get_stats {name?}` → `stats {name, you, recent, top}` — W/L/D keyed by `displayName`, recent matches with opponents, and a wins leaderboard. The client shows it under the room list (name field on the connect row sets `join_room.displayName`).
+- **Match store:** finished matches persist to a local SQLite file (`server/data/nerdicard.db`, `node:sqlite` — no extra dependency; `NERDICARD_DB` env overrides, `:memory:`/`off` supported). Lobby-level `get_stats {identity?|name?}` → `stats {name, you, recent, top}` — W/L/D keyed by a stable client `identity` UUID (name fallback), recent matches with opponents, and a wins leaderboard. The client shows it under the room list (name field on the connect row sets `join_room.displayName`).
 
 ## Project layout
 
@@ -168,7 +168,7 @@ npx vitest run --testNamePattern="schema"
 - **Schema ≤64 fields per class** — nest sub-schemas instead of flattening.
 - **TypeScript `strict: true`** — no ESLint/Prettier; quality gate is `tsc --noEmit` + vitest.
 - **Decorators:** `experimentalDecorators` + `useDefineForClassFields: false` (required for `@colyseus/schema`).
-- **Colyseus Godot SDK unavailable for Godot 4.7** — the client uses a custom raw WebSocket client (`client/scripts/raw-ws-client.gd`). `ColyseusConnection.gd` is an inert stub.
+- **Colyseus Godot SDK unavailable for Godot 4.7** — the client uses a custom raw WebSocket client (`client/scripts/raw-ws-client.gd`), the only client transport; the `ColyseusConnection.gd` stub was removed.
 - **SymPy is auto-preferred when running.** Default `auto` mode uses it per call with math.js fallback; `USE_SYMPY=true` forces strict, `false` disables; endpoint via `SYMPY_URL`.
 
 ## Notes
