@@ -28,6 +28,7 @@ const WIN_REASON_BY_ENGINE: Record<string, string> = {
   'force-dom': 'force_eval_domination',
   singular: 'singular_board',
   dim0: 'singular_board',
+  wipe: 'singular_board',
 };
 
 // Catalog id → display name: `catalogCardName` in data/load-catalog.ts —
@@ -602,15 +603,22 @@ export class NerdiClashGame {
       hp10: player.hp10,
       everGainedHP: player.everGainedHP,
       mainBoardExpr: [...player.boards][0]?.expression,
-      boards: [...player.boards]
-        .filter((b): b is NonNullable<typeof b> => b !== undefined)
-        .map((b) => ({
-          destroyed: (b as { destroyed?: boolean }).destroyed,
-          isActive: b.isActive,
-          isSingular: b.isSingular,
-          dimension: b.dimension > 0 ? b.dimension : undefined,
-        })),
+      boards: this.winBoardsFor(player),
     };
+  }
+
+  private winBoardsFor(player: PlayerSchema) {
+    return [...player.boards]
+      .filter((b): b is NonNullable<typeof b> => b !== undefined)
+      .map((b) => ({
+        destroyed: (b as { destroyed?: boolean }).destroyed,
+        isActive: b.isActive,
+        isSingular: b.isSingular,
+        // Pass schema 0 through. Scalar domains are not a dim0 collapse;
+        // vector/matrix domain + dimension 0 is the real §9.4 collapse.
+        dimension: b.dimension,
+        domain: b.domain,
+      }));
   }
 
   private isEliminated(sessionId: string): boolean {
@@ -691,16 +699,7 @@ export class NerdiClashGame {
         hp10: player.hp10,
         everGainedHP: player.everGainedHP,
         mainBoardExpr: [...player.boards][0]?.expression,
-        boards: [...player.boards]
-          .filter((b): b is NonNullable<typeof b> => b !== undefined)
-          .map((b) => ({
-            destroyed: (b as { destroyed?: boolean }).destroyed,
-            isActive: b.isActive,
-            isSingular: b.isSingular,
-            // Schema dimension 0 means "scalar board", not a collapsed vector
-            // space — only a real rank may feed the dim0 win condition.
-            dimension: b.dimension > 0 ? b.dimension : undefined,
-          })),
+        boards: this.winBoardsFor(player),
       })),
       variableIsolationTimers: this.state.variable_isolation_timers,
     }, this.profile);

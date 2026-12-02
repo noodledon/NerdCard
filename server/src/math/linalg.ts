@@ -119,7 +119,7 @@ export function constantMatrixSingular(node: MathNode): boolean | undefined {
 /**
  * Rank and singularity implied by a just-built expression. Scalar domains
  * return nothing — their dimension stays 0, which the win engine treats as
- * "not a vector space".
+ * "not a vector space" (only vector/matrix domain + dimension 0 is dim0).
  */
 export function shapeForDomain(
   domain: string,

@@ -45,9 +45,9 @@ function isSingularMatrix(expression: string): boolean {
 
 /**
  * Eigen Lance (fcc-la-eigenvalue-001): attacks an opponent's matrix board.
- * A singular target is destroyed (isActive=false + isSingular=true, which the
- * win engine reads as the `singular`/`dim0` condition when no boards
- * survive). A non-singular target survives — the card is still spent.
+ * A singular target is destroyed (isActive=false + isSingular=true). The
+ * win engine treats any singular matrix as a §9.4 elimination, even when
+ * other boards still live. A non-singular target survives — the card is still spent.
  * Aggressive — counts against the one-aggressive-action-per-turn rule.
  */
 export class EigenvalueCommand extends GameCommand<EigenvaluePayload> {
