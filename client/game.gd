@@ -2132,6 +2132,9 @@ func _pending_board_candidates() -> Variant:
 		"limit":
 			if _target_outer.is_empty():
 				return _own_board_candidates()
+		"integral":
+			if _target_outer.is_empty():
+				return _own_board_candidates()
 		"board_target":
 			if _target_outer.is_empty():
 				return _board_target_candidates(_target_card_type, _target_card_id)
@@ -2857,6 +2860,10 @@ func _on_card_clicked(card_id: String) -> void:
 
 	if card_type == "limit":
 		_stage_limit(clicked_card)
+		return
+
+	if card_type == "integral":
+		_stage_integral(clicked_card)
 		return
 
 	if card_type == "derivative" and ConnectionManager.confirmed_mode == "variable_isolation":
@@ -3627,6 +3634,36 @@ func _is_limit_approach_card(card: Dictionary) -> bool:
 	if String(card.get("subtype", "")) == "Anchor":
 		return true
 	return _is_number_card(card)
+
+
+func _stage_integral(card: Dictionary) -> void:
+	var card_id := String(card.get("id", ""))
+	var card_type := String(card.get("cardType", ""))
+	var boards: Array = _own_board_candidates()
+	if boards.is_empty():
+		_toast("No legal active board target.")
+		return
+	var only: Dictionary = boards[0]
+	var vars: Array = _expression_variables(String(only.get("expression", ""))) if boards.size() == 1 else []
+	## One board, one letter: the existing Play confirm. Extra boards or
+	## letters need the pick path so §7.1 can name the variable of integration.
+	if boards.size() == 1 and vars.size() < 2:
+		_stage(card, "staged play", "Applies to your live board.", "Play", true, _confirm_self_play.bind(card_id))
+		return
+	_target_flow = "integral"
+	_target_card_id = card_id
+	_target_card_type = card_type
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	_pick_cancel.visible = true
+	if boards.size() > 1:
+		_show_board_pick(boards)
+		_stage(card, "staged play", "Click your board, then the letter to integrate. Default is the first letter.", "Play", false, Callable())
+		return
+	_target_outer = only
+	_stage(card, "staged play", "Click the letter to integrate.", "Play", false, Callable())
+	_offer_variable_pick(only)
 
 
 func _stage_limit(card: Dictionary) -> void:
