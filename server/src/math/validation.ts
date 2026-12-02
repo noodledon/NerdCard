@@ -23,24 +23,60 @@ const OK: ValidationResult = { ok: true };
 
 // ─── Rational ────────────────────────────────────────────────────────────────
 
+/** Rulebook §5.2: numerator and denominator are each degree ≤5. */
+export const RATIONAL_MAX_DEGREE = 5;
+
 /**
- * Accept a rational expression P(x)/Q(x) with integer/rational coefficients.
- * Rejects radicals (`sqrt`) and float coefficients. Uses math.rationalize.
+ * Accept a rational expression P/Q. Each of P and Q must be a polynomial of
+ * degree at most {@link RATIONAL_MAX_DEGREE} (rulebook §5.2). Rejects
+ * radicals (`sqrt`) and float coefficients. Uses math.rationalize so an
+ * unsimplified `x^6 / x` is judged as the equivalent `x^5`.
  */
 export function validateRational(node: MathNode): ValidationResult {
-  let rationalized: string;
+  let rationalized: MathNode;
   try {
-    rationalized = serialize(math_rationalize(node));
+    rationalized = math_rationalize(node);
   } catch (err) {
     return { ok: false, reason: `not a rational expression: ${String(err)}` };
   }
-  if (/sqrt/.test(rationalized)) {
+  const serialized = serialize(rationalized);
+  if (/sqrt/.test(serialized)) {
     return { ok: false, reason: 'radicals not allowed in rational domain' };
   }
-  if (/\d+\.\d+/.test(rationalized)) {
+  if (/\d+\.\d+/.test(serialized)) {
     return { ok: false, reason: 'float coefficients not allowed in rational domain' };
   }
+  const { numerator, denominator } = splitRationalFraction(rationalized);
+  const numCheck = validatePolynomial(numerator, { maxDegree: RATIONAL_MAX_DEGREE });
+  if (!numCheck.ok) {
+    return { ok: false, reason: `numerator: ${numCheck.reason}` };
+  }
+  const denCheck = validatePolynomial(denominator, { maxDegree: RATIONAL_MAX_DEGREE });
+  if (!denCheck.ok) {
+    return { ok: false, reason: `denominator: ${denCheck.reason}` };
+  }
   return OK;
+}
+
+function unwrapParens(node: MathNode): MathNode {
+  let current = node;
+  while (current.type === 'ParenthesisNode') {
+    current = (current as unknown as { content: MathNode }).content;
+  }
+  return current;
+}
+
+/** Top-level P/Q after rationalize; a polynomial is P/1. */
+function splitRationalFraction(node: MathNode): { numerator: MathNode; denominator: MathNode } {
+  const inner = unwrapParens(node);
+  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '/') {
+    const args = (inner as unknown as { args: MathNode[] }).args;
+    return {
+      numerator: unwrapParens(args[0]!),
+      denominator: unwrapParens(args[1]!),
+    };
+  }
+  return { numerator: inner, denominator: new math.ConstantNode(1) };
 }
 
 function math_rationalize(node: MathNode): MathNode {

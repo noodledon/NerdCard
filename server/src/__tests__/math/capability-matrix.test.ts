@@ -124,6 +124,8 @@ describe('validation — valid inputs accepted', () => {
   it('rational expression accepted', () => {
     expect(validateRational(parseExpression('x^2 + 1')).ok).toBe(true);
     expect(validateByDomain('rational', parseExpression('(x^2 + 1) / (x - 1)')).ok).toBe(true);
+    expect(validateByDomain('rational', parseExpression('x^5 + y')).ok).toBe(true);
+    expect(validateByDomain('rational', parseExpression('(x^5 + 1) / (y^5 + 1)')).ok).toBe(true);
   });
 
   it('matrix rectangular accepted', () => {
@@ -192,6 +194,25 @@ describe('validation — invalid inputs rejected', () => {
   it('rejects nested power e^(x^x)', () => {
     const r = validateExpLog(parseExpression('e^(x^x)'), { maxTerms: 10 });
     expect(r.ok).toBe(false);
+  });
+
+  it('rejects a rational whose numerator exceeds degree 5', () => {
+    const r = validateByDomain('rational', parseExpression('x^6 + y'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/numerator/);
+    expect(r.reason).toMatch(/degree 6 exceeds max 5/);
+  });
+
+  it('rejects a rational whose denominator exceeds degree 5', () => {
+    const r = validateByDomain('rational', parseExpression('(x + y) / (x^6 + 1)'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/denominator/);
+    expect(r.reason).toMatch(/degree 6 exceeds max 5/);
+  });
+
+  it('judges unsimplified rationals after cancelling (x^6 / x is degree 5)', () => {
+    expect(validateByDomain('rational', parseExpression('x^6 / x')).ok).toBe(true);
+    expect(validateByDomain('rational', parseExpression('x^7 / x')).ok).toBe(false);
   });
 });
 

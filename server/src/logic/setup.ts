@@ -9,8 +9,9 @@
  * playable fix, not a stub:
  *
  * - Base domain is one of rational / trig / exp. Polynomial is a subset of
- *   rational (degree ≤5); starting every seat as `poly` made trig/exp boards
- *   unreachable until Add Board. Vector/matrix stay Add Board spaces (§7.3).
+ *   rational (degree ≤5 on numerator and denominator, §5.2); starting every
+ *   seat as `poly` made trig/exp boards unreachable until Add Board.
+ *   Vector/matrix stay Add Board spaces (§7.3).
  * - Variable cards are labeled x1..x10 and budget 10 distinct symbols per
  *   construction, released on eval. Live expressions still use free symbols
  *   (x, y, …): forcing x1..x10 would break isolation, composition, and the
