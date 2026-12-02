@@ -195,13 +195,12 @@ export function validateTrig(node: MathNode, opts: { maxTerms: number }): Valida
   if (terms > opts.maxTerms) {
     return { ok: false, reason: `too many terms: ${terms} > ${opts.maxTerms}` };
   }
-  // A lone unofficial SymbolNode (`t`) used to pass as one algebraic term.
-  // Official-variable check matches Add Term: naked `t` is illegal; `sin(x)` is not.
-  const inner = unwrapParens(node);
-  if (inner.type === 'SymbolNode') {
-    return validateFreeSymbols(inner);
-  }
-  return OK;
+  // Official free variables only (x, y, x1–x10, plus constant exemptions).
+  // Naked `t` was already rejected after unwrap; compound forms such as
+  // `sin(t)` and `sin(x)+t` must fail the same check. Add Term still applies
+  // validateFreeSymbols with extraAllowed before this domain validator, so a
+  // legacy board that already contains `t` may receive another term in `t`.
+  return validateFreeSymbols(node);
 }
 
 // ─── Exp / Log ───────────────────────────────────────────────────────────────

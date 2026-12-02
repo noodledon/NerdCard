@@ -109,18 +109,27 @@ describe('validation — valid inputs accepted', () => {
     expect(validatePolynomial(parseExpression('x^2 + y'), { maxDegree: 5 }).ok).toBe(true);
   });
 
-  it('trig sin(x) accepted; naked unofficial t is not a legal trig term', () => {
+  it('trig sin(x) accepted; unofficial symbols are not legal trig terms', () => {
     expect(validateTrig(parseExpression('sin(x)'), { maxTerms: 6 }).ok).toBe(true);
     const nakedT = validateTrig(parseExpression('t'), { maxTerms: 6 });
     expect(nakedT.ok).toBe(false);
     expect(nakedT.reason).toMatch(/unofficial variable t/);
     expect(validateByDomain('trig', parseExpression('t')).ok).toBe(false);
     expect(validateByDomain('trig', parseExpression('sin(x)')).ok).toBe(true);
+    const sinT = validateTrig(parseExpression('sin(t)'), { maxTerms: 6 });
+    expect(sinT.ok).toBe(false);
+    expect(sinT.reason).toMatch(/unofficial variable t/);
+    const plusT = validateTrig(parseExpression('sin(x)+t'), { maxTerms: 6 });
+    expect(plusT.ok).toBe(false);
+    expect(plusT.reason).toMatch(/unofficial variable t/);
+    expect(validateByDomain('trig', parseExpression('sin(t)')).ok).toBe(false);
+    expect(validateTrig(parseExpression('sin(pi)'), { maxTerms: 6 }).ok).toBe(true);
+    expect(validateTrig(parseExpression('sin(x)+e'), { maxTerms: 6 }).ok).toBe(true);
   });
 
-  it('trig sin+cos+tan + a+b+c (6 terms) accepted', () => {
+  it('trig sin+cos+tan plus three official algebraic addends (6 terms) accepted', () => {
     expect(
-      validateTrig(parseExpression('sin(x)+cos(x)+tan(x)+a+b+c'), { maxTerms: 6 }).ok,
+      validateTrig(parseExpression('sin(x)+cos(x)+tan(x)+x+y+x1'), { maxTerms: 6 }).ok,
     ).toBe(true);
   });
 
@@ -141,7 +150,7 @@ describe('validation — valid inputs accepted', () => {
 
   it('does not treat an algebraic factor as an extra trig term', () => {
     expect(validateTrig(parseExpression('2*sin(x)'), { maxTerms: 6 }).ok).toBe(true);
-    expect(validateTrig(parseExpression('a*b*c*d*e*f*g'), { maxTerms: 6 }).ok).toBe(true);
+    expect(validateTrig(parseExpression('x*y*x1*x2*x3*x4*x5'), { maxTerms: 6 }).ok).toBe(true);
     expect(
       validateTrig(parseExpression('2*sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)'), { maxTerms: 6 }).ok,
     ).toBe(true);
