@@ -11,7 +11,7 @@
 import * as math from 'mathjs';
 import { serialize, type MathNode } from './expressions.js';
 import { matrixRowNodes } from './linalg.js';
-import { degreeOf, hasTranscendentalOrConstant } from './polynomial.js';
+import { combinedMonomialCoefficients, degreeOf, hasTranscendentalOrConstant } from './polynomial.js';
 import type { BaseDomain } from '../shared/types.js';
 
 export interface ValidationResult {
@@ -25,6 +25,9 @@ const OK: ValidationResult = { ok: true };
 
 /** Rulebook §5.2: numerator and denominator are each degree ≤5. */
 export const RATIONAL_MAX_DEGREE = 5;
+
+/** Rulebook §5.1 / §5.2: polynomial term constants are integers in −5..5, excluding 0. */
+export const POLY_COEFF_ABS_MAX = 5;
 
 /**
  * Accept a rational expression P/Q. Each of P and Q must be a polynomial of
@@ -108,6 +111,39 @@ export function validatePolynomial(
     if (deg > opts.maxDegree) {
       return { ok: false, reason: `degree ${deg} exceeds max ${opts.maxDegree} in ${v}` };
     }
+  }
+  const coeffCheck = validateIntegerCoefficients(node);
+  if (!coeffCheck.ok) return coeffCheck;
+  return OK;
+}
+
+/**
+ * After expanding and combining like terms, every remaining monomial
+ * coefficient must be a non-zero integer in ±{@link POLY_COEFF_ABS_MAX}.
+ * Combined form is the scoring form: `x+x+x+x+x+x` and `(x+3)^2` are the
+ * same HP bomb as writing `6*x` / `9` outright.
+ */
+function validateIntegerCoefficients(node: MathNode): ValidationResult {
+  const coeffs = combinedMonomialCoefficients(node);
+  if (!coeffs) {
+    return { ok: false, reason: 'could not expand polynomial coefficients' };
+  }
+  let termCount = 0;
+  for (const coeff of coeffs.values()) {
+    if (coeff.n === 0) continue;
+    termCount += 1;
+    if (coeff.d !== 1) {
+      return { ok: false, reason: 'polynomial coefficients must be integers' };
+    }
+    if (Math.abs(coeff.n) > POLY_COEFF_ABS_MAX) {
+      return {
+        ok: false,
+        reason: `coefficient ${coeff.n} is outside −${POLY_COEFF_ABS_MAX}..${POLY_COEFF_ABS_MAX}`,
+      };
+    }
+  }
+  if (termCount === 0) {
+    return { ok: false, reason: 'zero polynomial is not allowed' };
   }
   return OK;
 }

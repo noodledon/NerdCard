@@ -12,6 +12,8 @@ import {
   type PlayerSchema,
 } from '../../state/schema.js';
 import type { CommandResult } from '../../commands/base.js';
+import type { BaseDomain } from '../../shared/types.js';
+import { pinMainBoards } from '../helpers/pin-opening.js';
 
 /**
  * Mutation pins — not the place for new behavioral tests.
@@ -54,11 +56,16 @@ async function gameInPlay(
   p1Expression = 'x^2',
   p2Expression = 'x^3+x',
   mode: 'nerdiclash' | 'variable_isolation' | 'classic_clash' = 'nerdiclash',
+  domain?: BaseDomain,
 ): Promise<NerdiClashGame> {
   const game = new NerdiClashGame(mode);
+  if (domain) {
+    (game as NerdiClashGame & { keepOpeningDomain?: boolean }).keepOpeningDomain = true;
+  }
   game.addPlayer('p1', 'Player One');
   game.addPlayer('p2', 'Player Two');
   game.startGame();
+  if (domain) pinMainBoards(game, domain);
   await dispatch(game, 'p1', 'build_function', {
     boardId: firstBoard(game, 'p1').boardId,
     expression: p1Expression,
@@ -638,7 +645,7 @@ describe('settleTurnEnd stalling trip', () => {
   });
 
   it('v1 runs the standard showdown eval on a stalling trip (no soft wipe)', async () => {
-    const game = await gameInPlay('x^2', '1/(x-1)');
+    const game = await gameInPlay('x^2', '1/(x-1)', 'nerdiclash', 'rational');
     game.phaseController.fsm.state.consecutive_no_eval_turns = 4;
     game.state.consecutive_no_eval_turns = 4;
     const p2Board = firstBoard(game, 'p2');
