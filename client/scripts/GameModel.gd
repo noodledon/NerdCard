@@ -70,11 +70,19 @@ func local_player() -> Dictionary:
 
 
 func opponent_player() -> Dictionary:
+	var others: Array = opponent_players()
+	if others.is_empty():
+		return {}
+	return others[0]
+
+
+func opponent_players() -> Array:
+	var out: Array = []
 	var players: Dictionary = state.get("players", {})
 	for session_id in players.keys():
 		if session_id != local_session_id:
-			return players[session_id]
-	return {}
+			out.append(players[session_id])
+	return out
 
 
 func is_local_turn() -> bool:
