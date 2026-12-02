@@ -57,6 +57,9 @@ export interface CommandPlayer {
   everGainedHP?: boolean;
   hand: CardCollection;
   handCount?: number;
+  variableCards?: CardCollection;
+  variableUsagesLeft?: number;
+  hasUsedVariableThisConstruction?: boolean;
   boards: BoardCollection;
   boardCount?: number;
   deckFCC?: CardCollection;
@@ -292,6 +295,10 @@ export function cardNumericValue(card: CommandCard | undefined): number {
   if (raw === 'pi') return Math.PI;
   if (raw === 'e') return Math.E;
   if (raw === 'phi') return (1 + Math.sqrt(5)) / 2;
+  if (raw === 'sqrt(2)' || raw === 'sqrt2') return Math.SQRT2;
+  if (raw === 'sqrt(3)' || raw === 'sqrt3') return Math.sqrt(3);
+  if (raw === 'gamma') return 0.5772156649015329;
+  if (raw === 'log(2)' || raw === 'log2') return Math.LN2;
   const parsed = Number(raw);
   if (Number.isFinite(parsed)) return parsed;
   const effectValue = card.effectParams?.value;

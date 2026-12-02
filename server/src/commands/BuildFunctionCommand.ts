@@ -1,8 +1,10 @@
-import { distinctVariablesInExpression, parseExpression } from '../math/expressions.js';
+import { parseExpression } from '../math/expressions.js';
+import { listVariables } from '../math/counters.js';
 import { shapeForDomain } from '../math/linalg.js';
 import { validateByDomain } from '../math/validation.js';
 import type { MathNode } from '../math/expressions.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
+import { consumeVariableBudget } from '../logic/setup.js';
 import type { BaseDomain } from '../shared/types.js';
 import {
   failure, findBoard, getPlayer, isBoardAlive, phaseAllowed, success, type CommandResult, GameCommand,
@@ -51,11 +53,16 @@ export class BuildFunctionCommand extends GameCommand<BuildFunctionCommandPayloa
     // OQ-6 (Variable Isolation): building ≤1 distinct variable is a self-own —
     // the board starts already reduced into the isolation net. The gate covers
     // construction and post-wipe rebuilds alike; 0 disables it (v1/CC).
+    const symbols = listVariables(node);
     if (profile.constructionMinVars > 0) {
-      const vars = distinctVariablesInExpression(payload.expression) ?? 0;
-      if (vars < profile.constructionMinVars) {
+      if (symbols.length < profile.constructionMinVars) {
         return failure(`build_function requires at least ${profile.constructionMinVars} distinct variables in this mode`);
       }
+    }
+    // Construction spends the budget after the FSM gate (write-free here).
+    if (state.phase === 'play') {
+      const budget = consumeVariableBudget(player, symbols);
+      if (!budget.ok) return failure(budget.reason);
     }
     if (state.phase === 'construction') {
       // Write-free during construction: NerdiClashGame's post-dispatch path

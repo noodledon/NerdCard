@@ -1,4 +1,5 @@
 import { catalogCardName } from '../data/load-catalog.js';
+import { openingCardName } from '../logic/setup.js';
 import { Phase } from '../logic/fsm.js';
 import type { GameRoomState, PlayerSchema } from '../state/schema.js';
 
@@ -29,6 +30,10 @@ function isEvalLegalFor(state: GameRoomState, player: PlayerSchema): boolean {
  */
 function drawsRemainingFor(state: GameRoomState, player: PlayerSchema): number {
   return state.phase === Phase.draw && state.currentTurnPlayerId === player.sessionId ? 2 : 0;
+}
+
+function cardLabel(cardId: string, subtype: string): string {
+  return catalogCardName(cardId) ?? openingCardName(cardId) ?? subtype;
 }
 
 export function buildStateSnapshot(state: GameRoomState): Record<string, unknown> {
@@ -78,11 +83,19 @@ export function buildStateSnapshot(state: GameRoomState): Record<string, unknown
             // Display name joined from the catalog — CardSchema deliberately
             // has no name field (keeps the ≤64-field guard happy); unknown
             // ids fall back to the subtype so clients always get a label.
-            name: catalogCardName(c.id) ?? c.subtype,
+            name: cardLabel(c.id, c.subtype),
             cardType: c.cardType,
             subtype: c.subtype,
             numericValue: c.numericValue,
             value: c.value,
+            expressionPayload: c.expressionPayload,
+          })),
+          variableCards: [...player.variableCards].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({
+            id: c.id,
+            name: c.expressionPayload || c.subtype,
+            subtype: c.subtype,
+            expressionPayload: c.expressionPayload,
+            spent: c.isFlipped,
           })),
           // Public discard pile — schema.ts: "both players see the
           // discard/graveyard". Every entry keeps the field (opponent
@@ -90,7 +103,7 @@ export function buildStateSnapshot(state: GameRoomState): Record<string, unknown
           // Same catalog name join as hand entries.
           graveyard: [...player.discardGraveyard].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({
             id: c.id,
-            name: catalogCardName(c.id) ?? c.subtype,
+            name: cardLabel(c.id, c.subtype),
             cardType: c.cardType,
             subtype: c.subtype,
           })),
@@ -136,6 +149,7 @@ export function buildStateSnapshotForPlayer(state: GameRoomState, sessionId: str
     if (id !== sessionId) {
       // Hide private fields from opponents
       delete playerData.hand;
+      delete playerData.variableCards;
       delete playerData.deckFCC;
       delete playerData.deckNumber;
       delete playerData.deckAction;

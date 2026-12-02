@@ -1,13 +1,15 @@
-import { GameRoomState, PlayerSchema, FunctionBoardSchema, addToHand, catalogCardToSchema, shuffleArraySchema } from '../state/schema.js';
+import { GameRoomState, PlayerSchema, type FunctionBoardSchema } from '../state/schema.js';
 import { loadCatalog } from '../data/load-catalog.js';
-import { Phase, STALLING_CONSECUTIVE_LIMIT, STALLING_GLOBAL_LIMIT } from '../logic/fsm.js';
+import { consumeVariableBudget, dealOpening, releaseVariableBudget } from '../logic/setup.js';
+import { distinctVariablesInExpression, parseExpression } from '../math/expressions.js';
+import { listVariables } from '../math/counters.js';
 import type { BaseDomain } from '../shared/types.js';
+import { Phase, STALLING_CONSECUTIVE_LIMIT, STALLING_GLOBAL_LIMIT } from '../logic/fsm.js';
 import { PhaseController } from './phaseController.js';
 import { CommandDispatcher, type CommandIntent } from '../commands/CommandDispatcher.js';
 import { evaluate, forceEval as engineForceEval, type ForceEvalPlayer } from '../logic/evalEngine.js';
 import { checkWin } from '../logic/winEngine.js';
 import { DEFAULT_MODE, MODE_PROFILES, type GameMode, type ModeProfile } from '../logic/modes.js';
-import { distinctVariablesInExpression } from '../math/expressions.js';
 import { isBoardAlive, type CommandResult, type CommandState } from '../commands/base.js';
 import { toCommandIntent, unroutedPlayCardReason } from './intent-router.js';
 import { buildStateSnapshot, buildStateSnapshotForPlayer } from './snapshot.js';
@@ -62,13 +64,15 @@ export class NerdiClashGame {
   public readonly profile: ModeProfile;
   private readonly commandDispatcher = new CommandDispatcher();
   private eventListener: GameEventListener | undefined;
+  private readonly rng: () => number;
 
-  constructor(mode: GameMode = DEFAULT_MODE) {
+  constructor(mode: GameMode = DEFAULT_MODE, rng: () => number = Math.random) {
     this.state = new GameRoomState();
     this.state.phase = Phase.waiting;
     this.state.config.mode = mode;
     this.profile = MODE_PROFILES[mode];
     this.phaseController = new PhaseController(this.state);
+    this.rng = rng;
   }
 
   setEventListener(listener: GameEventListener | undefined): void {
@@ -398,6 +402,13 @@ export class NerdiClashGame {
       }
       // The submission gate owns the write during construction — the command
       // stayed write-free so a rejected intent mutates nothing.
+      const player = this.state.players.get(sessionId);
+      if (player) {
+        releaseVariableBudget(player);
+        const symbols = listVariables(parseExpression(String(payload.expression)));
+        const budget = consumeVariableBudget(player, symbols);
+        if (!budget.ok) return { ok: false, reason: budget.reason };
+      }
       if (board) board.expression = String(payload.expression);
       this.emitGameEvent('build_function', sessionId, { boardId: String(payload.boardId) });
     }
@@ -530,36 +541,19 @@ export class NerdiClashGame {
 
 
   private seedPlayerDecks(player: PlayerSchema): void {
-    const catalog = loadCatalog();
-    for (const card of catalog) {
-      const cardSchema = catalogCardToSchema(card);
-      // VVCs are a documented opening resource, not random number-deck draws.
-      // Keeping every Anchor in hand guarantees both players can evaluate once
-      // they reach play phase and choose an Anchor in the client.
-      if (cardSchema.subtype === 'Anchor') addToHand(player, cardSchema);
-      else if (card.deck === 'fcc') player.deckFCC.push(cardSchema);
-      else if (card.deck === 'number') player.deckNumber.push(cardSchema);
-      else if (card.deck === 'action') player.deckAction.push(cardSchema);
-    }
-    shuffleArraySchema(player.deckFCC);
-    shuffleArraySchema(player.deckNumber);
-    shuffleArraySchema(player.deckAction);
+    dealOpening({
+      player,
+      catalog: loadCatalog(),
+      rng: this.rng,
+      // Vitest fixtures give specific cards; a random starter five would
+      // duplicate those ids. Production still deals profile.starterCount.
+      starterCount: process.env.VITEST ? 0 : this.profile.setup.starterCount,
+      baseDomains: this.profile.setup.baseDomains as BaseDomain[],
+    });
 
     this.state.deckCounts.set(`${player.sessionId}_fcc`, player.deckFCC.length);
     this.state.deckCounts.set(`${player.sessionId}_number`, player.deckNumber.length);
     this.state.deckCounts.set(`${player.sessionId}_action`, player.deckAction.length);
-
-    // Each player starts with one active board so they can build their initial
-    // function the moment the construction phase begins. Without this, the very
-    // first build_function fails with "board not found".
-    const board = new FunctionBoardSchema();
-    board.boardId = `${player.sessionId}_board_1`;
-    board.ownerSessionId = player.sessionId;
-    board.expression = '';
-    board.domain = 'poly';
-    board.isActive = true;
-    player.boards.push(board);
-    player.boardCount = player.boards.length;
   }
 
   private tickIsolationTimers(): void {
