@@ -88,6 +88,32 @@ describe('messages', () => {
     }
   });
 
+  it('play_card keeps a specified limit approach point through the schema', () => {
+    const zero = parseClientMessage({
+      type: 'play_card',
+      cardId: 'fcc-calc-limit-001',
+      target: { kind: 'self_board', id: 'board-1' },
+      approach: 0,
+    });
+    expect(zero.ok).toBe(true);
+    if (zero.ok && zero.message.type === 'play_card') {
+      expect(zero.message.approach).toBe(0);
+    }
+
+    const named = parseClientMessage({
+      type: 'play_card',
+      cardId: 'fcc-calc-limit-001',
+      target: { kind: 'self_board', id: 'board-1' },
+      approach: 'pi',
+      approachCardId: 'num-irrational-pi',
+    });
+    expect(named.ok).toBe(true);
+    if (named.ok && named.message.type === 'play_card') {
+      expect(named.message.approach).toBe('pi');
+      expect(named.message.approachCardId).toBe('num-irrational-pi');
+    }
+  });
+
   it('play_card keeps definite-integral bound card ids through the schema', () => {
     const result = parseClientMessage({
       type: 'play_card',

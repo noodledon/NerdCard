@@ -40,6 +40,11 @@ export const PlayCardSchema = z.object({
   // spent — the command re-validates presence, deck, and value.
   lowerCardId: z.string().optional(),
   upperCardId: z.string().optional(),
+  // Limit Break (§7.1): the specified approach point. `0` is first-class and
+  // needs no card (the number deck has none). A number/anchor in hand may be
+  // named via approachCardId instead; that card is never spent.
+  approach: z.union([z.number().finite(), z.string().min(1).max(64)]).optional(),
+  approachCardId: z.string().min(1).optional(),
 });
 
 export const DrawCardsDeckChoiceSchema = z.object({
