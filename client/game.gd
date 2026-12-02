@@ -1741,6 +1741,7 @@ func _own_board_candidates(exclude_id: String = "") -> Array:
 			"owner": "You",
 			"expression": String(board.get("expression", "")),
 			"domain": String(board.get("domain", "")),
+			"dimension": int(board.get("dimension", 0)),
 		})
 	return candidates
 
@@ -1776,6 +1777,7 @@ func _opponent_board_candidates() -> Array:
 					"ownerId": String(opp.get("sessionId", "")),
 					"expression": String(board.get("expression", "")),
 					"domain": String(board.get("domain", "")),
+					"dimension": int(board.get("dimension", 0)),
 				})
 	return candidates
 
@@ -1797,7 +1799,30 @@ func _la_board_candidates() -> Array:
 	return boards
 
 
-func _board_target_candidates(card_type: String) -> Array:
+func _is_2d_la_candidate(candidate: Dictionary) -> bool:
+	var domain := String(candidate.get("domain", ""))
+	if domain != "matrix" and domain != "vector":
+		return false
+	var dim := int(candidate.get("dimension", 0))
+	if dim == 2:
+		return true
+	var expr := String(candidate.get("expression", "")).strip_edges()
+	if domain == "vector":
+		return expr.begins_with("[") and expr.count(",") == 1 and not expr.contains("],[")
+	if domain == "matrix":
+		return expr.count("],[") == 1 and expr.count(",") == 3
+	return false
+
+
+func _own_2d_la_candidates() -> Array:
+	var boards: Array = []
+	for candidate in _own_board_candidates():
+		if _is_2d_la_candidate(candidate):
+			boards.append(candidate)
+	return boards
+
+
+func _board_target_candidates(card_type: String, card_id: String = "") -> Array:
 	match card_type:
 		"modular":
 			return _own_board_candidates()
@@ -1806,7 +1831,9 @@ func _board_target_candidates(card_type: String) -> Array:
 		"integrable":
 			return _opponent_board_candidates()
 		"transform":
-			return _matrix_candidates(_own_board_candidates())
+			if card_id == "fcc-la-transform-001" or card_id == "":
+				return _matrix_candidates(_own_board_candidates())
+			return _own_2d_la_candidates()
 		"eigenvalue":
 			return _matrix_candidates(_opponent_board_candidates())
 		"inverse":
@@ -1837,7 +1864,7 @@ func _send_simple_board_play(card_id: String, candidate: Dictionary) -> void:
 
 
 func _play_or_pick_board_target(card_id: String, card_type: String) -> void:
-	var candidates: Array = _board_target_candidates(card_type)
+	var candidates: Array = _board_target_candidates(card_type, card_id)
 	if candidates.is_empty():
 		_append_feed("No legal active board target")
 		return
@@ -1982,7 +2009,7 @@ func _pending_board_candidates() -> Variant:
 				return _own_board_candidates()
 		"board_target":
 			if _target_outer.is_empty():
-				return _board_target_candidates(_target_card_type)
+				return _board_target_candidates(_target_card_type, _target_card_id)
 		"composition":
 			if _target_outer.is_empty():
 				return _composition_outers()
@@ -3532,7 +3559,7 @@ func _begin_showdown() -> void:
 func _stage_board_target(card: Dictionary) -> void:
 	var card_id := String(card.get("id", ""))
 	var card_type := String(card.get("cardType", ""))
-	var candidates: Array = _board_target_candidates(card_type)
+	var candidates: Array = _board_target_candidates(card_type, card_id)
 	if candidates.is_empty():
 		_toast("No legal active board target.")
 		return
@@ -3946,6 +3973,14 @@ func _play_glyph(card_id: String) -> String:
 		return "→v"
 	if "matrix" in card_id:
 		return "[ ]"
+	if "transform-rot" in card_id:
+		return "rot"
+	if "transform-ref" in card_id:
+		return "refl"
+	if "transform-proj" in card_id:
+		return "proj"
+	if "transform-scale" in card_id:
+		return "×2"
 	if "transform" in card_id:
 		return "L·U"
 	if "eigenvalue" in card_id:

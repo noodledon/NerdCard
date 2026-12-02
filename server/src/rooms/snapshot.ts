@@ -72,6 +72,7 @@ export function buildStateSnapshot(state: GameRoomState): Record<string, unknown
             boardId: b.boardId,
             expression: b.expression,
             domain: b.domain,
+            dimension: b.dimension,
             isActive: b.isActive,
             isSingular: b.isSingular,
             compositionDepth: b.compositionDepth,

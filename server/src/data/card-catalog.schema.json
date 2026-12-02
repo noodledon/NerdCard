@@ -17,6 +17,6 @@
     },
     "required": ["id", "name", "type", "deck", "subtype", "rarity", "effectType", "effectParams", "targetRules"]
   },
-  "minItems": 35,
-  "maxItems": 35
+  "minItems": 39,
+  "maxItems": 39
 }

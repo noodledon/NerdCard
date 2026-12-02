@@ -67,6 +67,35 @@ export function matrixRowCount(expression: string): number | undefined {
   }
 }
 
+/** Column count of a rectangular matrix expression, or undefined. */
+export function matrixColumnCount(expression: string): number | undefined {
+  try {
+    const rows = matrixRowNodes(parseExpression(expression));
+    if (!rows || rows.length === 0) return undefined;
+    const widths = rows.map((row) => arrayItems(row)?.length);
+    if (widths.some((width) => width === undefined || width === 0)) return undefined;
+    const cols = widths[0];
+    if (cols === undefined || widths.some((width) => width !== cols)) return undefined;
+    return cols;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Square 2×2 matrix literal — the domain of the §7.3 named transforms. */
+export function is2DMatrixExpression(expression: string): boolean {
+  return matrixRowCount(expression) === 2 && matrixColumnCount(expression) === 2;
+}
+
+/** Flat 2-vector literal such as `[1, 0]`. */
+export function is2DVectorExpression(expression: string): boolean {
+  try {
+    return vectorItemCount(parseExpression(expression)) === 2;
+  } catch {
+    return false;
+  }
+}
+
 /** Length of a flat vector literal, or undefined when the node is not one. */
 export function vectorItemCount(node: MathNode): number | undefined {
   const items = arrayItems(node);

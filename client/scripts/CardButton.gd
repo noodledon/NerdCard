@@ -43,7 +43,7 @@ const RARITY_COLOR: Dictionary = {
 	"legendary": Color(0.92, 0.76, 0.28),
 }
 
-## Display names for the frozen 35-card catalog. Hand snapshots carry `name`.
+## Display names for the frozen 39-card catalog. Hand snapshots carry `name`.
 ## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
@@ -57,6 +57,10 @@ const CARD_NAMES: Dictionary = {
 	"fcc-la-vector-001": "Vector Shift",
 	"fcc-la-matrix-001": "Matrix Weave",
 	"fcc-la-transform-001": "Transform Lens",
+	"fcc-la-transform-rot-001": "Rotation Lens",
+	"fcc-la-transform-ref-001": "Reflection Lens",
+	"fcc-la-transform-proj-001": "Projection Lens",
+	"fcc-la-transform-scale-001": "Scale Lens",
 	"fcc-la-eigenvalue-001": "Eigen Lance",
 	"fcc-la-rank-001": "Nullity Lance",
 	"fcc-la-inverse-001": "Inverse Lance",
@@ -101,6 +105,10 @@ const CARD_EFFECTS: Dictionary = {
 	"fcc-la-vector-001": "Open a vector board.",
 	"fcc-la-matrix-001": "Open a matrix board.",
 	"fcc-la-transform-001": "Factor a matrix board.",
+	"fcc-la-transform-rot-001": "Rotate a live 2-D board 90° counterclockwise.",
+	"fcc-la-transform-ref-001": "Reflect a live 2-D board through the x-axis.",
+	"fcc-la-transform-proj-001": "Project a live 2-D board onto the x-axis.",
+	"fcc-la-transform-scale-001": "Scale a live 2-D board by 2.",
 	"fcc-la-eigenvalue-001": "Strike a matrix board.",
 	"fcc-la-rank-001": "Write a live board's rank onto its dimension.",
 	"fcc-la-inverse-001": "Invert a live matrix board, or destroy a singular enemy matrix.",
@@ -144,6 +152,10 @@ const CARD_SIGILS: Dictionary = {
 	"fcc-la-vector-001": "→v",
 	"fcc-la-matrix-001": "[ ]",
 	"fcc-la-transform-001": "L·U",
+	"fcc-la-transform-rot-001": "rot",
+	"fcc-la-transform-ref-001": "refl",
+	"fcc-la-transform-proj-001": "proj",
+	"fcc-la-transform-scale-001": "×2",
 	"fcc-la-eigenvalue-001": "λ",
 	"fcc-la-rank-001": "rk",
 	"fcc-la-inverse-001": "A⁻¹",
@@ -187,6 +199,10 @@ const CARD_KINDS: Dictionary = {
 	"fcc-la-vector-001": "vector",
 	"fcc-la-matrix-001": "matrix",
 	"fcc-la-transform-001": "transform",
+	"fcc-la-transform-rot-001": "transform",
+	"fcc-la-transform-ref-001": "transform",
+	"fcc-la-transform-proj-001": "transform",
+	"fcc-la-transform-scale-001": "transform",
 	"fcc-la-eigenvalue-001": "eigenvalue",
 	"fcc-la-rank-001": "rank",
 	"fcc-la-inverse-001": "inverse",
@@ -236,6 +252,10 @@ const CARD_RARITY: Dictionary = {
 	"fcc-la-vector-001": "epic",
 	"fcc-la-matrix-001": "legendary",
 	"fcc-la-transform-001": "epic",
+	"fcc-la-transform-rot-001": "epic",
+	"fcc-la-transform-ref-001": "epic",
+	"fcc-la-transform-proj-001": "epic",
+	"fcc-la-transform-scale-001": "epic",
 	"fcc-la-eigenvalue-001": "legendary",
 	"fcc-la-rank-001": "legendary",
 	"fcc-la-inverse-001": "legendary",
