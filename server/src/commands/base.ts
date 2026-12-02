@@ -182,9 +182,12 @@ export function getOpponent(
   requestedId?: string,
 ): CommandPlayer | undefined {
   if (requestedId) return getPlayer(state, requestedId);
-  return playerValues(state).find(
+  // 2P: the only other seat is the opponent. With 3+ seats a missing
+  // target would silently hit whoever joined first — require an id.
+  const others = playerValues(state).filter(
     (player) => (player.sessionId ?? player.id) !== playerId,
   );
+  return others.length === 1 ? others[0] : undefined;
 }
 
 export function findCard(

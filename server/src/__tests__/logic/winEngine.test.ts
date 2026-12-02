@@ -126,3 +126,27 @@ describe('board wipe', () => {
     expect(result).toMatchObject({ winner: 'B', loser: 'A' });
   });
 });
+
+describe('N-player last survivor', () => {
+  it('does not award a winner while two of three seats remain', () => {
+    const result = checkWin({
+      players: [
+        { id: 'A', hp10: 0, everGainedHP: true, boards: [{ isActive: true }] },
+        { id: 'B', hp10: 100, everGainedHP: true, boards: [{ isActive: true }] },
+        { id: 'C', hp10: 80, everGainedHP: true, boards: [{ isActive: true }] },
+      ],
+    }, V1);
+    expect(result.winner).toBeUndefined();
+    expect(result.loser).toBeUndefined();
+  });
+
+  it('awards the last remaining seat once two of three are out', () => {
+    expect(checkWin({
+      players: [
+        { id: 'A', hp10: 0, everGainedHP: true, boards: [{ isActive: true }] },
+        { id: 'B', hp10: 0, everGainedHP: true, boards: [{ isActive: true }] },
+        { id: 'C', hp10: 80, everGainedHP: true, boards: [{ isActive: true }] },
+      ],
+    }, V1)).toMatchObject({ winner: 'C', loser: 'A', reason: 'hp0' });
+  });
+});

@@ -70,4 +70,30 @@ describe('construction AFK deadline', () => {
     expect(over).toHaveLength(1);
     expect(over[0]?.details).toEqual({ winner: 'p1', loser: 'p2', winReason: 'abandoned' });
   });
+
+  it('draws a 3P table when two of three seats submitted before the deadline', async () => {
+    const game = new NerdiClashGame();
+    game.addPlayer('p1', 'A');
+    game.addPlayer('p2', 'B');
+    game.addPlayer('p3', 'C');
+    const events: GameEvent[] = [];
+    game.setEventListener((event) => events.push(event));
+    game.startGame();
+    await dispatch(game, 'p1', 'build_function', {
+      boardId: boardIdFor(game, 'p1'),
+      expression: 'x^2',
+    });
+    await dispatch(game, 'p2', 'build_function', {
+      boardId: boardIdFor(game, 'p2'),
+      expression: 'x^2',
+    });
+    expect(game.state.phase).toBe(Phase.construction);
+
+    game.tick(game.state.turnDeadline);
+
+    expect(game.state.phase).toBe(Phase.gameOver);
+    expect(game.state.winner).toBe('');
+    expect(game.state.winReason).toBe('abandoned');
+    expect(events.filter((event) => event.event === 'game_over')).toHaveLength(1);
+  });
 });

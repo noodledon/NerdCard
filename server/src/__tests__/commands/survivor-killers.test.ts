@@ -223,6 +223,14 @@ describe('getOpponent', () => {
     const p3 = player('p3');
     expect(getOpponent(state([p1, p2, p3]), 'p1', 'p3')).toBe(p3);
   });
+
+  it('defaults to the other seat in a 2P game and refuses a silent pick with 3+', () => {
+    const p1 = player('p1');
+    const p2 = player('p2');
+    const p3 = player('p3');
+    expect(getOpponent(state([p1, p2]), 'p1')).toBe(p2);
+    expect(getOpponent(state([p1, p2, p3]), 'p1')).toBeUndefined();
+  });
 });
 
 describe('findBoard', () => {

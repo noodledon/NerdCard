@@ -40,64 +40,96 @@ function opponentId(players: WinPlayer[], loserId: string): string | undefined {
   return players.find((player) => player.id !== loserId)?.id;
 }
 
+function wipedBoards(player: WinPlayer): WinBoard[] {
+  const boards = player.boards ?? [];
+  return boards.filter(
+    (board) => board.destroyed === true || board.isActive === false || board.isSingular === true || board.dimension === 0,
+  );
+}
+
+/**
+ * First matching elimination path for one seat. Order matches the original
+ * 2P checkWin loops (hp0, then isolation, then board wipe) so a dual-path
+ * 2P death still names hp0.
+ */
+export function eliminationReason(
+  player: WinPlayer,
+  state: WinState,
+  profile: ModeProfile,
+): WinReason | undefined {
+  if (profile.win.hpZero && player.everGainedHP === true && player.hp10 <= 0) {
+    return 'hp0';
+  }
+  if (profile.win.isolation) {
+    const vars = distinctVariablesInExpression(player.mainBoardExpr);
+    if (
+      vars !== undefined
+      && vars >= profile.isolationMinVars
+      && vars <= profile.isolationMaxVars
+      && timerFor(state, player.id) === 0
+    ) {
+      return 'isolation';
+    }
+  }
+  if (profile.win.boardWipe) {
+    const boards = player.boards ?? [];
+    const destroyed = wipedBoards(player);
+    if (boards.length > 0 && destroyed.length === boards.length) {
+      return destroyed.some((board) => board.isSingular === true) ? 'singular' : 'dim0';
+    }
+  }
+  return undefined;
+}
+
 /**
  * Win adjudication. `profile.win` gates each branch independently — a mode
  * with a path switched off never emits its reason (e.g. Classic Clash has
  * `isolation: false`, so an expired timer can't kill). The force-domination
  * path is NOT here — runForceEval adjudicates it and reads
  * `profile.win.forceDomination` at the declaration site.
+ *
+ * 2P is last-survivor with one opponent, so the first eliminated seat still
+ * awards the other player immediately. With 3+ seats the match continues
+ * until one player remains (house rule: awarding a random remaining seat
+ * the moment someone dies is a 2P leftover). Simultaneous total wipe keeps
+ * the 2P fallback: first eliminated seat in iteration order loses, the
+ * next other seat is named winner.
  */
 export function checkWin(state: WinState, profile: ModeProfile): WinResult {
   const players = [...state.players];
   const base: WinResult = { destroyedPlayerBoards: [] };
 
-  if (profile.win.hpZero) {
-    for (const player of players) {
-      if (player.everGainedHP === true && player.hp10 <= 0) {
-        return { ...base, winner: opponentId(players, player.id), loser: player.id, reason: 'hp0' };
-      }
-    }
-  }
-
-  if (profile.win.isolation) {
-    for (const player of players) {
-      // Kill predicate: the main board's distinct-variable count must land in
-      // [isolationMinVars, isolationMaxVars]. Every shipped profile is 0..1 —
-      // the same ≤1 bound the tickIsolationTimers countdown starts on, so a
-      // constant-only board dies with a single-variable one (W14 §10.3: v1's
-      // old 1..1 band stalled constants forever). A nonzero isolationMinVars
-      // would restore a stricter band for a future mode.
-      const vars = distinctVariablesInExpression(player.mainBoardExpr);
-      if (
-        vars !== undefined
-        && vars >= profile.isolationMinVars
-        && vars <= profile.isolationMaxVars
-        && timerFor(state, player.id) === 0
-      ) {
-        return { ...base, winner: opponentId(players, player.id), loser: player.id, reason: 'isolation' };
-      }
-    }
-  }
-
   if (profile.win.boardWipe) {
     for (const player of players) {
-      const boards = player.boards ?? [];
-      const destroyed = boards.filter(
-        (board) => board.destroyed === true || board.isActive === false || board.isSingular === true || board.dimension === 0,
-      );
-      if (destroyed.length === 0) continue;
+      if (wipedBoards(player).length === 0) continue;
       base.destroyedPlayerBoards.push(player.id);
-      const surviving = boards.filter((board) => !destroyed.includes(board));
-      if (boards.length > 0 && surviving.length === 0) {
-        const singular = destroyed.some((board) => board.isSingular === true);
-        return {
-          ...base,
-          winner: opponentId(players, player.id),
-          loser: player.id,
-          reason: singular ? 'singular' : 'dim0',
-        };
-      }
     }
+  }
+
+  const marked = players.map((player) => ({
+    player,
+    reason: eliminationReason(player, state, profile),
+  }));
+  const dead = marked.filter((row) => row.reason !== undefined);
+  const survivors = marked.filter((row) => row.reason === undefined);
+
+  if (survivors.length === 1 && dead.length >= 1) {
+    const loser = dead[0];
+    return {
+      ...base,
+      winner: survivors[0]?.player.id,
+      loser: loser?.player.id,
+      reason: loser?.reason,
+    };
+  }
+  if (survivors.length === 0 && dead.length >= 1) {
+    const loser = dead[0];
+    return {
+      ...base,
+      winner: opponentId(players, loser?.player.id ?? ''),
+      loser: loser?.player.id,
+      reason: loser?.reason,
+    };
   }
 
   return base;

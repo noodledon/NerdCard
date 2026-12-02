@@ -888,8 +888,8 @@ describe('runCheckWin terminal guard', () => {
   });
 });
 
-describe('rotateTurnOwner two-seat contract', () => {
-  it('does not rotate when the seat count is not two', async () => {
+describe('rotateTurnOwner N-seat rotation', () => {
+  it('rotates clockwise among three seated players', async () => {
     const game = new NerdiClashGame();
     game.addPlayer('p1', 'A');
     game.addPlayer('p2', 'B');
@@ -903,12 +903,45 @@ describe('rotateTurnOwner two-seat contract', () => {
       boardId: firstBoard(game, 'p2').boardId,
       expression: 'x^2',
     });
+    await dispatch(game, 'p3', 'build_function', {
+      boardId: firstBoard(game, 'p3').boardId,
+      expression: 'x^2',
+    });
     await dispatch(game, 'p1', 'draw_cards', { deckChoices: [{ deck: 'fcc', count: 2 }] });
     expect(game.state.phase).toBe(Phase.play);
     expect(game.state.currentTurnPlayerId).toBe('p1');
     game.requestEndTurn('p1');
-    // 3 seats is degenerate — rotation is defined for exactly two.
-    expect(game.state.currentTurnPlayerId).toBe('p1');
+    expect(game.state.currentTurnPlayerId).toBe('p2');
+    await dispatch(game, 'p2', 'draw_cards', { deckChoices: [{ deck: 'fcc', count: 2 }] });
+    game.requestEndTurn('p2');
+    expect(game.state.currentTurnPlayerId).toBe('p3');
+  });
+
+  it('skips an eliminated seat on a 3P table without ending the match', async () => {
+    const game = new NerdiClashGame();
+    game.addPlayer('p1', 'A');
+    game.addPlayer('p2', 'B');
+    game.addPlayer('p3', 'C');
+    game.startGame();
+    await dispatch(game, 'p1', 'build_function', {
+      boardId: firstBoard(game, 'p1').boardId,
+      expression: 'x^2',
+    });
+    await dispatch(game, 'p2', 'build_function', {
+      boardId: firstBoard(game, 'p2').boardId,
+      expression: 'x^2',
+    });
+    await dispatch(game, 'p3', 'build_function', {
+      boardId: firstBoard(game, 'p3').boardId,
+      expression: 'x^2',
+    });
+    await dispatch(game, 'p1', 'draw_cards', { deckChoices: [{ deck: 'fcc', count: 2 }] });
+    const p2 = requirePlayer(game, 'p2');
+    p2.hp10 = 0;
+    p2.everGainedHP = true;
+    game.requestEndTurn('p1');
+    expect(game.state.winner).toBe('');
+    expect(game.state.currentTurnPlayerId).toBe('p3');
   });
 });
 
