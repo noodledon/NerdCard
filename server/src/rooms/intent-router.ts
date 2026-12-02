@@ -335,7 +335,16 @@ export function toCommandIntent(
           if (typeof kind !== 'string' || kind === '') {
             return { ok: false, reason: 'transform kind unavailable' };
           }
-          return { intent: 'transform', payload: { playerId, cardId, boardId, kind } };
+          // lup keeps the historical self_board-only boardId. Named §7.3
+          // kinds also receive opp_board ids so TransformCommand can reject
+          // opponent targeting without spend.
+          const namedBoardId = target.kind === 'self_board' || target.kind === 'opp_board'
+            ? targetId
+            : boardId;
+          return {
+            intent: 'transform',
+            payload: { playerId, cardId, boardId: kind === 'lup' ? boardId : namedBoardId, kind },
+          };
         }
         case 'eigenvalue':
           return {

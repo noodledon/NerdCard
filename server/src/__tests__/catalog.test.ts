@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 35 cards", () => {
-    expect(loadCatalog().length).toBe(35);
+  it("loads exactly 39 cards", () => {
+    expect(loadCatalog().length).toBe(39);
   });
 
   it("resolves a card by id", () => {
@@ -47,6 +47,24 @@ describe("card catalog", () => {
     expect(cards).toHaveLength(1);
     expect(cards[0].id).toBe("fcc-la-system-001");
     expect(cards[0].name).toBe("Cramer's Lance");
+  });
+
+  it("lists Transform Lens plus the four official §7.3 linear-transform lenses", () => {
+    const cards = getCardsByArchetype("transform" as EffectType);
+    expect(cards.map((card) => card.id)).toEqual([
+      "fcc-la-transform-001",
+      "fcc-la-transform-rot-001",
+      "fcc-la-transform-ref-001",
+      "fcc-la-transform-proj-001",
+      "fcc-la-transform-scale-001",
+    ]);
+    expect(cards.map((card) => card.effectParams.kind)).toEqual([
+      "lup",
+      "rotation",
+      "reflection",
+      "projection",
+      "scaling",
+    ]);
   });
 
   it("contains the FROZEN marker in root comment", async () => {

@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (35). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC.",
+  "_comment": "FROZEN for v1 card count (39). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC. Transform Lens is LUP; Rotation/Reflection/Projection/Scale Lens are the official §7.3 linear transformations.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -120,6 +120,50 @@
       "rarity": "epic",
       "effectType": "transform",
       "effectParams": { "op": "transform", "kind": "lup" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-la-transform-rot-001",
+      "name": "Rotation Lens",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Transform",
+      "rarity": "epic",
+      "effectType": "transform",
+      "effectParams": { "op": "transform", "kind": "rotation" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-la-transform-ref-001",
+      "name": "Reflection Lens",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Transform",
+      "rarity": "epic",
+      "effectType": "transform",
+      "effectParams": { "op": "transform", "kind": "reflection" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-la-transform-proj-001",
+      "name": "Projection Lens",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Transform",
+      "rarity": "epic",
+      "effectType": "transform",
+      "effectParams": { "op": "transform", "kind": "projection" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-la-transform-scale-001",
+      "name": "Scale Lens",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Transform",
+      "rarity": "epic",
+      "effectType": "transform",
+      "effectParams": { "op": "transform", "kind": "scaling" },
       "targetRules": {}
     },
     {
