@@ -145,8 +145,8 @@ export function validateTrig(node: MathNode, opts: { maxTerms: number }): Valida
   if (nested) return { ok: false, reason: 'nested trig composition not allowed (e.g. sin(cos(x)))' };
 
   // Rulebook §5.2: up to six trigonometric terms combined by addition or
-  // multiplication. Counting only top-level `+` let a product of many
-  // trig factors bypass the cap as a single term.
+  // multiplication. Counting only top-level `+` (and later only `*`) let
+  // `/` and `^` hide extra trig FunctionNodes as a single term.
   const terms = countTrigDomainTerms(node);
   if (terms > opts.maxTerms) {
     return { ok: false, reason: `too many terms: ${terms} > ${opts.maxTerms}` };
@@ -277,8 +277,9 @@ function countTrigFunctionNodes(node: MathNode): number {
 
 /**
  * §5.2 trig term budget. Each sine/cosine/tangent/… application is one term.
- * Sums (`+` / binary `-`) add their operands. Products count trig factors
- * only — `2*sin(x)` is one term, `sin(x)*cos(x)` is two. A product with no
+ * Sums (`+` / binary `-`) add their operands. Any other operator (`*`, `/`,
+ * `^`, …) counts trig FunctionNodes under the node — `2*sin(x)` and `sin(x)^2`
+ * are one term, `sin(x)*cos(x)` and `sin(x)/cos(x)` are two. A tree with no
  * trig functions is one algebraic term, matching the old addend walk.
  */
 function countTrigDomainTerms(node: MathNode): number {
@@ -292,10 +293,8 @@ function countTrigDomainTerms(node: MathNode): number {
     if (op === '+' || op === '-') {
       return args.reduce((s, a) => s + countTrigDomainTerms(a), 0);
     }
-    if (op === '*') {
-      const trig = countTrigFunctionNodes(inner);
-      return trig > 0 ? trig : 1;
-    }
+    const trig = countTrigFunctionNodes(inner);
+    return trig > 0 ? trig : 1;
   }
   return 1;
 }
