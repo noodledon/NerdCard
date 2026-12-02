@@ -129,6 +129,19 @@ describe('messages', () => {
     }
   });
 
+  it('play_card keeps a Differentiation term index through the schema', () => {
+    const result = parseClientMessage({
+      type: 'play_card',
+      cardId: 'fcc-calc-derivative-001',
+      target: { kind: 'self_board', id: 'board-1' },
+      termIndex: 0,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok && result.message.type === 'play_card') {
+      expect(result.message.termIndex).toBe(0);
+    }
+  });
+
   it('play_card keeps an Add Term summand through the schema', () => {
     const result = parseClientMessage({
       type: 'play_card',
