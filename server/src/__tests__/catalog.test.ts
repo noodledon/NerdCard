@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 33 cards", () => {
-    expect(loadCatalog().length).toBe(33);
+  it("loads exactly 34 cards", () => {
+    expect(loadCatalog().length).toBe(34);
   });
 
   it("resolves a card by id", () => {
@@ -35,6 +35,13 @@ describe("card catalog", () => {
     expect(cards[0].name).toBe("Nullity Lance");
   });
 
+  it("lists Inverse Lance as the inverse FCC", () => {
+    const cards = getCardsByArchetype("inverse" as EffectType);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].id).toBe("fcc-la-inverse-001");
+    expect(cards[0].name).toBe("Inverse Lance");
+  });
+
   it("contains the FROZEN marker in root comment", async () => {
     const fs = await import("fs");
     const content = fs.readFileSync(new URL("../data/card-catalog.json", import.meta.url), "utf-8");
@@ -56,6 +63,7 @@ describe("card catalog", () => {
       "matrix",
       "transform",
       "eigenvalue",
+      "inverse",
       "rank",
       "offensive",
       "shield",

@@ -14,7 +14,7 @@ const ROUTED_PLAY_CARD_TYPES = new Set([
   'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
   'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'definiteIntegral', 'limit',
   'integrable',
-  'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue', 'rank',
+  'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue', 'inverse', 'rank',
 ]);
 
 /**
@@ -347,6 +347,22 @@ export function toCommandIntent(
               targetBoardId: attackPayload.targetBoardId,
             },
           };
+        case 'inverse': {
+          const ownerId = target.kind === 'self_board'
+            ? playerId
+            : target.kind === 'opp_board' && targetId
+              ? boardOwnerId(state, targetId)
+              : attackPayload.targetPlayerId;
+          return {
+            intent: 'inverse',
+            payload: {
+              playerId,
+              cardId,
+              targetPlayerId: ownerId,
+              targetBoardId: targetId,
+            },
+          };
+        }
         case 'rank': {
           const ownerId = target.kind === 'self_board'
             ? playerId

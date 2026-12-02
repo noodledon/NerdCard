@@ -11,12 +11,12 @@
       "deck": {"type": "string", "enum": ["fcc", "number", "action"]},
       "subtype": {"type": "string"},
       "rarity": {"type": "string", "enum": ["common", "rare", "epic", "legendary"]},
-      "effectType": {"type": "string", "enum": ["add_term", "derivative", "integral", "definite_integral", "limit", "integrable", "modular", "prime", "nt_theorem", "vector", "matrix", "transform", "eigenvalue", "rank", "offensive", "shield", "trap", "martial_theorem", "artifact_theorem", "add_board", "composition", "force_eval", "eval"]},
+      "effectType": {"type": "string", "enum": ["add_term", "derivative", "integral", "definite_integral", "limit", "integrable", "modular", "prime", "nt_theorem", "vector", "matrix", "transform", "eigenvalue", "inverse", "rank", "offensive", "shield", "trap", "martial_theorem", "artifact_theorem", "add_board", "composition", "force_eval", "eval"]},
       "effectParams": {"type": "object"},
       "targetRules": {"type": "object"}
     },
     "required": ["id", "name", "type", "deck", "subtype", "rarity", "effectType", "effectParams", "targetRules"]
   },
-  "minItems": 33,
-  "maxItems": 33
+  "minItems": 34,
+  "maxItems": 34
 }

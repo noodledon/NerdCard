@@ -951,9 +951,9 @@ func _first_active_board_id(local_player: Dictionary) -> String:
 	return ""
 
 
-## First active board holding a 2-D matrix — Transform Lens / Eigen Lance
-## only affect matrix boards (anything else fizzles server-side; see
-## server/src/math/linalg.ts for the detection rule this mirrors).
+## First active board holding a 2-D matrix — Transform Lens / Eigen Lance /
+## Inverse Lance only affect matrix boards (anything else fizzles or rejects
+## server-side; see server/src/math/linalg.ts for the detection rule this mirrors).
 func _first_active_matrix_board_id(player: Dictionary) -> String:
 	for board in player.get("boards", []):
 		if not bool(board.get("isActive", false)):
@@ -1809,6 +1809,8 @@ func _board_target_candidates(card_type: String) -> Array:
 			return _matrix_candidates(_own_board_candidates())
 		"eigenvalue":
 			return _matrix_candidates(_opponent_board_candidates())
+		"inverse":
+			return _matrix_candidates(_all_board_candidates())
 		"rank":
 			return _la_board_candidates()
 	return []
@@ -2547,7 +2549,7 @@ func _inspector_type_label(card_type: String, subtype: String) -> String:
 		return "Action · evaluation"
 	if card_type == "forceEval":
 		return "Action · showdown"
-	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue", "rank"]:
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue", "inverse", "rank"]:
 		return "FCC · board edit"
 	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
 
@@ -2679,7 +2681,7 @@ func _on_card_clicked(card_id: String) -> void:
 		_stage(clicked_card, "staged play", "This play needs no board.", "Play", true, _confirm_none_play.bind(card_id))
 		return
 
-	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable", "rank"]:
+	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable", "inverse", "rank"]:
 		_stage_board_target(clicked_card)
 		return
 
@@ -3235,7 +3237,7 @@ func _zones_for_button(button: CardButton) -> Array:
 		return ["opp"]
 	if type_name in ["offensive", "martialTheorem", "ntTheorem", "eigenvalue", "integrable"]:
 		return ["opp"]
-	if type_name == "rank":
+	if type_name == "rank" or type_name == "inverse":
 		return ["self", "opp"]
 	if (type_name == "derivative" or type_name == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
 		return ["self", "opp"]
@@ -3946,6 +3948,8 @@ func _play_glyph(card_id: String) -> String:
 		return "L·U"
 	if "eigenvalue" in card_id:
 		return "λ"
+	if "inverse" in card_id:
+		return "A⁻¹"
 	if "rank" in card_id or "nullity" in card_id:
 		return "rk"
 	if "composition" in card_id:

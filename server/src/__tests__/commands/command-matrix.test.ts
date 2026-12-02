@@ -7,6 +7,7 @@ import { CompositionCommand } from '../../commands/CompositionCommand.js';
 import { DerivativeCommand } from '../../commands/DerivativeCommand.js';
 import { DrawCommand } from '../../commands/DrawCommand.js';
 import { EigenvalueCommand } from '../../commands/EigenvalueCommand.js';
+import { InverseCommand } from '../../commands/InverseCommand.js';
 import { RankCommand } from '../../commands/RankCommand.js';
 import { EvalCommand } from '../../commands/EvalCommand.js';
 import { ForceEvalCommand } from '../../commands/ForceEvalCommand.js';
@@ -103,6 +104,7 @@ describe('command matrix — card-not-in-hand', () => {
     ['matrix', () => new MatrixCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1_board_2', expression: 'matrix([1,0],[0,1])' }],
     ['transform', () => new TransformCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board', kind: 'lup' }],
     ['eigenvalue', () => new EigenvalueCommand(), { playerId: 'p1', cardId: 'missing', targetBoardId: 'p2-board' }],
+    ['inverse', () => new InverseCommand(), { playerId: 'p1', cardId: 'missing', targetBoardId: 'p2-board' }],
     ['rank', () => new RankCommand(), { playerId: 'p1', cardId: 'missing', targetBoardId: 'p2-board' }],
   ] as Array<[string, () => GameCommand<unknown>, Record<string, unknown>]>)(
     '%s rejects a card the player does not hold',
@@ -155,6 +157,7 @@ describe('command matrix — wrong phase', () => {
     ['matrix', () => new MatrixCommand(), 'matrix only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1_board_2', expression: 'matrix([1,0],[0,1])' }, { id: 'c1', cardType: 'matrix' }],
     ['transform', () => new TransformCommand(), 'transform only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board', kind: 'lup' }, { id: 'c1', cardType: 'transform' }],
     ['eigenvalue', () => new EigenvalueCommand(), 'eigenvalue only in play', { playerId: 'p1', cardId: 'c1', targetBoardId: 'p2-board' }, { id: 'c1', cardType: 'eigenvalue' }],
+    ['inverse', () => new InverseCommand(), 'inverse only in play', { playerId: 'p1', cardId: 'c1', targetBoardId: 'p2-board' }, { id: 'c1', cardType: 'inverse' }],
     ['rank', () => new RankCommand(), 'rank only in play', { playerId: 'p1', cardId: 'c1', targetBoardId: 'p2-board' }, { id: 'c1', cardType: 'rank' }],
   ] as Array<[string, () => GameCommand<unknown>, string, Record<string, unknown>, TestCard]>)(
     '%s rejects outside the play phase and keeps the card',
