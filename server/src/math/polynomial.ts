@@ -42,6 +42,13 @@ export function degreeOf(node: MathNode, v: string): number {
     const op = (node as unknown as { op: string }).op;
     const args = (node as unknown as { args: MathNode[] }).args;
     if (op === '+' || op === '-') return Math.max(...args.map((a) => degreeOf(a, v)));
+    // Sign does not change degree. math.rationalize leaves unaryMinus on
+    // high-degree terms (`(-x^6)/(y+1)`, unaryMinus(x^6)); treating those
+    // as degree 0 accepted illegal openings.
+    if (op === 'unaryMinus' || op === 'unaryPlus') {
+      const inner = args[0];
+      return inner === undefined ? 0 : degreeOf(inner, v);
+    }
     if (op === '*') return args.reduce((s, a) => s + degreeOf(a, v), 0);
     if (op === '^') {
       const baseDeg = degreeOf(args[0], v);

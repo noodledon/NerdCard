@@ -214,6 +214,24 @@ describe('validation — invalid inputs rejected', () => {
     expect(validateByDomain('rational', parseExpression('x^6 / x')).ok).toBe(true);
     expect(validateByDomain('rational', parseExpression('x^7 / x')).ok).toBe(false);
   });
+
+  it.each(['-(x^6)/(y+1)', 'x^6 / -1', '-(x^6 + y)'])(
+    'rejects unary-minus degree-6 rational %s',
+    (expr) => {
+      const rational = validateByDomain('rational', parseExpression(expr));
+      expect(rational.ok).toBe(false);
+      expect(rational.reason).toMatch(/degree 6 exceeds max 5/);
+    },
+  );
+
+  it('rejects unary-minus degree-6 on a poly board too', () => {
+    expect(validatePolynomial(parseExpression('-(x^6 + y)'), { maxDegree: 5 }).ok).toBe(false);
+  });
+
+  it('accepts a signed degree-5 rational and polynomial', () => {
+    expect(validateByDomain('rational', parseExpression('-(x^5)/(y+1)')).ok).toBe(true);
+    expect(validatePolynomial(parseExpression('-(x^5 + y)'), { maxDegree: 5 }).ok).toBe(true);
+  });
 });
 
 describe('shapeForDomain', () => {
