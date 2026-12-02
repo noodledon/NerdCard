@@ -221,7 +221,7 @@ func _open_columns(tag: String, title: String, sub: String, columns: Array, valu
 	_cine_scrim.visible = true
 	_cine_scrim.modulate.a = 0.0
 	var fade := create_tween()
-	fade.tween_property(_cine_scrim, "modulate:a", 1.0, 0.24)
+	fade.tween_property(_cine_scrim, "modulate:a", 1.0, 0.16)
 	var sheet := _cine_scrim.get_node_or_null("Center/Sheet") as Control
 	ReadingRoom.sheet_in(sheet)
 	if _cine_timer == null:
@@ -230,7 +230,7 @@ func _open_columns(tag: String, title: String, sub: String, columns: Array, valu
 		add_child(_cine_timer)
 		_cine_timer.timeout.connect(_reveal_cinema)
 	_cine_timer.stop()
-	_cine_timer.start(0.55)
+	_cine_timer.start(0.32)
 	if duel:
 		_arm_hold(3.6)
 

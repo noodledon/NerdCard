@@ -507,8 +507,7 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 				Sfx.play("eval_bad")
 				line = "%s evaluated — board destroyed" % actor
 				_mark_eval(scored, board_index, "ERASED", true)
-				if is_local:
-					_open_eval_cinema(details, "ERASED", "board erased", false, _eval_lines(details, "the board is erased"))
+				_open_eval_cinema(details, "ERASED", "board erased", false, _eval_lines(details, "the board is erased"), is_local)
 			elif details.has("hpGain10"):
 				var gain: float = float(details.get("hpGain10", 0)) / 10.0
 				if gain == 0.0:
@@ -516,13 +515,12 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 					if scored != null:
 						scored.set_score_note(board_index, "two letters are required")
 					_mark_eval(scored, board_index, "0", true)
-					if is_local:
-						_open_eval_cinema(details, "0", "0 HP", false, _eval_lines(details, "two letters are required"))
+					_open_eval_cinema(details, "0", "0 HP", false, _eval_lines(details, "two letters are required"), is_local)
 				else:
+					Sfx.play("eval")
 					line = "%s evaluated a board (+%.1f HP)" % [actor, gain]
 					_mark_eval(scored, board_index, "+%.1f" % gain, true)
-					if is_local:
-						_open_eval_cinema(details, "+%.1f" % gain, "+%.1f HP" % gain, true, _eval_lines(details, "the board is blank again"))
+					_open_eval_cinema(details, "+%.1f" % gain, "+%.1f HP" % gain, true, _eval_lines(details, "the board is blank again"), is_local)
 			else:
 				line = "%s evaluated a board" % actor
 		"force_eval":
@@ -1344,7 +1342,7 @@ func _set_defense_dim(on: bool) -> void:
 	if _dim_tween != null and _dim_tween.is_valid():
 		_dim_tween.kill()
 	_dim_tween = create_tween()
-	_dim_tween.tween_property(_defense_dim, "modulate:a", 1.0 if on else 0.0, 0.24)
+	_dim_tween.tween_property(_defense_dim, "modulate:a", 1.0 if on else 0.0, 0.14)
 
 
 func _reactive_defense_card_id() -> String:
@@ -2047,8 +2045,6 @@ func _show_hp_delta(badge: Label, delta10: int) -> void:
 	var delta: float = delta10 / 10.0
 	badge.text = "+%.1f" % delta if delta > 0.0 else "%.1f" % delta
 	badge.add_theme_color_override("font_color", MATH_GREEN if delta > 0.0 else HP_LOSS_RED)
-	if delta > 0.0:
-		Sfx.play("eval")
 	## Parked just right of the HP text — the badge is an HPLabel child, so
 	## position is relative to it; measure the rendered string (the label's
 	## VBox slot is full-width, far wider than the text itself).
@@ -3207,18 +3203,21 @@ func _on_anchors_closed() -> void:
 	_pending_force_eval = false
 
 
-func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String, win: bool, lines: Array = []) -> void:
+func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String, win: bool, lines: Array = [], is_local := true) -> void:
 	if table == null or not table.has_method("open_cinema"):
 		return
-	var boards: Array = GameModel.local_player().get("boards", [])
+	var boards: Array = (GameModel.local_player() if is_local else GameModel.opponent_player()).get("boards", [])
 	var index := int(details.get("boardIndex", 0))
 	var expr := ""
 	if index >= 0 and index < boards.size() and boards[index] is Dictionary:
 		expr = String((boards[index] as Dictionary).get("expression", ""))
 	if expr == "":
+		expr = String(details.get("expression", ""))
+	if expr == "":
 		expr = "(blank)"
+	var tag := "your evaluation" if is_local else "their evaluation"
 	## The big number is the HP the server reported. The client does not score the board.
-	table.call("open_cinema", "evaluation", "Evaluation", "", value_text, verdict, win, lines, expr)
+	table.call("open_cinema", tag, "Evaluation", "", value_text, verdict, win, lines, expr)
 
 
 func _eval_lines(details: Dictionary, outcome: String) -> Array:
@@ -3480,10 +3479,12 @@ func _pop_iso(badge: Label) -> void:
 func _mark_eval(panel: PlayerPanel, index: int, text: String, erase: bool) -> void:
 	if panel == null:
 		return
+	if panel.has_method("flash_up"):
+		panel.flash_up(index)
 	if erase and panel.has_method("erase_sweep"):
 		panel.erase_sweep(index)
 	var at := panel.point_for_index(index) if panel.has_method("point_for_index") else panel.plate_point()
-	_float_at(at, text, "dmg" if text == "ERASED" else "gain")
+	_float_at(at, text, "dmg" if text == "ERASED" or text == "0" else "gain")
 	_fx_sparks_at(at)
 
 
