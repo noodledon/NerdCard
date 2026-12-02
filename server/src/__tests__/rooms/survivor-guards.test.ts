@@ -1313,6 +1313,7 @@ describe('variable_isolation strike payload validation', () => {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'self_board', id: own.boardId },
       variable,
+      approach: 0,
     });
     expect(result.ok).toBe(true);
     expect(target.isActive).toBe(true);
@@ -1325,6 +1326,7 @@ describe('variable_isolation strike payload validation', () => {
     const result = await dispatch(game, 'p1', 'play_card', {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'opp_board', id: firstBoard(game, 'p2').boardId },
+      approach: 0,
     });
     // The opp branch is gated off in v1 — the router falls back to the self
     // path (boardId undefined → first board), so the command still resolves.
@@ -1342,6 +1344,7 @@ describe('variable_isolation strike payload validation', () => {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'self_board', id: second.boardId },
       variable: 'x',
+      approach: 0,
     });
     expect(result.ok).toBe(true);
     expect(firstBoard(game, 'p1').expression).toBe('x^2 + y');

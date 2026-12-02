@@ -55,6 +55,7 @@ describe.skipIf(process.env.USE_SYMPY !== 'true')('SymPy integration', () => {
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
       cardId,
       target: { kind: 'none' },
+      ...(cardId === 'fcc-calc-limit-001' ? { approach: 0 } : {}),
     }));
 
     expect(result).toEqual({ ok: true });

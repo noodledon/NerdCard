@@ -59,6 +59,7 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'none' },
+      approach: 0,
     }));
 
     expect(result).toEqual({ ok: true });
@@ -114,6 +115,7 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'none' },
+      approach: 0,
     }));
 
     expect(result.ok).toBe(false);
@@ -148,6 +150,7 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'none' },
+      approach: 0,
     }));
 
     expect(result.ok).toBe(true);

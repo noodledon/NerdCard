@@ -91,6 +91,7 @@ describe('play_card routing', () => {
     const limit = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'none' },
+      approach: 0,
     }));
 
     expect(integral.ok).toBe(false);

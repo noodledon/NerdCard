@@ -123,6 +123,7 @@ async function strike(game: NerdiClashGame, cardId: string, boardId: string, var
     cardId,
     target: { kind: 'opp_board', id: boardId },
     variable,
+    ...(cardId === 'fcc-calc-limit-001' ? { approach: 0 } : {}),
   });
   expect(result.ok).toBe(true);
 }
