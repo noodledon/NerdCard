@@ -3,6 +3,7 @@ import {
   findBoard, getPlayer, isBoardAlive, moveCardToGraveyard, phaseAllowed,
   success, type CommandResult, GameCommand,
 } from './base.js';
+import { releaseVariableBudget } from '../logic/setup.js';
 
 export interface EvalPayload { playerId: string; boardIndex: number; vvcCardId: string; }
 
@@ -45,6 +46,7 @@ export class EvalCommand extends GameCommand<EvalPayload> {
       player.evaluatedThisTurn = true;
       moveCardToGraveyard(player, vvcCardId);
       moveCardToGraveyard(player, evalCard.id);
+      releaseVariableBudget(player);
       this.context()?.emitGameEvent?.('eval_function', playerId, {
         boardIndex,
         vvcCardId,
@@ -59,6 +61,7 @@ export class EvalCommand extends GameCommand<EvalPayload> {
     player.evaluatedThisTurn = true;
     moveCardToGraveyard(player, vvcCardId);
     moveCardToGraveyard(player, evalCard.id);
+    releaseVariableBudget(player);
     board.expression = '';
     this.context()?.emitGameEvent?.('eval_function', playerId, {
       boardIndex,

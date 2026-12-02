@@ -236,6 +236,7 @@ export class NerdiClashRoom extends ColyseusRoom {
     if (!client.view) return;
     client.view.add(player);
     for (const card of player.hand) client.view.add(card);
+    for (const card of player.variableCards) client.view.add(card);
   }
 
   private allPlayersAreDisconnected(): boolean {

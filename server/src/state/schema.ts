@@ -221,6 +221,16 @@ export class PlayerSchema extends Schema {
   @type('number')
   variableUsagesLeft: number = 10;
 
+  /**
+   * Allocated x1..x10 variable cards (rulebook §3.1). Not the playable hand —
+   * each is usable once per construction and released on eval. PRIVATE.
+   */
+  @filter(function (this: PlayerSchema, client: ClientView, _value: CardSchema) {
+    return client.sessionId === this.sessionId;
+  })
+  @type([CardSchema])
+  variableCards: ArraySchema<CardSchema> = new ArraySchema();
+
   @type([FunctionBoardSchema])
   boards: ArraySchema<FunctionBoardSchema> = new ArraySchema();
 

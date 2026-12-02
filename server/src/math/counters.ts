@@ -18,6 +18,7 @@ export const CONSTANT_SYMBOLS = new Set<string>([
   'pi',
   'e',
   'phi',
+  'gamma',
   'tau',
   'i',
   'INF',

@@ -108,6 +108,14 @@ export interface ModeProfile {
    * rules task; empty maps mean v1 targeting.
    */
   offensiveTargeting: Readonly<Record<string, 'opp_board'>>;
+  /**
+   * Opening deal overlay. Counts and domain pool are shared across shipped
+   * modes — a mode that wanted a different starter size would set it here.
+   */
+  setup: {
+    starterCount: number;
+    baseDomains: readonly string[];
+  };
 }
 
 export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
@@ -130,6 +138,7 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
     stallingEval: 'standard',
     stallingResolution: 'draw',
     offensiveTargeting: {},
+    setup: { starterCount: 5, baseDomains: ['rational', 'trig', 'exp'] },
   },
   // Doc §3 — "win only by isolating opponent's variables". HP stays live but
   // non-decisive (OQ-2); Showdown is a dead card (OQ-10); §8.5 soft-wipes
@@ -151,6 +160,7 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
     stallingEval: 'soft_wipe',
     stallingResolution: 'draw',
     offensiveTargeting: { derivative: 'opp_board', limit: 'opp_board' },
+    setup: { starterCount: 5, baseDomains: ['rational', 'trig', 'exp'] },
   },
   // Doc §4 — "pure HP attack mode". Isolation off; force-dom and board-wipe
   // stay on per OQ-9 (disabling them dead-cards Showdown / creates zombie
@@ -170,5 +180,6 @@ export const MODE_PROFILES: Record<GameMode, ModeProfile> = {
     stallingEval: 'standard',
     stallingResolution: 'draw',
     offensiveTargeting: {},
+    setup: { starterCount: 5, baseDomains: ['rational', 'trig', 'exp'] },
   },
 };
