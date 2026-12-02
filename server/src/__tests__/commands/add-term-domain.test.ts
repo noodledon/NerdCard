@@ -52,12 +52,36 @@ async function run(p1: TestPlayer, term: string) {
 }
 
 describe('AddTermCommand domain re-validation (§6.1 / §5.2)', () => {
-  it('still appends catalog t on a legal polynomial', async () => {
+  it('rejects catalog t on a legal polynomial — board and card untouched', async () => {
     const p1 = player('p1');
-    await expect(run(p1, 't')).resolves.toEqual({ ok: true });
-    expect(p1.boards[0]!.expression).toBe('(x^2) + (t)');
+    const result = await run(p1, 't');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/unofficial variable t/);
+    expect(p1.boards[0]!.expression).toBe('x^2');
+    expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
+    expect(p1.discardGraveyard).toEqual([]);
+  });
+
+  it('still appends official x on a legal polynomial', async () => {
+    const p1 = player('p1');
+    await expect(run(p1, 'x')).resolves.toEqual({ ok: true });
+    expect(p1.boards[0]!.expression).toBe('(x^2) + (x)');
     expect(p1.hand).toEqual([]);
     expect(p1.discardGraveyard.map((card) => card.id)).toEqual(['c1']);
+  });
+
+  it('still appends historic official y on a legal polynomial', async () => {
+    const p1 = player('p1');
+    await expect(run(p1, 'y')).resolves.toEqual({ ok: true });
+    expect(p1.boards[0]!.expression).toBe('(x^2) + (y)');
+  });
+
+  it('still appends t when the target board already contains t', async () => {
+    const p1 = player('p1', [{
+      boardId: 'p1-board', expression: 'x^2 + t', domain: 'poly', isActive: true, destroyed: false,
+    }]);
+    await expect(run(p1, 't')).resolves.toEqual({ ok: true });
+    expect(p1.boards[0]!.expression).toBe('(x^2 + t) + (t)');
   });
 
   it('accepts a chosen term that stays inside the poly caps (gameplay-flow x^2 + 2*x)', async () => {
@@ -104,12 +128,24 @@ describe('AddTermCommand domain re-validation (§6.1 / §5.2)', () => {
     expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
   });
 
-  it('plants a domain-legal term onto a wiped (empty) board', async () => {
+  it('plants a domain-legal official term onto a wiped (empty) board', async () => {
     const p1 = player('p1', [{
       boardId: 'p1-board', expression: '', domain: 'poly', isActive: true, destroyed: false,
     }]);
-    await expect(run(p1, 't')).resolves.toEqual({ ok: true });
-    expect(p1.boards[0]!.expression).toBe('t');
+    await expect(run(p1, 'x')).resolves.toEqual({ ok: true });
+    expect(p1.boards[0]!.expression).toBe('x');
+  });
+
+  it('rejects planting unofficial t onto a wiped (empty) board — board and card untouched', async () => {
+    const p1 = player('p1', [{
+      boardId: 'p1-board', expression: '', domain: 'poly', isActive: true, destroyed: false,
+    }]);
+    const result = await run(p1, 't');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/unofficial variable t/);
+    expect(p1.boards[0]!.expression).toBe('');
+    expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
+    expect(p1.discardGraveyard).toEqual([]);
   });
 
   it('accepts a chosen trig term that stays under the six-term cap', async () => {
@@ -137,7 +173,7 @@ describe('AddTermCommand domain re-validation (§6.1 / §5.2)', () => {
     const p1 = player('p1', [{
       boardId: 'p1-board', expression: expr, domain: 'exp', isActive: true, destroyed: false,
     }]);
-    const result = await run(p1, 'ln(w)');
+    const result = await run(p1, 'ln(x)');
     expect(result.ok).toBe(false);
     expect(result.reason).toMatch(/too many terms/);
     expect(p1.boards[0]!.expression).toBe(expr);
@@ -183,7 +219,7 @@ describe('play_card Add Term routing', () => {
     expect(firstBoard(game).expression).toBe('(x^2) + (2*x)');
   });
 
-  it('falls back to catalog t when play_card omits term', async () => {
+  it('falls back to catalog x when play_card omits term', async () => {
     const game = room();
     giveCard(game, 'p1', 'fcc-add-term-001');
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
@@ -191,7 +227,7 @@ describe('play_card Add Term routing', () => {
       target: { kind: 'none' },
     }));
     expect(result).toEqual({ ok: true });
-    expect(firstBoard(game).expression).toBe('(x^2) + (t)');
+    expect(firstBoard(game).expression).toBe('(x^2) + (x)');
   });
 
   it('rejects a play_card term that would break the poly caps', async () => {

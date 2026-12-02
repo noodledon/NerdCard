@@ -133,13 +133,13 @@ export function toCommandIntent(
 
       switch (card.cardType) {
         case 'addTerm': {
-          // Catalog costExpression is the default term (`t`). A play_card
+          // Catalog costExpression is the default term (`x`). A play_card
           // `term` pick lets the card add a chosen summand (§6.1 example:
           // x^2 → x^2 + 2*x) while the command still re-validates domain.
           const chosen = typeof payload.term === 'string' ? payload.term.trim() : '';
           return {
             intent: 'add-term',
-            payload: { playerId, cardId, boardId, term: chosen || card.expressionPayload || 't' },
+            payload: { playerId, cardId, boardId, term: chosen || card.expressionPayload || 'x' },
           };
         }
         case 'derivative': {

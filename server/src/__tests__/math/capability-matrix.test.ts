@@ -109,6 +109,15 @@ describe('validation — valid inputs accepted', () => {
     expect(validatePolynomial(parseExpression('x^2 + y'), { maxDegree: 5 }).ok).toBe(true);
   });
 
+  it('trig sin(x) accepted; naked unofficial t is not a legal trig term', () => {
+    expect(validateTrig(parseExpression('sin(x)'), { maxTerms: 6 }).ok).toBe(true);
+    const nakedT = validateTrig(parseExpression('t'), { maxTerms: 6 });
+    expect(nakedT.ok).toBe(false);
+    expect(nakedT.reason).toMatch(/unofficial variable t/);
+    expect(validateByDomain('trig', parseExpression('t')).ok).toBe(false);
+    expect(validateByDomain('trig', parseExpression('sin(x)')).ok).toBe(true);
+  });
+
   it('trig sin+cos+tan + a+b+c (6 terms) accepted', () => {
     expect(
       validateTrig(parseExpression('sin(x)+cos(x)+tan(x)+a+b+c'), { maxTerms: 6 }).ok,

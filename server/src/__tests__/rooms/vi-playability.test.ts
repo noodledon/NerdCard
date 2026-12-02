@@ -182,12 +182,13 @@ describe('VI playability — end-to-end isolation siege (wave-13 M5)', () => {
     expect(game.requestEndTurn('p1').ok).toBe(true);
     expect(timerFor(game, 'p2')).toBe(3);
 
-    // p2's own turn: Term Surge appends +t → 2 distinct vars → timer clears.
+    // p2's own turn: Term Surge appends official +y → 2 distinct vars → timer clears.
     await drawToPlay(game, 'p2');
     seedHand(game, 'p2', 'fcc-add-term-001');
     const escaped = await dispatch(game, 'p2', 'play_card', {
       cardId: 'fcc-add-term-001',
       target: { kind: 'self_board', id: firstBoard(game, 'p2').boardId },
+      term: 'y',
     });
     expect(escaped.ok).toBe(true);
     expect(distinctVariablesInExpression(firstBoard(game, 'p2').expression)).toBe(2);
@@ -198,7 +199,7 @@ describe('VI playability — end-to-end isolation siege (wave-13 M5)', () => {
     // The escape bought time, not immunity: a second strike re-arms the timer.
     // (The derivative card is spent — the limit card is the second weapon.)
     await drawToPlay(game, 'p1');
-    // lim x→0 (2*x + t) = t — 1 var, back inside VI's ≤1 net.
+    // lim x→0 (2*x + y) = y — 1 var, back inside VI's ≤1 net.
     await strike(game, 'fcc-calc-limit-001', firstBoard(game, 'p2').boardId, 'x');
     expect(game.requestEndTurn('p1').ok).toBe(true);
     expect(timerFor(game, 'p2')).toBe(3);

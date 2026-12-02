@@ -25,6 +25,49 @@ export interface ValidationResult {
 
 const OK: ValidationResult = { ok: true };
 
+/** Same constant exemptions {@link validatePolynomial} already skips as free vars. */
+const POLY_CONSTANT_SYMBOLS = new Set(['pi', 'e', 'phi', 'i', 'INF', 'NaN']);
+
+/**
+ * Official free variables: historic poly `x`/`y` plus setup labels x1–x10
+ * (rulebook §3.1). `t` is not official.
+ */
+const OFFICIAL_FREE_VARIABLES = new Set([
+  'x', 'y',
+  'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9', 'x10',
+]);
+
+function symbolName(node: MathNode): string | undefined {
+  return (node as unknown as { name?: string }).name;
+}
+
+/** Non-constant SymbolNodes, skipping FunctionNode `fn` names (`sin` in `sin(x)`). */
+export function collectGameplaySymbols(node: MathNode): Set<string> {
+  const vars = new Set<string>();
+  node.traverse((n: MathNode, path: string) => {
+    if (n.type !== 'SymbolNode' || path === 'fn') return;
+    const name = symbolName(n);
+    if (name && !POLY_CONSTANT_SYMBOLS.has(name)) vars.add(name);
+  });
+  return vars;
+}
+
+/**
+ * Reject a free symbol that is not official and not already present on the
+ * target (legacy boards may keep using `t`).
+ */
+export function validateFreeSymbols(
+  node: MathNode,
+  extraAllowed: ReadonlySet<string> = new Set(),
+): ValidationResult {
+  for (const name of collectGameplaySymbols(node)) {
+    if (!OFFICIAL_FREE_VARIABLES.has(name) && !extraAllowed.has(name)) {
+      return { ok: false, reason: `unofficial variable ${name}` };
+    }
+  }
+  return OK;
+}
+
 // ─── Rational ────────────────────────────────────────────────────────────────
 
 /** Rulebook §5.2: numerator and denominator are each degree ≤5. */
@@ -67,7 +110,7 @@ export function validatePolynomial(
   node.traverse((n: MathNode) => {
     if (n.type === 'SymbolNode') {
       const name = (n as unknown as { name: string }).name;
-      if (!['pi', 'e', 'phi', 'i', 'INF', 'NaN'].includes(name)) vars.add(name);
+      if (!POLY_CONSTANT_SYMBOLS.has(name)) vars.add(name);
     }
   });
   if (hasTranscendentalOrConstant(node)) {
@@ -150,6 +193,12 @@ export function validateTrig(node: MathNode, opts: { maxTerms: number }): Valida
   const terms = countTrigDomainTerms(node);
   if (terms > opts.maxTerms) {
     return { ok: false, reason: `too many terms: ${terms} > ${opts.maxTerms}` };
+  }
+  // A lone unofficial SymbolNode (`t`) used to pass as one algebraic term.
+  // Official-variable check matches Add Term: naked `t` is illegal; `sin(x)` is not.
+  const inner = unwrapParens(node);
+  if (inner.type === 'SymbolNode') {
+    return validateFreeSymbols(inner);
   }
   return OK;
 }

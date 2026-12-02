@@ -51,7 +51,7 @@ describe('play_card routing', () => {
     }));
 
     expect(result).toEqual({ ok: true });
-    expect(firstBoard(game, 'p1').expression).toBe('(x^2) + (t)');
+    expect(firstBoard(game, 'p1').expression).toBe('(x^2) + (x)');
     expect(p2.hp10).toBe(100);
   });
 

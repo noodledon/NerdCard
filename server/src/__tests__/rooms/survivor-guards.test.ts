@@ -1081,7 +1081,7 @@ describe('toCommandIntent routing guards', () => {
     crafted.cardType = 'addTerm';
     crafted.subtype = 'Add Term';
     crafted.deckType = 'fcc';
-    crafted.expressionPayload = ''; // the 't' fallback exists for this
+    crafted.expressionPayload = ''; // the 'x' fallback exists for this
     const p1 = requirePlayer(game, 'p1');
     p1.hand.push(crafted);
     p1.handCount = p1.hand.length;
@@ -1091,7 +1091,7 @@ describe('toCommandIntent routing guards', () => {
       target: { kind: 'self_board', id: board.boardId },
     });
     expect(result.ok).toBe(true);
-    expect(board.expression).toBe('(x^2) + (t)');
+    expect(board.expression).toBe('(x^2) + (x)');
   });
 
   it('routes an offensive play to attack-hp damage, not martial theorem damage', async () => {

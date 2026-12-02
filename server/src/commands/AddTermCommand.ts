@@ -1,5 +1,5 @@
 import { parseExpression } from '../math/expressions.js';
-import { validateByDomain } from '../math/validation.js';
+import { collectGameplaySymbols, validateByDomain, validateFreeSymbols } from '../math/validation.js';
 import type { BaseDomain } from '../shared/types.js';
 import {
   cardDisplayName,
@@ -51,6 +51,14 @@ export class AddTermCommand extends GameCommand<AddTermPayload> {
       : term;
     try {
       const node = parseExpression(combined);
+      const extraAllowed = new Set<string>();
+      if (board.expression.trim()) {
+        for (const name of collectGameplaySymbols(parseExpression(board.expression))) {
+          extraAllowed.add(name);
+        }
+      }
+      const symbols = validateFreeSymbols(node, extraAllowed);
+      if (!symbols.ok) return failure(symbols.reason ?? 'unofficial variable');
       const validation = validateByDomain(board.domain as BaseDomain, node);
       if (!validation.ok) return failure(validation.reason ?? 'invalid expression');
     } catch (error) {
