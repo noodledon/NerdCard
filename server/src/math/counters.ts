@@ -113,24 +113,38 @@ function isTermChain(node: MathNode): boolean {
  *   "sin(x)"            -> 1   (root is a FunctionNode, not '+'/'-')
  *   "[[1,2],[3,4]]"     -> 1   (root is an ArrayNode, not '+'/'-')
  */
-export function countTerms(node: MathNode): number {
-  const inner = unwrapParens(node);
-  if (isTermChain(inner)) {
-    let count = 0;
-    const collect = (n: MathNode): void => {
-      const u = unwrapParens(n);
-      if (isTermChain(u)) {
-        for (const arg of (u as unknown as { args: MathNode[] }).args) {
-          collect(arg);
-        }
-      } else {
-        count += 1;
+export type SignedTerm = {
+  sign: '+' | '-';
+  node: MathNode;
+};
+
+/**
+ * Top-level terms in `countTerms` order, with the sign that attaches each
+ * one in a sum/difference. `a - (b + c)` is `+a, -b, -c`; `-(x + y)` stays
+ * one term because unaryMinus is not a splitter.
+ */
+export function listSignedTerms(node: MathNode): SignedTerm[] {
+  const terms: SignedTerm[] = [];
+  const collect = (n: MathNode, sign: '+' | '-'): void => {
+    const u = unwrapParens(n);
+    if (isTermChain(u)) {
+      const op = opOf(u);
+      const args = (u as unknown as { args: MathNode[] }).args;
+      if (op === '+') {
+        for (const arg of args) collect(arg, sign);
+        return;
       }
-    };
-    for (const arg of (inner as unknown as { args: MathNode[] }).args) {
-      collect(arg);
+      collect(args[0], sign);
+      const flipped: '+' | '-' = sign === '+' ? '-' : '+';
+      for (let i = 1; i < args.length; i += 1) collect(args[i], flipped);
+      return;
     }
-    return count;
-  }
-  return 1;
+    terms.push({ sign, node: u });
+  };
+  collect(node, '+');
+  return terms;
+}
+
+export function countTerms(node: MathNode): number {
+  return listSignedTerms(node).length;
 }
