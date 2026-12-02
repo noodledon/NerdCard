@@ -371,6 +371,43 @@ describe('DefiniteIntegralCommand (Bounded Flux, §7.1)', () => {
     expect(requirePlayer(game, 'p1').actionsUsedThisTurn).toBe(0);
   });
 
+  it('does not write a leftover Integral(...) onto the board', async () => {
+    const game = gameInPlay();
+    const board = firstBoard(game, 'p1');
+    board.expression = 'exp(-x^2)';
+    giveCard(game, 'p1', DEFINITE_ID);
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'Integral(exp(-x**2), x)',
+    });
+
+    const result = await playDefinite(game);
+    expect(result).toMatchObject({ ok: true, fizzled: true });
+    expect(board.expression).toBe('exp(-x^2)');
+    expect(handIdsOf(game, 'p1')).not.toContain(DEFINITE_ID);
+    expect(handIdsOf(game, 'p1')).toContain('num-prime-2');
+    expect(handIdsOf(game, 'p1')).toContain('num-prime-3');
+    expect(requirePlayer(game, 'p1').actionsUsedThisTurn).toBe(1);
+  });
+
+  it('still writes F(b)-F(a) for a mocked closed-form antiderivative', async () => {
+    const game = gameInPlay();
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x^2';
+    giveCard(game, 'p1', DEFINITE_ID);
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'x**3/3',
+    });
+
+    const result = await playDefinite(game);
+    expect(result).toEqual({ ok: true });
+    expect(mathjsEngine.symbolicEqual(board.expression, '19/3')).toBe(true);
+    expect(handIdsOf(game, 'p1')).not.toContain(DEFINITE_ID);
+  });
+
   it('returns ok:false on the v1 stub without spending the FCC or the bound cards', async () => {
     const game = gameInPlay();
     const p1 = requirePlayer(game, 'p1');
