@@ -32,6 +32,7 @@ export const EffectType = [
   'eigenvalue',
   'inverse',
   'rank',
+  'linear_system',
   'offensive',
   'shield',
   'trap',

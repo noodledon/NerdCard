@@ -7,6 +7,7 @@ import { DrawCommand, type DrawPayload } from './DrawCommand.js';
 import { DerivativeCommand, type DerivativePayload } from './DerivativeCommand.js';
 import { EigenvalueCommand, type EigenvaluePayload } from './EigenvalueCommand.js';
 import { InverseCommand, type InversePayload } from './InverseCommand.js';
+import { LinearSystemCommand, type LinearSystemPayload } from './LinearSystemCommand.js';
 import { RankCommand, type RankPayload } from './RankCommand.js';
 import { EvalCommand, type EvalPayload } from './EvalCommand.js';
 import { ForceEvalCommand, type ForceEvalPayload } from './ForceEvalCommand.js';
@@ -48,6 +49,7 @@ export type CommandIntent =
   | { intent: 'transform'; payload: TransformPayload }
   | { intent: 'eigenvalue'; payload: EigenvaluePayload }
   | { intent: 'inverse'; payload: InversePayload }
+  | { intent: 'linear-system'; payload: LinearSystemPayload }
   | { intent: 'rank'; payload: RankPayload }
   | { intent: 'build-function'; payload: BuildFunctionCommandPayload }
   | { intent: 'play-defense'; payload: PlayDefensePayload };
@@ -84,6 +86,7 @@ export class CommandDispatcher {
       case 'transform': return new TransformCommand() as GameCommand<unknown>;
       case 'eigenvalue': return new EigenvalueCommand() as GameCommand<unknown>;
       case 'inverse': return new InverseCommand() as GameCommand<unknown>;
+      case 'linear-system': return new LinearSystemCommand() as GameCommand<unknown>;
       case 'rank': return new RankCommand() as GameCommand<unknown>;
       case 'build-function': return new BuildFunctionCommand() as GameCommand<unknown>;
       case 'play-defense': return new PlayDefenseCommand() as GameCommand<unknown>;
