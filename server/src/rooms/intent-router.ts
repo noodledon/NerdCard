@@ -246,8 +246,15 @@ export function toCommandIntent(
             : undefined;
           return { intent: 'composition', payload: { playerId, cardId, outerBoardId, innerBoardId, variable } };
         }
-        case 'integral':
-          return { intent: 'integral', payload: { playerId, cardId, boardId } };
+        case 'integral': {
+          // §7.1 recursive integration wrt one or several variables — same
+          // optional `variable` pick as Bounded Flux / Limit Break. Omitted
+          // keeps the command's first-symbol fallback.
+          const variable = typeof payload.variable === 'string' && payload.variable !== ''
+            ? payload.variable
+            : undefined;
+          return { intent: 'integral', payload: { playerId, cardId, boardId, variable } };
+        }
         case 'definiteIntegral': {
           const variable = typeof payload.variable === 'string' && payload.variable !== ''
             ? payload.variable
