@@ -140,6 +140,8 @@ def integrate(expr: str, variable: str) -> str:
         raise UnsupportedExpressionError("unsupported expression") from exc
     except Exception as exc:
         raise ComputationError(f"computation error: {exc}") from exc
+    if isinstance(result, sp.Integral) or result.has(sp.Integral):
+        raise UnsupportedExpressionError("unevaluated integral")
     return str(result)
 
 

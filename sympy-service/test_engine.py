@@ -25,6 +25,11 @@ def test_integrate_sin():
     assert "cos(x)" in result
 
 
+def test_unevaluated_integral_rejected():
+    with pytest.raises(UnsupportedExpressionError, match="unevaluated integral"):
+        integrate("x**x", "x")
+
+
 def test_limit_right_infinity():
     result = limit("1/x", "x", 0, "+")
     assert result in {"oo", "inf", "zoo"}
