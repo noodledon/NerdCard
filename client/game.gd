@@ -3964,7 +3964,7 @@ func _play_glyph(card_id: String) -> String:
 	if "limit" in card_id:
 		return "lim"
 	if "add-term" in card_id:
-		return "+t"
+		return "+x"
 	if "modular" in card_id:
 		return "mod"
 	if "nt-theorem" in card_id or "fermat" in card_id:

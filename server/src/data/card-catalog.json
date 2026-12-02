@@ -9,7 +9,7 @@
       "subtype": "Add Term",
       "rarity": "common",
       "effectType": "add_term",
-      "effectParams": { "costExpression": "t" },
+      "effectParams": { "costExpression": "x" },
       "targetRules": {}
     },
     {

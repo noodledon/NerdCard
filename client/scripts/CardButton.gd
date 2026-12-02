@@ -141,7 +141,7 @@ const CARD_EFFECTS: Dictionary = {
 
 ## Glyph from nerdicard-table-v3.html FACE.g. The name underneath is the real title.
 const CARD_SIGILS: Dictionary = {
-	"fcc-add-term-001": "+t",
+	"fcc-add-term-001": "+x",
 	"fcc-calc-derivative-001": "d/dx",
 	"fcc-calc-integral-001": "∫",
 	"fcc-calc-definite-001": "∫ab",
