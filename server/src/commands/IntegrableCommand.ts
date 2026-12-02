@@ -7,8 +7,10 @@ import {
   findBoard,
   getOpponent,
   getPlayer,
+  isAggressiveActionUsed,
   isBoardAlive,
   isFailure,
+  markAggressiveActionUsed,
   moveCardToGraveyard,
   phaseAllowed,
   requiredCard,
@@ -39,6 +41,7 @@ const STUB_PATTERN = /Not implemented in v1/;
  * function board. Uses the same mathEngine.integrate path as Anti-Flux.
  * Integrable → challenger pays HP, board unchanged. Not integrable →
  * destroy the board. A v1 CAS stub rejects without spending the card.
+ * Aggressive — §4.2 one offensive action per turn, same lockout as Eigen Lance.
  */
 export class IntegrableCommand extends GameCommand<IntegrablePayload> {
   async execute(payload: IntegrablePayload): Promise<CommandResult> {
@@ -47,6 +50,9 @@ export class IntegrableCommand extends GameCommand<IntegrablePayload> {
 
     const player = getPlayer(state, payload.playerId);
     if (!player) return failure('player not found');
+    if (isAggressiveActionUsed(player)) {
+      return failure('aggressive action already used this turn');
+    }
 
     const card = requiredCard(player, payload.cardId);
     if (isFailure(card)) return card;
@@ -112,6 +118,7 @@ export class IntegrableCommand extends GameCommand<IntegrablePayload> {
       }
       targetBoard.isActive = false;
       player.lastIntegrableChallengeTurn = turn;
+      markAggressiveActionUsed(player);
       moveCardToGraveyard(player, payload.cardId);
       this.context()?.emitGameEvent?.('play_card', payload.playerId, {
         cardId: payload.cardId,
@@ -130,6 +137,7 @@ export class IntegrableCommand extends GameCommand<IntegrablePayload> {
 
     player.hp10 = Math.max(0, player.hp10 - INTEGRABLE_CHALLENGE_FAIL_PENALTY_HP10);
     player.lastIntegrableChallengeTurn = turn;
+    markAggressiveActionUsed(player);
     moveCardToGraveyard(player, payload.cardId);
     this.context()?.emitGameEvent?.('play_card', payload.playerId, {
       cardId: payload.cardId,
