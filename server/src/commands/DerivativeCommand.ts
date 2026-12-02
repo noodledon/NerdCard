@@ -1,6 +1,7 @@
 import { listVariables } from '../math/counters.js';
 import { parseExpression } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
+import { rewriteTermDerivative } from '../math/terms.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
 import {
   cardDisplayName,
@@ -34,11 +35,17 @@ export interface DerivativePayload {
   targetPlayerId?: string;
   targetBoardId?: string;
   variable?: string;
+  /**
+   * Official §7.1: optional 0-based index of one top-level sum/difference
+   * term. Omitted → whole-function derivative (v1 behavior). Out of range
+   * or otherwise invalid rejects without spending the card.
+   */
+  termIndex?: unknown;
 }
 
 /** Applies the catalog's derivative FCC to one of the player's active boards. */
 export class DerivativeCommand extends GameCommand<DerivativePayload> {
-  execute({ playerId, cardId, boardId, targetPlayerId, targetBoardId, variable }: DerivativePayload): CommandResult {
+  execute({ playerId, cardId, boardId, targetPlayerId, targetBoardId, variable, termIndex }: DerivativePayload): CommandResult {
     const state = this.gameState();
     if (!phaseAllowed(state, ['play'])) return failure('derivative only in play');
 
@@ -48,6 +55,9 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
     const card = requiredCard(player, cardId);
     if (isFailure(card)) return card;
     if (card.cardType !== 'derivative') return failure('derivative card required');
+
+    const termPick = readTermIndex(termIndex);
+    if (termPick === 'invalid') return failure('invalid term selector');
 
     const targetsOpponent = targetPlayerId !== undefined || targetBoardId !== undefined;
     let boardOwner: CommandPlayer = player;
@@ -86,7 +96,14 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
       selectedVariable = variable?.trim()
         || listVariables(parseExpression(board.expression))[0]
         || 'x';
-      board.expression = mathEngine.derivative(board.expression, selectedVariable);
+      board.expression = termPick === undefined
+        ? mathEngine.derivative(board.expression, selectedVariable)
+        : rewriteTermDerivative(
+          board.expression,
+          selectedVariable,
+          termPick,
+          (expr, v) => mathEngine.derivative(expr, v),
+        );
     } catch (error) {
       return failure(error instanceof Error ? error.message : 'derivative failed');
     }
@@ -112,4 +129,13 @@ export class DerivativeCommand extends GameCommand<DerivativePayload> {
     });
     return success();
   }
+}
+
+/** Omitted is whole-function. Non-integers and negatives never spend. */
+function readTermIndex(value: unknown): number | undefined | 'invalid' {
+  if (value === undefined) return undefined;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
+    return value;
+  }
+  return 'invalid';
 }
