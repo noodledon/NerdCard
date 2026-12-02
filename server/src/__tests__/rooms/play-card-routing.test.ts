@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
+import { giveCard } from '../helpers/give-card.js';
 import { catalogCardToSchema, type FunctionBoardSchema } from '../../state/schema.js';
 
 function gameInPlay(): NerdiClashGame {
@@ -13,12 +14,6 @@ function gameInPlay(): NerdiClashGame {
   return game;
 }
 
-function giveCard(game: NerdiClashGame, playerId: string, cardId: string): void {
-  const player = game.getPlayer(playerId);
-  if (!player) throw new Error(`missing player ${playerId}`);
-  player.hand.push(catalogCardToSchema(getCardById(cardId)));
-  player.handCount = player.hand.length;
-}
 
 function firstBoard(game: NerdiClashGame, playerId: string): FunctionBoardSchema {
   const board = game.getPlayer(playerId)?.boards[0];
@@ -117,13 +112,13 @@ describe('play_card routing', () => {
     expect(game.state.pendingAttackDamage10).toBe(80);
   });
 
-  it('gives every player the five documented Variable Anchor cards at setup', () => {
+  it('keeps Variable Anchors in the number draw pile instead of the opening hand', () => {
     const game = new NerdiClashGame();
     const player = game.addPlayer('p1', 'Player One');
 
-    expect([...player.hand].filter((card) => card?.subtype === 'Anchor').map((card) => card?.id).sort())
+    expect([...player.hand].some((card) => card?.subtype === 'Anchor')).toBe(false);
+    expect([...player.deckNumber].filter((card) => card?.subtype === 'Anchor').map((card) => card?.id).sort())
       .toEqual(['vvc-1', 'vvc-2', 'vvc-3', 'vvc-4', 'vvc-5']);
-    expect([...player.deckNumber].some((card) => card?.subtype === 'Anchor')).toBe(false);
-    expect(player.handCount).toBe(5);
+    expect(player.handCount).toBe(10);
   });
 });

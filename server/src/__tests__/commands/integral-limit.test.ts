@@ -3,6 +3,7 @@ import { getCardById } from '../../data/load-catalog.js';
 import { mathjsEngine } from '../../math/mathjs-engine.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
+import { giveCard } from '../helpers/give-card.js';
 import { catalogCardToSchema, type FunctionBoardSchema } from '../../state/schema.js';
 
 function gameInPlay(): NerdiClashGame {
@@ -14,12 +15,6 @@ function gameInPlay(): NerdiClashGame {
   return game;
 }
 
-function giveCard(game: NerdiClashGame, playerId: string, cardId: string): void {
-  const player = game.getPlayer(playerId);
-  if (!player) throw new Error(`missing player ${playerId}`);
-  player.hand.push(catalogCardToSchema(getCardById(cardId)));
-  player.handCount = player.hand.length;
-}
 
 function firstBoard(game: NerdiClashGame, playerId: string): FunctionBoardSchema {
   const board = game.getPlayer(playerId)?.boards[0];

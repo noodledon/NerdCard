@@ -3,6 +3,7 @@ import http from 'http';
 import { WebSocket } from 'ws';
 import { JsonBridgeServer } from '../../json-bridge.js';
 import { ErrorCode } from '../../shared/ErrorCode.js';
+import { pinMainBoards } from '../helpers/pin-opening.js';
 
 /**
  * Shared socket harness for the JSON bridge suite (the transport Godot uses).
@@ -257,6 +258,8 @@ export async function joinTwoPlayers(
   const c2 = await connect();
   const j2 = await joinRoom(c2, { ...(names[1] ? { displayName: names[1] } : {}), ...extras[1] });
   expect(j2.type).toBe('joined');
+  const live = bridgeRef.bridge.slot()?.game;
+  if (live) pinMainBoards(live, 'poly');
   return {
     c1, c2,
     sid1: String(j1.sessionId), sid2: String(j2.sessionId),

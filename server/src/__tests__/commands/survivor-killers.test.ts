@@ -326,6 +326,12 @@ describe('cardNumericValue', () => {
   it('maps the e constant', () => {
     expect(cardNumericValue({ id: 'c', numericValue: 'e' })).toBeCloseTo(Math.E, 10);
   });
+  it('maps the extra opening irrationals', () => {
+    expect(cardNumericValue({ id: 'c', numericValue: 'sqrt(2)' })).toBeCloseTo(Math.SQRT2, 10);
+    expect(cardNumericValue({ id: 'c', numericValue: 'sqrt(3)' })).toBeCloseTo(Math.sqrt(3), 10);
+    expect(cardNumericValue({ id: 'c', numericValue: 'gamma' })).toBeCloseTo(0.5772156649015329, 10);
+    expect(cardNumericValue({ id: 'c', numericValue: 'log(2)' })).toBeCloseTo(Math.LN2, 10);
+  });
 });
 
 describe('moveCardToGraveyard', () => {

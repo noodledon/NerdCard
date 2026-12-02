@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame, type GameEvent } from '../../rooms/NerdiClashGame.js';
+import { giveCard } from '../helpers/give-card.js';
 import { PhaseController } from '../../rooms/phaseController.js';
 import {
   CardSchema,
@@ -38,11 +39,6 @@ function firstBoard(game: NerdiClashGame, sessionId: string): FunctionBoardSchem
   return board;
 }
 
-function giveCard(game: NerdiClashGame, playerId: string, cardId: string): void {
-  const player = requirePlayer(game, playerId);
-  player.hand.push(catalogCardToSchema(getCardById(cardId)));
-  player.handCount = player.hand.length;
-}
 
 function dispatch(
   game: NerdiClashGame,
@@ -279,12 +275,15 @@ describe('draw supply accounting', () => {
   it('excludes Anchor-subtype cards from the recyclable supply', async () => {
     const game = await gameInDraw();
     const p1 = requirePlayer(game, 'p1');
-    p1.deckNumber.splice(0, p1.deckNumber.length - 1); // 1 number left
+    p1.deckNumber.splice(0, p1.deckNumber.length);
+    const leftover = catalogCardToSchema(getCardById('num-prime-2'));
+    leftover.subtype = 'Prime';
+    p1.deckNumber.push(leftover);
     p1.discardGraveyard.splice(0);
     // An Anchor in the graveyard is excluded from reshuffle supply —
     // drawSupplyFor's subtype !== 'Anchor' clause.
     const anchor = p1.hand.find((card) => card.subtype === 'Anchor');
-    if (!anchor) throw new Error('expected a seeded Anchor');
+    if (!anchor) throw new Error('expected a test-fixture Anchor');
     p1.hand.splice(p1.hand.indexOf(anchor), 1);
     p1.discardGraveyard.push(anchor);
     const result = await dispatch(game, 'p1', 'draw_cards', {
@@ -519,6 +518,7 @@ describe('§10.1 undefined-integral-loss gate', () => {
     const board = firstBoard(game, 'p1');
     board.expression = '1/(x-1)';
     giveCard(game, 'p1', 'act-special-force-eval-001');
+    giveCard(game, 'p1', 'vvc-3');
     const events = collectEvents(game);
     const result = await dispatch(game, 'p1', 'force_eval', { variableValueCardId: 'vvc-3' });
     expect(result.ok).toBe(true);
@@ -1022,11 +1022,8 @@ describe('toCommandIntent routing guards', () => {
     const game = await gameInPlay();
     giveCard(game, 'p1', 'act-offensive-001');
     const p1 = requirePlayer(game, 'p1');
-    const factor = p1.deckNumber.find((card) => card.id === 'num-prime-2');
-    if (!factor) throw new Error('expected num-prime-2 in the number deck');
-    p1.deckNumber.splice(p1.deckNumber.indexOf(factor), 1);
-    p1.hand.push(factor);
-    p1.handCount = p1.hand.length;
+    const factor = [...p1.hand].find((card) => card?.id === 'num-prime-2');
+    if (!factor) throw new Error('expected num-prime-2 in the opening number set');
     const result = await dispatch(game, 'p1', 'play_card', {
       cardId: 'act-offensive-001',
       target: { kind: 'opp', id: 'p2' },
@@ -1315,11 +1312,8 @@ describe('unrouted play_card reason', () => {
   it('explains resource cards instead of a generic unsupported', async () => {
     const game = await gameInPlay();
     const p1 = requirePlayer(game, 'p1');
-    const prime = p1.deckNumber.find((card) => card.id === 'num-prime-2');
+    const prime = [...p1.hand].find((card) => card?.id === 'num-prime-2');
     if (!prime) throw new Error('expected num-prime-2');
-    p1.deckNumber.splice(p1.deckNumber.indexOf(prime), 1);
-    p1.hand.push(prime);
-    p1.handCount = p1.hand.length;
     const result = await dispatch(game, 'p1', 'play_card', {
       cardId: 'num-prime-2',
       target: { kind: 'none' },
