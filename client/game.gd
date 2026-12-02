@@ -99,6 +99,7 @@ var _turn_hint_label: RichTextLabel
 @onready var _isolation_badge_opponent: Label = $CanvasLayer/Table/Shell/Main/ColOpp/OpponentPanel/Card/CardInner/Hero/IsolationBadge
 var _hp_delta_local: Label
 var _hp_delta_opponent: Label
+var _hp_delta_by_sid: Dictionary = {}
 @onready var _rematch_button: Button = $CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox/RematchButton
 
 const CardButtonScript = preload("res://scripts/CardButton.gd")
@@ -238,6 +239,7 @@ var _waiting_shown := false
 var _hp_delta_tweens: Dictionary = {}  # Label -> Tween (active fade)
 var _prev_hp10_local: Variant = null
 var _prev_hp10_opponent: Variant = null
+var _prev_hp10_by_sid: Dictionary = {}
 
 ## Last-N match events (plays, draws, evals). Errors stay on ErrorModal.
 var _feed_lines: Array[String] = []
@@ -312,6 +314,7 @@ var _build_word := ""
 ## Rising edge of artifactTheoremActive. The ward command emits no event.
 var _ward_seen_local := false
 var _ward_seen_opp := false
+var _ward_seen_by_sid: Dictionary = {}
 var _ward_ready := false
 ## True after the first hand render, so the opening Anchors do not fly in.
 var _hand_primed: bool = false
@@ -467,7 +470,7 @@ func _on_auto_drawn(actor_id: String) -> void:
 	if actor_id == GameModel.local_session_id:
 		_append_feed("Draw timed out — the server drew for you")
 	else:
-		_append_feed("Opponent's draw timed out — auto-drawn")
+		_append_feed("%s's draw timed out — auto-drawn" % _seat_name(actor_id))
 
 
 ## Card display name for a game_event's details dict: the server's cardName
@@ -494,7 +497,9 @@ func _event_card_name(details: Dictionary) -> String:
 ## no feed line; unknown future events also show nothing (forward-compat).
 func _on_match_event(event: String, actor_id: String, details: Dictionary) -> void:
 	var is_local: bool = actor_id == GameModel.local_session_id
-	var actor: String = "You" if is_local else "Opponent"
+	var actor: String = "You" if is_local else _seat_name(actor_id)
+	if actor == "":
+		actor = "Opponent"
 	var card_name: String = _event_card_name(details)
 	var line: String = ""
 	match event:
@@ -528,12 +533,14 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			_fx_attack(damage, String(details.get("targetId", "")))
 		"eval_function":
 			var board_index := int(details.get("boardIndex", 0))
-			var scored: PlayerPanel = local_panel if is_local else opponent_panel
+			var scored: PlayerPanel = _panel_for_session(actor_id)
+			if scored == null:
+				scored = local_panel if is_local else opponent_panel
 			if bool(details.get("boardDestroyed", false)):
 				Sfx.play("eval_bad")
 				line = "%s evaluated — board destroyed" % actor
 				_mark_eval(scored, board_index, "ERASED", true)
-				_open_eval_cinema(details, "ERASED", "board erased", false, _eval_lines(details, "the board is erased"), is_local)
+				_open_eval_cinema(details, "ERASED", "board erased", false, _eval_lines(details, "the board is erased"), is_local, actor_id)
 			elif details.has("hpGain10"):
 				var gain: float = float(details.get("hpGain10", 0)) / 10.0
 				if gain == 0.0:
@@ -541,12 +548,12 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 					if scored != null:
 						scored.set_score_note(board_index, "two letters are required")
 					_mark_eval(scored, board_index, "0", true)
-					_open_eval_cinema(details, "0", "0 HP", false, _eval_lines(details, "two letters are required"), is_local)
+					_open_eval_cinema(details, "0", "0 HP", false, _eval_lines(details, "two letters are required"), is_local, actor_id)
 				else:
 					Sfx.play("eval")
 					line = "%s evaluated a board (+%.1f HP)" % [actor, gain]
 					_mark_eval(scored, board_index, "+%.1f" % gain, true)
-					_open_eval_cinema(details, "+%.1f" % gain, "+%.1f HP" % gain, true, _eval_lines(details, "the board is blank again"), is_local)
+					_open_eval_cinema(details, "+%.1f" % gain, "+%.1f HP" % gain, true, _eval_lines(details, "the board is blank again"), is_local, actor_id)
 			else:
 				line = "%s evaluated a board" % actor
 		"force_eval":
@@ -572,17 +579,18 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 				_open_showdown(actor_id, false)
 		"trap_triggered":
 			Sfx.play("trap_fire")
-			_fx_sparks_at(local_panel.plate_point() if is_local else opponent_panel.plate_point())
+			var trap_panel := _panel_for_session(actor_id)
+			_fx_sparks_at(trap_panel.plate_point() if trap_panel != null else local_panel.plate_point())
 			var countered: String = String(details.get("countered", "")).replace("_", " ")
 			line = "%s trap countered %s" % [
-				"Your" if is_local else "Opponent's",
+				"Your" if is_local else ("%s's" % actor),
 				countered if countered != "" else "the play",
 			]
 		"trap_set":
 			Sfx.play("trap")
 			## No card identity in details — trap contents stay private.
 			line = "%s set a trap" % actor
-			_toast("Trap armed face-down." if is_local else "Opponent set a trap.", false)
+			_toast("Trap armed face-down." if is_local else "%s set a trap." % actor, false)
 		"play_defense":
 			Sfx.play("shield")
 			line = "%s defended" % actor
@@ -611,7 +619,7 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			## Your own turn end is obvious from the phase flip — only the
 			## opponent's is worth a feed line.
 			if not is_local:
-				line = "Opponent ended their turn"
+				line = "%s ended their turn" % actor
 		"defense_resumed":
 			line = "Defense window resumed — you can still respond"
 	if line != "":
@@ -734,6 +742,9 @@ func _on_room_left() -> void:
 	_set_status("Left room — still connected")
 	_clear_feed()
 	_clear_motion()
+	_prev_hp10_by_sid.clear()
+	_hp_delta_by_sid.clear()
+	_ward_seen_by_sid.clear()
 	if table != null and table.has_method("close_cinema"):
 		table.close_cinema()
 	_render_from_model()
@@ -844,7 +855,12 @@ func _render_from_model() -> void:
 	elif phase == "waiting" or phase == "":
 		turn_owner_label.text = ""
 	elif phase == "defense":
-		turn_owner_label.text = "Response: you" if _is_defense_target(state) else "Response: opponent"
+		if _is_defense_target(state):
+			turn_owner_label.text = "Response: you"
+		else:
+			var defender_id := String(state.get("pendingAttackTargetId", ""))
+			var defender_name := _seat_name(defender_id) if defender_id != "" else "opponent"
+			turn_owner_label.text = "Response: %s" % defender_name
 	elif phase == "gameOver":
 		turn_owner_label.text = "Match complete"
 	else:
@@ -852,16 +868,19 @@ func _render_from_model() -> void:
 
 	var local_player: Dictionary = GameModel.local_player()
 	var opponent_player: Dictionary = GameModel.opponent_player()
+	var opps: Array = GameModel.opponent_players()
 	var watch_boards := _soft_wipe or _build_word != ""
 	var before_local: Array = local_panel.board_facts() if watch_boards else []
-	var before_opp: Array = opponent_panel.board_facts() if watch_boards else []
+	var before_opps: Dictionary = {}
+	if watch_boards:
+		for panel in _opponent_panels():
+			if panel is PlayerPanel:
+				before_opps[(panel as PlayerPanel).session_id] = (panel as PlayerPanel).board_facts()
 	local_panel.update_from_player(local_player, "You", "Your HP: ")
-	opponent_panel.update_from_player(opponent_player, "Opponent", "Opponent HP: ")
+	_sync_opponent_roster(opps, phase)
 	_layout_player_panels(local_player, opponent_player)
 	local_panel.set_frame_color(SEAT_TEAL)
-	opponent_panel.set_frame_color(SEAT_RUST)
 	_prev_hp10_local = _render_hp_delta(_hp_delta_local, local_player, _prev_hp10_local)
-	_prev_hp10_opponent = _render_hp_delta(_hp_delta_opponent, opponent_player, _prev_hp10_opponent)
 	_watch_ward(local_player, true)
 	_watch_ward(opponent_player, false)
 	_ward_ready = true
@@ -884,12 +903,16 @@ func _render_from_model() -> void:
 	if watch_boards:
 		if _soft_wipe:
 			_sweep_wiped(local_panel, before_local)
-			_sweep_wiped(opponent_panel, before_opp)
+			for panel in _opponent_panels():
+				if panel is PlayerPanel:
+					_sweep_wiped(panel as PlayerPanel, before_opps.get((panel as PlayerPanel).session_id, []))
 			_soft_wipe = false
 			_toast("Quiet turns wiped the open expressions.", false)
 		if _build_word != "":
 			_float_rebuilt(local_panel, before_local, _build_word)
-			_float_rebuilt(opponent_panel, before_opp, _build_word)
+			for panel in _opponent_panels():
+				if panel is PlayerPanel:
+					_float_rebuilt(panel as PlayerPanel, before_opps.get((panel as PlayerPanel).session_id, []), _build_word)
 			_build_word = ""
 	_settle_showdown()
 	if phase == "construction" or phase == "waiting" or phase == "":
@@ -990,17 +1013,33 @@ func _render_waiting_state(phase: String, local_player: Dictionary) -> void:
 		var sheet := _waiting_center.get_node_or_null("WaitingPanel") as Control
 		ReadingRoom.sheet_in(sheet)
 	_waiting_shown = waiting
+	var waiting_title := _waiting_center.get_node_or_null("WaitingPanel/WaitingBox/WaitingTitle") as Label
+	var waiting_sub := _waiting_center.get_node_or_null("WaitingPanel/WaitingBox/WaitingSubtitle") as Label
+	var wait_cap := int(GameModel.state.get("maxPlayers", 2))
+	if wait_cap < 2:
+		wait_cap = 2
+	if waiting_title != null:
+		waiting_title.text = "Waiting for players" if wait_cap > 2 else "Waiting for opponent"
+	if waiting_sub != null:
+		if wait_cap > 2:
+			waiting_sub.text = "You are seated. The match table will appear when the room is full (%d seats)." % wait_cap
+		else:
+			waiting_sub.text = "You are seated. The match table will appear when another player joins."
 	_hand_rail.visible = true
 	opponent_panel.visible = not waiting
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			(panel as CanvasItem).visible = not waiting
 	local_panel.visible = not waiting
 	var facts := table.get_node_or_null("Shell/Main/ColOpp/FactsMargin/Facts") as Control
 	if facts == null:
 		facts = table.get_node_or_null("Shell/Main/ColOpp/Facts") as Control
 	if facts != null:
-		facts.visible = not waiting
+		var show_facts := not waiting and GameModel.opponent_players().size() <= 1
+		facts.visible = show_facts
 		var wrap := facts.get_parent()
 		if wrap != null and wrap.name == "FactsMargin":
-			wrap.visible = not waiting
+			wrap.visible = show_facts
 	if table.has_method("get"):
 		var opp_host: Variant = table.get("opp_boards_host")
 		var my_host: Variant = table.get("my_boards_host")
@@ -1076,11 +1115,13 @@ func _sync_reading_room(phase: String, is_mine: bool, local_player: Dictionary, 
 	var gy: Array = local_player.get("graveyard", [])
 	var ogy: Array = opponent_player.get("graveyard", [])
 	table.call("set_discard_count", gy.size() + ogy.size())
-	var seat := "seat"
-	if _local_role == "p1":
-		seat = "seat  1 / 2"
-	elif _local_role == "p2":
-		seat = "seat  2 / 2"
+	var cap := int(state.get("maxPlayers", 2))
+	if cap < 2:
+		cap = 2
+	var seat_n := 1
+	if _local_role.begins_with("p") and _local_role.length() > 1:
+		seat_n = maxi(1, int(_local_role.substr(1)))
+	var seat := "seat  %d / %d" % [seat_n, cap]
 	table.call("set_mode_and_turn", _mode_label(String(state.get("mode", ""))), int(state.get("turnIndex", 0)), seat)
 
 
@@ -1109,6 +1150,104 @@ func _unhandled_input(event: InputEvent) -> void:
 func _layout_player_panels(_local_player: Dictionary, _opponent_player: Dictionary) -> void:
 	# Reading Room grid owns plaque size. Boards are docked into the arena.
 	pass
+
+
+func _opponent_panels() -> Array:
+	if table != null and table.has_method("all_opponent_panels"):
+		return table.all_opponent_panels()
+	if opponent_panel != null:
+		return [opponent_panel]
+	return []
+
+
+func _panel_for_session(session_id: String) -> PlayerPanel:
+	if session_id != "" and session_id == GameModel.local_session_id:
+		return local_panel
+	for panel in _opponent_panels():
+		if panel is PlayerPanel and (panel as PlayerPanel).session_id == session_id:
+			return panel as PlayerPanel
+	return opponent_panel
+
+
+func _clear_opponent_picks() -> void:
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			(panel as PlayerPanel).clear_picks()
+
+
+func _bind_opponent_panel(panel: PlayerPanel) -> void:
+	if panel == null:
+		return
+	if not panel.plate_picked.is_connected(_on_plate_picked):
+		panel.plate_picked.connect(_on_plate_picked)
+	if not panel.letter_picked.is_connected(_on_letter_picked):
+		panel.letter_picked.connect(_on_letter_picked)
+	panel.drop_zone = "opp"
+	panel.set_hero_on_right(true)
+	_ensure_hp_delta(panel)
+
+
+func _ensure_hp_delta(panel: PlayerPanel) -> Label:
+	if panel == null:
+		return null
+	var existing := panel.find_child("HpDelta", true, false) as Label
+	if existing != null:
+		return existing
+	var hp := panel.find_child("HPLabel", true, false) as Label
+	if hp == null:
+		return null
+	var delta := Label.new()
+	delta.name = "HpDelta"
+	delta.visible = false
+	delta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	delta.add_theme_font_size_override("font_size", 14)
+	hp.add_child(delta)
+	return delta
+
+
+func _sync_opponent_roster(opps: Array, phase: String) -> void:
+	var waiting: bool = phase == "waiting" or phase == ""
+	var count := 0 if waiting else opps.size()
+	var panels: Array = [opponent_panel]
+	if table != null and table.has_method("sync_opponent_roster"):
+		panels = table.sync_opponent_roster(count)
+	var multi := count > 1
+	var think_phases: bool = phase in ["play", "draw", "defense"]
+	var turn_id := String(GameModel.state.get("currentTurnPlayerId", ""))
+	for i in panels.size():
+		var panel: PlayerPanel = panels[i] as PlayerPanel
+		if panel == null:
+			continue
+		_bind_opponent_panel(panel)
+		var player: Dictionary = opps[i] if i < opps.size() and typeof(opps[i]) == TYPE_DICTIONARY else {}
+		panel.session_id = String(player.get("sessionId", ""))
+		if panel.has_method("set_roster_extras"):
+			panel.set_roster_extras(multi)
+		var fallback := "Opponent"
+		if not player.is_empty():
+			var named := String(player.get("displayName", ""))
+			if named != "":
+				fallback = named
+		panel.update_from_player(player, fallback, "HP: ")
+		panel.set_frame_color(SEAT_RUST)
+		panel.visible = not waiting
+		var delta := _ensure_hp_delta(panel)
+		var sid := panel.session_id
+		if sid != "":
+			_hp_delta_by_sid[sid] = delta
+			_prev_hp10_by_sid[sid] = _render_hp_delta(delta, player, _prev_hp10_by_sid.get(sid, null))
+		if i == 0:
+			_hp_delta_opponent = delta
+			_prev_hp10_opponent = _prev_hp10_by_sid.get(sid, _prev_hp10_opponent)
+		if panel.has_method("set_thinking"):
+			if multi:
+				panel.set_thinking(think_phases and sid != "" and sid == turn_id)
+			else:
+				panel.set_thinking(think_phases and not GameModel.is_local_turn())
+		if multi and i > 0 and table != null and table.has_method("set_extra_board_caption"):
+			table.set_extra_board_caption(i - 1, fallback)
+		if i > 0:
+			_watch_ward_named(player, sid)
 
 
 func _panel_height_for(player: Dictionary) -> float:
@@ -1357,19 +1496,29 @@ func _defense_title_text(state: Dictionary) -> String:
 
 
 func _defense_sub_text(state: Dictionary, is_target: bool) -> String:
-	var opp := GameModel.opponent_player()
-	var who := String(opp.get("displayName", "Opponent"))
-	if who == "":
-		who = "Opponent"
+	var source_id := String(state.get("pendingAttackSourceId", ""))
+	var target_id := String(state.get("pendingAttackTargetId", ""))
+	var attacker := _seat_name(source_id)
+	if attacker == "" or (attacker == "Opponent" and source_id == ""):
+		attacker = _seat_name(String(GameModel.opponent_player().get("sessionId", "")))
+	if attacker == "":
+		attacker = "Opponent"
+	var defender := _seat_name(target_id)
+	if defender == "":
+		defender = "Opponent"
 	var damage: float = float(state.get("pendingAttackDamage10", 0)) / 10.0
 	if is_target:
-		return "%s attacked (%.1f HP). One card may answer it — or take the hit." % [who, damage]
-	return "%s is defending a %.1f HP hit." % [who, damage]
+		return "%s attacked (%.1f HP). One card may answer it — or take the hit." % [attacker, damage]
+	return "%s is defending a %.1f HP hit." % [defender, damage]
 
 
 func _defense_note_text(is_target: bool) -> String:
 	if not is_target:
-		return "Waiting on their answer."
+		var target_id := String(GameModel.state.get("pendingAttackTargetId", ""))
+		var defender := _seat_name(target_id)
+		if defender == "" or defender == "You":
+			return "Waiting on their answer."
+		return "Waiting on %s's answer." % defender
 	if _reactive_defense_card_id() == "":
 		return "No reactive card in hand — take the hit, or the window closes on its own."
 	return "Shields and traps may answer. One card."
@@ -1477,7 +1626,7 @@ func _cancel_target_flow() -> void:
 	if _pick_cancel != null:
 		_pick_cancel.visible = false
 	local_panel.clear_picks()
-	opponent_panel.clear_picks()
+	_clear_opponent_picks()
 	if staged_was != "" and staged_was == target_was:
 		_staged_card_id = ""
 		_stage_confirm = Callable()
@@ -1503,15 +1652,7 @@ func _flow_empty_hint(flow: String) -> String:
 ## own-board strikes are just usually bad strategy.
 func _all_board_candidates() -> Array:
 	var candidates: Array = _own_board_candidates()
-	for board in GameModel.opponent_player().get("boards", []):
-		if bool(board.get("isActive", false)):
-			candidates.append({
-				"kind": "opp_board",
-				"id": String(board.get("boardId", "")),
-				"owner": "Opponent",
-				"expression": String(board.get("expression", "")),
-				"domain": String(board.get("domain", "")),
-			})
+	candidates.append_array(_opponent_board_candidates())
 	return candidates
 
 
@@ -1615,15 +1756,22 @@ func _candidates_sig(candidates: Array) -> String:
 
 func _opponent_board_candidates() -> Array:
 	var candidates: Array = []
-	for board in GameModel.opponent_player().get("boards", []):
-		if bool(board.get("isActive", false)):
-			candidates.append({
-				"kind": "opp_board",
-				"id": String(board.get("boardId", "")),
-				"owner": "Opponent",
-				"expression": String(board.get("expression", "")),
-				"domain": String(board.get("domain", "")),
-			})
+	for opp in GameModel.opponent_players():
+		if typeof(opp) != TYPE_DICTIONARY:
+			continue
+		var owner := String(opp.get("displayName", ""))
+		if owner == "":
+			owner = "Opponent"
+		for board in opp.get("boards", []):
+			if bool(board.get("isActive", false)):
+				candidates.append({
+					"kind": "opp_board",
+					"id": String(board.get("boardId", "")),
+					"owner": owner,
+					"ownerId": String(opp.get("sessionId", "")),
+					"expression": String(board.get("expression", "")),
+					"domain": String(board.get("domain", "")),
+				})
 	return candidates
 
 
@@ -1696,7 +1844,7 @@ func _show_board_pick(candidates: Array) -> void:
 	_target_bar.visible = false
 	_pick_cancel.visible = true
 	local_panel.clear_picks()
-	opponent_panel.clear_picks()
+	_clear_opponent_picks()
 	var own_ids: Array = []
 	var opp_ids: Array = []
 	for candidate in candidates:
@@ -1706,7 +1854,9 @@ func _show_board_pick(candidates: Array) -> void:
 			own_ids.append(String(candidate["id"]))
 	var chosen := String(_target_outer.get("id", ""))
 	local_panel.arm_board_picks(own_ids, chosen)
-	opponent_panel.arm_board_picks(opp_ids, chosen)
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			(panel as PlayerPanel).arm_board_picks(opp_ids, chosen)
 
 
 func _on_plate_picked(board_id: String) -> void:
@@ -1767,8 +1917,13 @@ func _show_variable_pick(variables: Array, candidate: Dictionary) -> void:
 	_target_bar.visible = false
 	_pick_cancel.visible = true
 	local_panel.clear_picks()
-	opponent_panel.clear_picks()
-	var owner := local_panel if String(candidate["owner"]) == "You" else opponent_panel
+	_clear_opponent_picks()
+	var owner: PlayerPanel = local_panel
+	if String(candidate["owner"]) != "You":
+		var located := _locate_board(String(candidate.get("id", "")))
+		owner = located.get("panel", opponent_panel) as PlayerPanel
+		if owner == null:
+			owner = opponent_panel
 	owner.arm_board_picks([], String(candidate["id"]))
 	owner.show_letters(String(candidate["id"]), variables)
 
@@ -1843,9 +1998,12 @@ func _on_rematch_pressed() -> void:
 
 ## The opponent's rematch vote — a persistent line on the overlay plus a
 ## transient hint, since the event can land between snapshots.
-func _on_rematch_offered(_actor_id: String) -> void:
+func _on_rematch_offered(actor_id: String) -> void:
 	_opponent_wants_rematch = true
-	_append_feed("Opponent wants a rematch")
+	var who := _seat_name(actor_id)
+	if who == "" or who == "You":
+		who = "Opponent"
+	_append_feed("%s wants a rematch" % who)
 	_render_from_model()
 
 
@@ -1880,7 +2038,10 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 
 	if wire_reason == "singular_board":
 		if winner_id == GameModel.local_session_id:
-			game_over_detail.text = "You won. The opponent's board was destroyed."
+			if GameModel.opponent_players().size() > 1:
+				game_over_detail.text = "You won. The last opposing board was destroyed."
+			else:
+				game_over_detail.text = "You won. The opponent's board was destroyed."
 		elif winner_id != "":
 			game_over_detail.text = "%s won. Your board was destroyed." % _seat_name(winner_id)
 	elif wire_reason == "stalled":
@@ -1914,7 +2075,7 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 	if _stalling_showdown and wire_reason != "stalled":
 		game_over_detail.text += " Five turns had no Evaluate, so the server force-evaluated."
 	if _opponent_wants_rematch:
-		game_over_detail.text += " Opponent wants a rematch."
+		game_over_detail.text += " Another player wants a rematch."
 	_rematch_button.disabled = _rematch_voted
 	_rematch_button.text = "Waiting for other players…" if _rematch_voted else "Rematch"
 
@@ -1967,11 +2128,17 @@ func _bb_red(inner: String) -> String:
 ## Seam copy from nerdicard-table-v3.html HEAD. Seconds are the phase budget.
 ## The clock ring is the live countdown. Only their play phase swaps the line.
 func _prompt_copy(phase: String, is_mine: bool, local_player: Dictionary) -> Array:
-	var opp := _seat_name(String(GameModel.opponent_player().get("sessionId", "")))
+	var turn_id := String(GameModel.state.get("currentTurnPlayerId", ""))
+	var opp := _seat_name(turn_id)
+	if opp == "" or (opp == "You" and not is_mine):
+		opp = _seat_name(String(GameModel.opponent_player().get("sessionId", "")))
 	if opp == "":
 		opp = "Opponent"
+	var cap := int(GameModel.state.get("maxPlayers", 2))
 	match phase:
 		"waiting", "":
+			if cap > 2:
+				return ["Waiting for the table to fill", "the room stays open until %d players sit" % cap]
 			return ["Waiting for a second player", "the room stays open until someone sits"]
 		"construction":
 			return ["Build your function", "choose a starting expression · 60s"]
@@ -2068,9 +2235,18 @@ func _render_isolation_badges(state: Dictionary, local_player: Dictionary, oppon
 		timers = {}
 	_render_isolation_badge(_isolation_badge_local, timers, local_player)
 	_render_isolation_badge(_isolation_badge_opponent, timers, opponent_player)
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			var seat: PlayerPanel = panel as PlayerPanel
+			if seat == opponent_panel:
+				continue
+			var badge := seat.isolation_badge() if seat.has_method("isolation_badge") else null
+			_render_isolation_badge(badge, timers, GameModel.player_by_session(seat.session_id))
 
 
 func _render_isolation_badge(badge: Label, timers: Dictionary, player: Dictionary) -> void:
+	if badge == null:
+		return
 	var session_id: String = String(player.get("sessionId", ""))
 	var turns_left: Variant = timers.get(session_id) if session_id != "" else null
 	var prev := String(badge.get_meta("iso_text", ""))
@@ -2698,8 +2874,15 @@ func _fx_attack(damage: float, target_id := "") -> void:
 	var hits_local := target_id == GameModel.local_session_id
 	if target_id == "":
 		hits_local = not GameModel.is_local_turn()
-	var defender: PlayerPanel = local_panel if hits_local else opponent_panel
-	var attacker: PlayerPanel = opponent_panel if hits_local else local_panel
+	var defender: PlayerPanel = local_panel if hits_local else _panel_for_session(target_id)
+	if defender == null:
+		defender = opponent_panel
+	if defender == null:
+		return
+	var source_id := String(GameModel.state.get("pendingAttackSourceId", ""))
+	var attacker: PlayerPanel = _panel_for_session(source_id) if source_id != "" else null
+	if attacker == null:
+		attacker = opponent_panel if hits_local else local_panel
 	var index := 0
 	if _pending_hit_board != "" and defender.has_method("index_for_board"):
 		var named := int(defender.call("index_for_board", _pending_hit_board))
@@ -2722,6 +2905,8 @@ func _fx_attack(damage: float, target_id := "") -> void:
 
 func _fx_eval(is_local: bool, gain: float, index := 0) -> void:
 	var panel: PlayerPanel = local_panel if is_local else opponent_panel
+	if panel == null:
+		return
 	_mark_eval(panel, index, "+%.1f" % gain, true)
 	_sting(ReadingRoom.BRASS)
 
@@ -2730,7 +2915,13 @@ func _fx_play(is_local: bool) -> void:
 	var fx := _table_fx()
 	if fx == null:
 		return
-	var at := hand_vbox.get_global_rect().get_center() if is_local else opponent_panel.plate_point()
+	var at := hand_vbox.get_global_rect().get_center()
+	if not is_local:
+		var actor_panel := _panel_for_session(String(GameModel.state.get("currentTurnPlayerId", "")))
+		if actor_panel == null:
+			actor_panel = opponent_panel
+		if actor_panel != null:
+			at = actor_panel.plate_point()
 	fx.sparks(at, 10)
 
 
@@ -2966,7 +3157,9 @@ func _on_card_drag_started(card_id: String) -> void:
 		return
 	var zones: Array = _zones_for_button(button)
 	local_panel.set_drop_glow(zones.has("self"))
-	opponent_panel.set_drop_glow(zones.has("opp"))
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			(panel as PlayerPanel).set_drop_glow(zones.has("opp"))
 	_pad_glow(_anchor_slot, zones.has("anchor"))
 	_pad_glow(_defense_banner, zones.has("defense"))
 
@@ -2982,7 +3175,9 @@ func _on_card_drag_finished(card_id: String, success: bool, at: Vector2) -> void
 
 func _clear_drop_glow() -> void:
 	local_panel.set_drop_glow(false)
-	opponent_panel.set_drop_glow(false)
+	for panel in _opponent_panels():
+		if panel is PlayerPanel:
+			(panel as PlayerPanel).set_drop_glow(false)
 	_pad_glow(_anchor_slot, false)
 	_pad_glow(_defense_banner, false)
 
@@ -3295,10 +3490,13 @@ func _on_anchors_closed() -> void:
 	_pending_force_eval = false
 
 
-func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String, win: bool, lines: Array = [], is_local := true) -> void:
+func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String, win: bool, lines: Array = [], is_local := true, actor_id := "") -> void:
 	if table == null or not table.has_method("open_cinema"):
 		return
-	var boards: Array = (GameModel.local_player() if is_local else GameModel.opponent_player()).get("boards", [])
+	var seat: Dictionary = GameModel.local_player()
+	if not is_local:
+		seat = GameModel.player_by_session(actor_id) if actor_id != "" else GameModel.opponent_player()
+	var boards: Array = seat.get("boards", [])
 	var index := int(details.get("boardIndex", 0))
 	var expr := ""
 	if index >= 0 and index < boards.size() and boards[index] is Dictionary:
@@ -3307,7 +3505,7 @@ func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String,
 		expr = String(details.get("expression", ""))
 	if expr == "":
 		expr = "(blank)"
-	var tag := "your evaluation" if is_local else "their evaluation"
+	var tag := "your evaluation" if is_local else ("%s's evaluation" % _seat_name(actor_id if actor_id != "" else String(seat.get("sessionId", ""))))
 	## The big number is the HP the server reported. The client does not score the board.
 	table.call("open_cinema", tag, "Evaluation", "", value_text, verdict, win, lines, expr)
 
@@ -3552,6 +3750,19 @@ func _watch_ward(player: Dictionary, local: bool) -> void:
 		_toast("Ward up — incoming attacks are halved." if local else "Opponent's ward halves your attacks.", false)
 
 
+func _watch_ward_named(player: Dictionary, sid: String) -> void:
+	if sid == "":
+		return
+	var on := bool(player.get("artifactTheoremActive", false)) if not player.is_empty() else false
+	var prev := bool(_ward_seen_by_sid.get(sid, false))
+	_ward_seen_by_sid[sid] = on
+	if _ward_ready and on and not prev:
+		var who := _seat_name(sid)
+		if who == "":
+			who = "Opponent"
+		_toast("%s's ward halves your attacks." % who, false)
+
+
 func _pop_iso(badge: Label) -> void:
 	if badge == null:
 		return
@@ -3593,10 +3804,11 @@ func _locate_board(board_id: String) -> Dictionary:
 		var mine := int(local_panel.call("index_for_board", board_id))
 		if mine >= 0:
 			return {"panel": local_panel, "index": mine}
-	if opponent_panel != null and opponent_panel.has_method("index_for_board"):
-		var theirs := int(opponent_panel.call("index_for_board", board_id))
-		if theirs >= 0:
-			return {"panel": opponent_panel, "index": theirs}
+	for panel in _opponent_panels():
+		if panel is PlayerPanel and (panel as PlayerPanel).has_method("index_for_board"):
+			var theirs := int((panel as PlayerPanel).call("index_for_board", board_id))
+			if theirs >= 0:
+				return {"panel": panel, "index": theirs}
 	return {}
 
 
@@ -3684,7 +3896,11 @@ func _play_card_motion(is_local: bool, details: Dictionary) -> void:
 	_play_land_valid = is_local
 	_play_land_accent = accent
 	if not is_local:
-		_slam(opponent_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5, land, accent)
+		var from_panel := _panel_for_session(String(GameModel.state.get("currentTurnPlayerId", "")))
+		if from_panel == null:
+			from_panel = opponent_panel
+		if from_panel != null:
+			_slam(from_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5, land, accent)
 	if panel.has_method("flash_up"):
 		panel.flash_up(index)
 	if glyph != "":
