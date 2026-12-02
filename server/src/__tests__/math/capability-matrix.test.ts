@@ -77,9 +77,17 @@ describe('counters', () => {
     expect(countTerms(parseExpression('x^2 + 3*x + 1'))).toBe(3);
   });
 
+  it('countTerms unwraps parentheses before counting addition operands', () => {
+    expect(countTerms(parseExpression('(x^2 + 3*x + 1)'))).toBe(3);
+    expect(countTerms(parseExpression('((x + y) + z)'))).toBe(3);
+    expect(countTerms(parseExpression('sin(x) + (cos(x) + tan(x))'))).toBe(3);
+    expect(countTerms(parseExpression('(sin(x) + cos(y))'))).toBe(2);
+  });
+
   it('countTerms returns 1 for a single (non-addition) term', () => {
     expect(countTerms(parseExpression('x^2'))).toBe(1);
     expect(countTerms(parseExpression('x^2 * 3'))).toBe(1);
+    expect(countTerms(parseExpression('(x^2)'))).toBe(1);
   });
 
   it('countDistinctVariables excludes math.js constants', () => {
