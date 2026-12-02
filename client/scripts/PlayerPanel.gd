@@ -1404,6 +1404,14 @@ func clear_picks() -> void:
 		if slot != null:
 			_show_target_tag(slot, false, false)
 			ReadingRoom.lift_y(slot, 0.0, 0.16)
+			if slot.has_meta("rot_tw"):
+				var old_rest: Tween = slot.get_meta("rot_tw")
+				if old_rest != null and old_rest.is_valid():
+					old_rest.kill()
+			var rest_tw := slot.create_tween()
+			rest_tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			rest_tw.tween_property(slot, "rotation", deg_to_rad(SLOT_TILT[index]), 0.18)
+			slot.set_meta("rot_tw", rest_tw)
 			slot.queue_redraw()
 
 
