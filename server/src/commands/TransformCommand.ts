@@ -42,7 +42,6 @@ export interface TransformPayload {
 
 const NAMED_KINDS = new Set<TransformKind>(['rotation', 'reflection', 'projection', 'scaling']);
 const STUB_PATTERN = /Not implemented in v1/;
-const SINGULAR_EPS = 1e-9;
 
 /** Fixed 2×2 operators from the house reading of rulebook §7.3. */
 export const TRANSFORM_OPERATORS: Record<Exclude<TransformKind, 'lup'>, string> = {
@@ -99,15 +98,6 @@ function classifyEngineResult(raw: EngineResult): ProductOutcome {
   return { kind: 'value', value: raw.value };
 }
 
-function markSingularIfNeeded(board: CommandBoard, expression: string): void {
-  if (!isMatrixExpression(expression)) return;
-  try {
-    board.isSingular = Math.abs(mathEngine.det(expression)) < SINGULAR_EPS;
-  } catch {
-    board.isSingular = false;
-  }
-}
-
 /**
  * Transform Lens (fcc-la-transform-001): rewrites one of the caster's matrix
  * boards to a decomposition factor. `kind: 'lup'` sets the expression to U.
@@ -115,7 +105,9 @@ function markSingularIfNeeded(board: CommandBoard, expression: string): void {
  *
  * Rotation / Reflection / Projection / Scale Lens: left-multiply a caster-owned
  * live 2-D matrix or vector by a fixed 2×2 operator. Own target is not
- * aggressive. Projection may legally leave a singular matrix for §9.4.
+ * aggressive. Named-kind rewrites never set `isSingular` or deactivate —
+ * a projected matrix may be singular, but §9.4 is Inverse/Eigen, not a
+ * caster-only transform.
  */
 export class TransformCommand extends GameCommand<TransformPayload> {
   execute({ playerId, cardId, boardId, kind }: TransformPayload): CommandResult {
@@ -231,9 +223,6 @@ export class TransformCommand extends GameCommand<TransformPayload> {
     }
 
     board.expression = rewritten;
-    if (isMatrixExpression(rewritten)) {
-      markSingularIfNeeded(board, rewritten);
-    }
 
     moveCardToGraveyard(player, cardId);
     this.context()?.emitGameEvent?.('play_card', playerId, {

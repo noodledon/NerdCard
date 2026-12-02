@@ -29,18 +29,6 @@ function gameInPlay(): NerdiClashGame {
   return game;
 }
 
-async function gameInPlayReal(): Promise<NerdiClashGame> {
-  const game = new NerdiClashGame();
-  game.addPlayer('p1', 'Player One');
-  game.addPlayer('p2', 'Player Two');
-  game.startGame();
-  await dispatch(game, 'p1', 'build_function', { boardId: boardIdFor(game, 'p1'), expression: 'x^2' });
-  await dispatch(game, 'p2', 'build_function', { boardId: boardIdFor(game, 'p2'), expression: 'x^3 + x' });
-  await dispatch(game, 'p1', 'draw_cards', { deckChoices: [{ deck: 'fcc', count: 2 }] });
-  if (game.state.phase !== Phase.play) throw new Error(`expected play phase, got ${game.state.phase}`);
-  return game;
-}
-
 function requirePlayer(game: NerdiClashGame, sessionId: string): PlayerSchema {
   const player = game.getPlayer(sessionId);
   if (!player) throw new Error(`missing player ${sessionId}`);
@@ -51,10 +39,6 @@ function firstBoard(game: NerdiClashGame, sessionId: string) {
   const board = requirePlayer(game, sessionId).boards[0];
   if (!board) throw new Error(`missing board for ${sessionId}`);
   return board;
-}
-
-function boardIdFor(game: NerdiClashGame, sessionId: string): string {
-  return firstBoard(game, sessionId).boardId;
 }
 
 function addBoard(
@@ -283,17 +267,35 @@ describe('§7.3 named linear transforms', () => {
     expect(graveyardIds(game, 'p1')).toContain(PROJ_ID);
   });
 
-  it('projection of identity is singular, stays active, and follows the existing win path', async () => {
-    const game = await gameInPlayReal();
+  it('projection of identity rewrites without setting isSingular or ending the match', async () => {
+    const game = gameInPlay();
     const matrix = asMatrix(firstBoard(game, 'p1'), 'matrix([1,0],[0,1])');
     const result = await playTransform(game, PROJ_ID, 'self_board', matrix.boardId);
     expect(result.ok).toBe(true);
     expect(matrix.expression).toBe('matrix([1,0],[0,0])');
-    expect(matrix.isSingular).toBe(true);
     expect(matrix.isActive).toBe(true);
-    expect(game.state.winner).toBe('p2');
-    expect(game.state.winReason).toBe('singular_board');
-    expect(game.state.phase).toBe(Phase.gameOver);
+    expect(matrix.isSingular).toBe(false);
+    expect(game.state.winner).toBe('');
+    expect(game.state.phase).toBe(Phase.play);
+  });
+
+  it('rotating or scaling an already-singular own matrix does not set isSingular or end the match', async () => {
+    const cases: Array<{ id: string; from: string; to: string }> = [
+      { id: ROT_ID, from: 'matrix([1,0],[0,0])', to: 'matrix([0,0],[1,0])' },
+      { id: SCALE_ID, from: 'matrix([1,0],[0,0])', to: 'matrix([2,0],[0,0])' },
+    ];
+    for (const kind of cases) {
+      const game = gameInPlay();
+      const matrix = asMatrix(firstBoard(game, 'p1'), kind.from);
+      matrix.isSingular = false;
+      const result = await playTransform(game, kind.id, 'self_board', matrix.boardId);
+      expect(result.ok).toBe(true);
+      expect(matrix.expression).toBe(kind.to);
+      expect(matrix.isActive).toBe(true);
+      expect(matrix.isSingular).toBe(false);
+      expect(game.state.winner).toBe('');
+      expect(game.state.phase).toBe(Phase.play);
+    }
   });
 
   it('rejects a stub or unsupported product without spend', async () => {
