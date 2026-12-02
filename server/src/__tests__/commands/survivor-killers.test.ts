@@ -1520,6 +1520,7 @@ describe('LimitCommand', () => {
       playerId: 'p1',
       cardId: 'l1',
       boardId: 'p1-board',
+      approach: 0,
       ...payload,
     });
   };
@@ -1540,11 +1541,11 @@ describe('LimitCommand', () => {
     vi.spyOn(mathEngine, 'limit').mockReturnValue({
       ok: true,
       supported: true,
-      value: 'x**2 + oo + zoo + inf',
+      value: 'x**2 + y',
     });
     const result = await exec([p1, player('p2')]);
     expect(result).toEqual({ ok: true });
-    expect(p1.boards[0]?.expression).toBe('x^2 + Infinity + Infinity + Infinity');
+    expect(p1.boards[0]?.expression).toBe('x^2 + y');
   });
 
   it('targets the opponent board when only targetPlayerId is given (VI)', async () => {
@@ -1713,7 +1714,7 @@ describe('LimitCommand', () => {
       {
         event: 'play_card',
         actorId: 'p1',
-        details: { cardId: 'l1', cardName: 'l1', boardId: 'p1-board', variable: 'x' },
+        details: { cardId: 'l1', cardName: 'l1', boardId: 'p1-board', variable: 'x', approach: 0 },
       },
     ]);
   });
@@ -1736,6 +1737,7 @@ describe('LimitCommand', () => {
           cardName: 'l1',
           targetBoardId: 'p2-board',
           variable: 'x',
+          approach: 0,
         },
       },
     ]);

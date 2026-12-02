@@ -163,6 +163,7 @@ describe('variable isolation rules (wave-13 M4)', () => {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'opp_board', id: firstBoard(game, 'p2').boardId },
       variable: 'y',
+      approach: 0,
     });
     expect(secondStrike).toEqual({ ok: false, reason: 'aggressive action already used this turn' });
 
@@ -199,6 +200,7 @@ describe('variable isolation rules (wave-13 M4)', () => {
       cardId: 'fcc-calc-limit-001',
       target: { kind: 'opp_board', id: firstBoard(game, 'p2').boardId },
       variable: 'y',
+      approach: 0,
     });
 
     expect(result.ok).toBe(true);
