@@ -8,7 +8,7 @@ import { Phase, STALLING_CONSECUTIVE_LIMIT, STALLING_GLOBAL_LIMIT } from '../log
 import { PhaseController } from './phaseController.js';
 import { CommandDispatcher, type CommandIntent } from '../commands/CommandDispatcher.js';
 import { evaluate, forceEval as engineForceEval, type ForceEvalPlayer } from '../logic/evalEngine.js';
-import { checkWin } from '../logic/winEngine.js';
+import { checkWin, eliminationReason, type WinPlayer } from '../logic/winEngine.js';
 import { DEFAULT_MODE, MODE_PROFILES, type GameMode, type ModeProfile } from '../logic/modes.js';
 import { isBoardAlive, type CommandResult, type CommandState } from '../commands/base.js';
 import { toCommandIntent, unroutedPlayCardReason } from './intent-router.js';
@@ -199,6 +199,7 @@ export class NerdiClashGame {
   }
 
   startGame(): void {
+    this.phaseController.fsm.state.expectedPlayers = this.state.players.size;
     this.phaseController.requestTransition(Phase.construction);
   }
 
@@ -592,11 +593,49 @@ export class NerdiClashGame {
     }
   }
 
+  /** Map a seated player onto the win-engine surface (same fields checkWin uses). */
+  private winPlayerFor(sessionId: string): WinPlayer | undefined {
+    const player = this.state.players.get(sessionId);
+    if (!player) return undefined;
+    return {
+      id: player.sessionId,
+      hp10: player.hp10,
+      everGainedHP: player.everGainedHP,
+      mainBoardExpr: [...player.boards][0]?.expression,
+      boards: [...player.boards]
+        .filter((b): b is NonNullable<typeof b> => b !== undefined)
+        .map((b) => ({
+          destroyed: (b as { destroyed?: boolean }).destroyed,
+          isActive: b.isActive,
+          isSingular: b.isSingular,
+          dimension: b.dimension > 0 ? b.dimension : undefined,
+        })),
+    };
+  }
+
+  private isEliminated(sessionId: string): boolean {
+    const mapped = this.winPlayerFor(sessionId);
+    if (!mapped) return false;
+    return eliminationReason(mapped, {
+      players: [mapped],
+      variableIsolationTimers: this.state.variable_isolation_timers,
+    }, this.profile) !== undefined;
+  }
+
+  /**
+   * Clockwise pass among seated players (rulebook §4.1). 2P still ping-pongs
+   * every seat so a same-tick kill keeps the historical "rotate then
+   * checkWin" owner. With 3+ seats, eliminated players are skipped so a
+   * mid-match knockout cannot stall the table on a dead turn.
+   */
   private rotateTurnOwner(): void {
     const playerIds = [...this.state.players.keys()];
-    if (playerIds.length !== 2) return;
-    const currentIndex = playerIds.indexOf(this.state.currentTurnPlayerId);
-    this.state.currentTurnPlayerId = playerIds[(currentIndex + 1) % playerIds.length] ?? playerIds[0];
+    if (playerIds.length < 2) return;
+    const alive = playerIds.filter((id) => !this.isEliminated(id));
+    const ring = playerIds.length > 2 && alive.length >= 2 ? alive : playerIds;
+    const currentIndex = ring.indexOf(this.state.currentTurnPlayerId);
+    const from = currentIndex >= 0 ? currentIndex : 0;
+    this.state.currentTurnPlayerId = ring[(from + 1) % ring.length] ?? ring[0];
   }
 
   private emitGameEvent(event: string, actorId: string, details: Record<string, unknown> = {}): void {
@@ -677,8 +716,12 @@ export class NerdiClashGame {
    */
   private resolveConstructionAbandonment(): void {
     const submissions = this.phaseController.fsm.state.buildSubmissions;
-    const submitter = [...this.state.players.keys()].find((id) => submissions?.get(id) === true);
-    if (submitter) {
+    const submitters = [...this.state.players.keys()].filter((id) => submissions?.get(id) === true);
+    // 2P: a lone submitter wins; zero submissions draw. With 3+ seats a
+    // partial table of submitters is also a draw — awarding the first
+    // builder would invent a winner the rulebook never names.
+    if (submitters.length === 1) {
+      const submitter = submitters[0];
       const loser = [...this.state.players.keys()].find((id) => id !== submitter);
       this.declareWinner(submitter, loser, 'abandoned');
       return;
@@ -703,8 +746,13 @@ export class NerdiClashGame {
     const player = this.state.players.get(playerId);
     if (!player) return;
     if ([...player.boards].some((board) => isBoardAlive(board))) return;
-    const winnerId = [...this.state.players.keys()].find((id) => id !== playerId);
-    if (winnerId) this.declareWinner(winnerId, playerId, 'undefined_integral_loss');
+    const remaining = [...this.state.players.keys()].filter(
+      (id) => id !== playerId && !this.isEliminated(id),
+    );
+    // 2P: one remaining seat wins immediately. 3+: only the last survivor.
+    if (remaining.length === 1 && remaining[0]) {
+      this.declareWinner(remaining[0], playerId, 'undefined_integral_loss');
+    }
   }
 
   /**
