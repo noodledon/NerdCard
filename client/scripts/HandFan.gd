@@ -73,10 +73,7 @@ func layout_cards() -> void:
 		if shot:
 			deal = false
 			card.modulate.a = 1.0
-		if deal:
-			card.set_meta("dealt", true)
-		else:
-			card.set_meta("dealt", true)
+		card.set_meta("dealt", true)
 		_tween_fan_card(card, target_pos, target_rot, target_scale, deal, float(i) * 0.045)
 
 
@@ -91,6 +88,12 @@ func _tween_fan_card(
 	var key := "fan_tw"
 	if not deal and card.has_meta("dealing") and bool(card.get_meta("dealing")):
 		return
+	# Snapshots re-layout at 10 Hz. Reuse the in-flight tween when the
+	# hover/play pose did not change, so the lift is not restarted.
+	var sig := "%.1f,%.1f|%.3f|%.3f|%s" % [pos.x, pos.y, rot, sc.x, str(deal)]
+	if String(card.get_meta("fan_sig", "")) == sig:
+		return
+	card.set_meta("fan_sig", sig)
 	var old: Tween = null
 	if card.has_meta(key):
 		old = card.get_meta(key) as Tween
@@ -118,12 +121,14 @@ func _tween_fan_card(
 		)
 		card.set_meta(key, tw)
 		return
-	if card.position.distance_to(pos) < 0.8 and absf(card.rotation - rot) < 0.01:
+	if card.position.distance_to(pos) < 0.8 and absf(card.rotation - rot) < 0.01 \
+		and card.scale.distance_to(sc) < 0.01:
 		card.position = pos
 		card.rotation = rot
 		card.scale = sc
 		return
 	var tw := card.create_tween()
+	# HTML .card hover is 0.22s ease. Keep the same window.
 	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(card, "position", pos, 0.22)
 	tw.parallel().tween_property(card, "rotation", rot, 0.22)

@@ -333,7 +333,6 @@ func set_playable(on: bool) -> void:
 
 func _on_hover(on: bool) -> void:
 	_hovered = on and not disabled and _preview == null
-	z_index = 30 if _hovered else 0
 	if _face != null:
 		_face.call("set_hovered", _hovered)
 	var fan := get_parent()
