@@ -126,7 +126,7 @@ describe('isolation countdown (W9-T6: one distinct variable)', () => {
     game.requestEndTurn('p1');
 
     expect(timerFor(game, 'p2')).toBeUndefined();
-    // With no surviving boards the dim0 loss fires instead — no isolation timer.
+    // With no surviving boards the board-wipe loss fires instead — no isolation timer.
     expect(game.state.winner).toBe('p1');
     expect(game.state.winReason).toBe('singular_board');
   });

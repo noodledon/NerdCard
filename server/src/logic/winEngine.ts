@@ -1,13 +1,15 @@
 import { distinctVariablesInExpression } from '../math/expressions.js';
 import type { ModeProfile } from './modes.js';
 
-export type WinReason = 'hp0' | 'isolation' | 'force-dom' | 'singular' | 'dim0';
+export type WinReason = 'hp0' | 'isolation' | 'force-dom' | 'singular' | 'dim0' | 'wipe';
 
 export interface WinBoard {
   destroyed?: boolean;
   isActive?: boolean;
   isSingular?: boolean;
   dimension?: number;
+  /** Board domain. Scalar domains keep schema dimension 0; that is not a collapse. */
+  domain?: string;
 }
 
 export interface WinPlayer {
@@ -40,16 +42,29 @@ function opponentId(players: WinPlayer[], loserId: string): string | undefined {
   return players.find((player) => player.id !== loserId)?.id;
 }
 
+function isVectorSpace(board: WinBoard): boolean {
+  return board.domain === 'vector' || board.domain === 'matrix';
+}
+
+/** Rulebook §9.4: a vector/matrix board whose rank actually collapsed to 0. */
+function isCollapsedDim0(board: WinBoard): boolean {
+  return isVectorSpace(board) && board.dimension === 0;
+}
+
+function isDestroyedOrInactive(board: WinBoard): boolean {
+  return board.destroyed === true || board.isActive === false;
+}
+
 function wipedBoards(player: WinPlayer): WinBoard[] {
   const boards = player.boards ?? [];
   return boards.filter(
-    (board) => board.destroyed === true || board.isActive === false || board.isSingular === true || board.dimension === 0,
+    (board) => isDestroyedOrInactive(board) || board.isSingular === true || isCollapsedDim0(board),
   );
 }
 
 /**
  * First matching elimination path for one seat. Order matches the original
- * 2P checkWin loops (hp0, then isolation, then board wipe) so a dual-path
+ * 2P checkWin loops (hp0, then isolation, then board wipe / §9.4) so a dual-path
  * 2P death still names hp0.
  */
 export function eliminationReason(
@@ -73,9 +88,13 @@ export function eliminationReason(
   }
   if (profile.win.boardWipe) {
     const boards = player.boards ?? [];
-    const destroyed = wipedBoards(player);
+    // §9.4 is its own kill, not a last-board wipe: one singular matrix or
+    // one collapsed vector space eliminates even when other boards still live.
+    if (boards.some((board) => board.isSingular === true)) return 'singular';
+    if (boards.some(isCollapsedDim0)) return 'dim0';
+    const destroyed = boards.filter(isDestroyedOrInactive);
     if (boards.length > 0 && destroyed.length === boards.length) {
-      return destroyed.some((board) => board.isSingular === true) ? 'singular' : 'dim0';
+      return 'wipe';
     }
   }
   return undefined;

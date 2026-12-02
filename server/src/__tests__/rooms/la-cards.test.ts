@@ -321,3 +321,33 @@ describe('Eigen Lance (eigenvalue)', () => {
     expect(handIds(game, 'p1')).toContain('fcc-la-eigenvalue-001');
   });
 });
+
+describe('§9.4 through the room mapping', () => {
+  it('ends the match when a secondary matrix is singular and a scalar board still lives', async () => {
+    const game = await gameInPlayReal();
+    const matrix = addBoard(game, 'p2', 'matrix([1,2],[2,4])', 2);
+    matrix.isSingular = true;
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+    expect(game.state.winner).toBe('p1');
+    expect(game.state.winReason).toBe('singular_board');
+  });
+
+  it('ends the match when a vector board has collapsed to dimension 0 beside a live scalar', async () => {
+    const game = await gameInPlayReal();
+    const vector = addBoard(game, 'p2', '[1, 0]', 2);
+    vector.domain = 'vector';
+    vector.dimension = 0;
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+    expect(game.state.winner).toBe('p1');
+    expect(game.state.winReason).toBe('singular_board');
+  });
+
+  it('does not treat a scalar board whose schema dimension is 0 as a dim0 win', async () => {
+    const game = await gameInPlayReal();
+    const scalar = firstBoard(game, 'p2');
+    scalar.domain = 'poly';
+    scalar.dimension = 0;
+    expect(game.requestEndTurn('p1').ok).toBe(true);
+    expect(game.state.winner).toBe('');
+  });
+});
