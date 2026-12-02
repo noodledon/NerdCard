@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
+import { giveCard } from '../helpers/give-card.js';
 import { catalogCardToSchema, type FunctionBoardSchema, type PlayerSchema } from '../../state/schema.js';
 import type { CommandResult } from '../../commands/base.js';
 
@@ -16,12 +17,6 @@ function firstBoard(game: NerdiClashGame, sessionId: string): FunctionBoardSchem
   return board;
 }
 
-function giveCard(game: NerdiClashGame, playerId: string, cardId: string): void {
-  const player = game.getPlayer(playerId);
-  if (!player) throw new Error(`missing player ${playerId}`);
-  player.hand.push(catalogCardToSchema(getCardById(cardId)));
-  player.handCount = player.hand.length;
-}
 
 function requirePlayer(game: NerdiClashGame, sessionId: string): PlayerSchema {
   const player = game.getPlayer(sessionId);
@@ -592,9 +587,12 @@ describe('state snapshot additions', () => {
     expect(snapshot.pendingAttackSourceId).toBe('p1');
     expect(snapshot.pendingAttackTargetId).toBe('p2');
     const players = snapshot.players as Record<string, { deckCounts: { fcc: number; number: number; action: number } }>;
-    // p1 drew 2 fcc cards during the gameInPlay drive; p2's piles are untouched.
-    expect(players.p1?.deckCounts.fcc).toBe(8);
-    expect(players.p2?.deckCounts).toEqual({ fcc: 10, number: 6, action: 9 });
+    // Opening deal: 5 FCC/Action starters leave 15 in those piles; number
+    // draw pile is the five Anchors. p1 then drew 2 fcc cards.
+    expect((players.p2?.deckCounts.fcc ?? 0) + (players.p2?.deckCounts.action ?? 0)).toBe(19);
+    expect(players.p2?.deckCounts.number).toBe(2);
+    expect((players.p1?.deckCounts.fcc ?? 0) + (players.p1?.deckCounts.action ?? 0)).toBe(17);
+    expect(players.p1?.deckCounts.number).toBe(2);
   });
 
   it('hides the trap card id from opponents, exposing only trapSet', async () => {
@@ -624,9 +622,8 @@ describe('state snapshot additions', () => {
     const snapshot = game.getStateSnapshot() as Record<string, unknown>;
     const players = snapshot.players as Record<string, { hand: Array<{ id: string; name: string }> }>;
     const p1Hand = players.p1?.hand ?? [];
-    // Every player starts with all five Anchors seeded into hand.
-    const anchor = p1Hand.find((card) => card.id === 'vvc-1');
-    expect(anchor?.name).toBe('Variable Anchor: 2');
+    const two = p1Hand.find((card) => card.id === 'num-prime-2');
+    expect(two?.name).toBe('Two');
     for (const card of p1Hand) {
       expect(typeof card.name).toBe('string');
       expect(card.name.length).toBeGreaterThan(0);

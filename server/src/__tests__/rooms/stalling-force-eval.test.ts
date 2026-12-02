@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame, type GameEvent } from '../../rooms/NerdiClashGame.js';
+import { giveCard } from '../helpers/give-card.js';
 import { catalogCardToSchema, FunctionBoardSchema, type PlayerSchema } from '../../state/schema.js';
 import type { CommandResult } from '../../commands/base.js';
 
@@ -16,12 +17,6 @@ function firstBoard(game: NerdiClashGame, sessionId: string): FunctionBoardSchem
   return board;
 }
 
-function giveCard(game: NerdiClashGame, playerId: string, cardId: string): void {
-  const player = game.getPlayer(playerId);
-  if (!player) throw new Error(`missing player ${playerId}`);
-  player.hand.push(catalogCardToSchema(getCardById(cardId)));
-  player.handCount = player.hand.length;
-}
 
 function requirePlayer(game: NerdiClashGame, sessionId: string): PlayerSchema {
   const player = game.getPlayer(sessionId);

@@ -7,6 +7,7 @@ import { parseExpression } from '../../math/expressions.js';
 import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
+import { pinMainBoards } from '../helpers/pin-opening.js';
 import { catalogCardToSchema, FunctionBoardSchema } from '../../state/schema.js';
 
 describe('CompositionDepthTracker', () => {
@@ -311,6 +312,7 @@ function gameInPlay(): NerdiClashGame {
   const game = new NerdiClashGame();
   game.addPlayer('p1', 'Player One');
   game.addPlayer('p2', 'Player Two');
+  pinMainBoards(game, 'poly');
   game.state.phase = Phase.play;
   game.state.currentTurnPlayerId = 'p1';
   return game;
