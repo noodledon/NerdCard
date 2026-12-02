@@ -592,7 +592,7 @@ func _prompt_changed() -> void:
 	_prompt_sweep.visible = true
 	var tw := _prompt_sweep.create_tween()
 	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_prompt_sweep, "position:x", prompt.size.x, 0.65)
+	tw.tween_property(_prompt_sweep, "position:x", prompt.size.x, 0.32)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(_prompt_sweep):
 			_prompt_sweep.visible = false
@@ -627,6 +627,7 @@ func _arm_decks(drawable: bool) -> void:
 	var meta := get_node_or_null("Shell/RailBar/DeckButtons/DrawMetaRow") as Control
 	if meta:
 		meta.visible = false
+	var rising := drawable and not _deck_drawable
 	for btn in _deck_buttons():
 		if not btn.has_meta("deck_key"):
 			btn.set_meta("deck_key", _deck_key(btn))
@@ -642,8 +643,12 @@ func _arm_decks(drawable: bool) -> void:
 			btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if not drawable and not bool(btn.get_meta("deck_hovering", false)):
 				body.position = Vector2.ZERO
+			if rising:
+				ReadingRoom.paper_land(body)
 		else:
 			btn.mouse_filter = Control.MOUSE_FILTER_STOP if drawable else Control.MOUSE_FILTER_IGNORE
+			if rising:
+				ReadingRoom.paper_land(btn)
 	_deck_drawable = drawable
 
 

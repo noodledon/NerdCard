@@ -298,6 +298,10 @@ var _fly_deck: String = ""
 var _fly_from: Dictionary = {}
 ## Board an attack named, shaken when the hit actually lands.
 var _pending_hit_board := ""
+## Next hand-card fly lands on the board that play_card just named.
+var _play_land := Vector2.ZERO
+var _play_land_valid := false
+var _play_land_accent := Color(0.78, 0.64, 0.34)
 ## Showdown opened on force_eval; settled when the next snapshot names the result.
 var _showdown: Dictionary = {}
 ## VI stalling soft-wipe: erase papers whose expression the server just blanked.
@@ -2163,7 +2167,10 @@ func _rebuild_hand(local_player: Dictionary) -> void:
 			continue
 		var gone: Node = _hand_buttons[card_id]
 		if _hand_primed and phase in ["play", "defense", "resolution"] and is_instance_valid(gone):
-			_fly(gone.get_global_rect().position, local_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5)
+			var dest := _play_land if _play_land_valid else local_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5
+			var accent := _play_land_accent if _play_land_valid else Color(0.78, 0.64, 0.34)
+			_play_land_valid = false
+			_fly((gone as Control).get_global_rect().position, dest, accent)
 		_hand_buttons.erase(card_id)
 		if _inspector_card_id == card_id:
 			_hide_card_inspector()
@@ -2579,21 +2586,24 @@ func _fly_laid(from: Vector2, card: Control) -> void:
 	_fly(from, card.get_global_rect().position)
 
 
-func _fly(from: Vector2, to: Vector2) -> void:
+func _fly(from: Vector2, to: Vector2, accent: Color = Color(0.78, 0.64, 0.34)) -> void:
 	if from == Vector2.ZERO and to == Vector2.ZERO:
 		return
-	var ghost := _card_ghost(Color(0.78, 0.64, 0.34))
+	var ghost := _card_ghost(accent)
 	ghost.global_position = from
-	ghost.rotation = -0.4
+	ghost.rotation = -0.28
+	ghost.scale = Vector2(0.92, 0.92)
 	ghost.pivot_offset = ghost.size * 0.5
-	var mid := (from + to) * 0.5 + Vector2(0, -42)
+	var mid := (from + to) * 0.5 + Vector2(0, -48)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(ghost, "global_position", mid, 0.16)
-	tween.parallel().tween_property(ghost, "rotation", 0.16, 0.16)
-	tween.tween_property(ghost, "global_position", to, 0.18)
-	tween.parallel().tween_property(ghost, "rotation", 0.0, 0.18)
-	tween.parallel().tween_property(ghost, "modulate:a", 0.0, 0.18)
+	tween.tween_property(ghost, "global_position", mid, 0.18)
+	tween.parallel().tween_property(ghost, "rotation", 0.12, 0.18)
+	tween.parallel().tween_property(ghost, "scale", Vector2(1.04, 1.04), 0.18)
+	tween.tween_property(ghost, "global_position", to, 0.22)
+	tween.parallel().tween_property(ghost, "rotation", 0.0, 0.22)
+	tween.parallel().tween_property(ghost, "scale", Vector2.ONE, 0.22)
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.12)
 	tween.tween_callback(ghost.queue_free)
 
 
@@ -3228,6 +3238,7 @@ func _clear_motion() -> void:
 	_fly_from.clear()
 	_fly_deck = ""
 	_pending_hit_board = ""
+	_play_land_valid = false
 	_showdown = {}
 	_soft_wipe = false
 	_build_word = ""
@@ -3522,8 +3533,21 @@ func _play_glyph(card_id: String) -> String:
 	return ""
 
 
+func _play_accent(card_id: String) -> Color:
+	if card_id.begins_with("vvc-"):
+		return ReadingRoom.EDGE_ANCHOR
+	if card_id.begins_with("fcc-"):
+		return ReadingRoom.EDGE_FCC
+	if card_id.begins_with("num-"):
+		return ReadingRoom.EDGE_NUMBER
+	if card_id.begins_with("act-"):
+		return ReadingRoom.EDGE_ACTION
+	return Color(0.78, 0.64, 0.34)
+
+
 func _play_card_motion(is_local: bool, details: Dictionary) -> void:
 	var card_id := String(details.get("cardId", ""))
+	var accent := _play_accent(card_id)
 	if bool(details.get("pending", false)):
 		_pending_hit_board = String(details.get("targetBoardId", ""))
 		return
@@ -3560,6 +3584,12 @@ func _play_card_motion(is_local: bool, details: Dictionary) -> void:
 		index = 0
 	if panel == null:
 		return
+	var land := panel.point_for_index(index) - CardButtonScript.FACE_SIZE * 0.5
+	_play_land = land
+	_play_land_valid = is_local
+	_play_land_accent = accent
+	if not is_local:
+		_slam(opponent_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5, land, accent)
 	if panel.has_method("flash_up"):
 		panel.flash_up(index)
 	if glyph != "":
