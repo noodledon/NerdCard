@@ -35,6 +35,16 @@ export const INTEGRABLE_CHALLENGE_COOLDOWN_TURNS = 3;
 export const INTEGRABLE_CHALLENGE_FAIL_PENALTY_HP10 = 50;
 
 const STUB_PATTERN = /Not implemented in v1/;
+const UNEVALUATED_INTEGRAL = /\bIntegral\s*\(/;
+
+/** Convert a SymPy result string to a math.js-compatible board expression. */
+function sympyToMathjs(expr: string): string {
+  return expr
+    .replace(/\*\*/g, '^')
+    .replace(/\boo\b/g, 'Infinity')
+    .replace(/\bzoo\b/g, 'Infinity')
+    .replace(/\binf\b/g, 'Infinity');
+}
 
 /**
  * Integrable? (fcc-calc-integrable-001): challenge an opponent's live
@@ -110,6 +120,15 @@ export class IntegrableCommand extends GameCommand<IntegrablePayload> {
         fizzled: true,
         reason: error instanceof Error ? error.message : 'integrate failed',
       });
+    }
+
+    if (engineResult.ok && engineResult.supported) {
+      const resultString = typeof engineResult.value === 'string'
+        ? sympyToMathjs(engineResult.value)
+        : String(engineResult.value);
+      if (UNEVALUATED_INTEGRAL.test(resultString)) {
+        engineResult = { ok: false, supported: false, reason: 'unevaluated integral' };
+      }
     }
 
     if (!engineResult.ok || !engineResult.supported) {
