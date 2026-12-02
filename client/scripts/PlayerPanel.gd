@@ -868,6 +868,10 @@ func _pretty_domain(raw: String) -> String:
 			return "vector"
 		"matrix":
 			return "matrix"
+		"exp", "exponential":
+			return "exponential"
+		"log", "logarithmic":
+			return "logarithmic"
 		_:
 			return raw if raw != "" else "polynomial"
 

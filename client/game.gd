@@ -1092,7 +1092,13 @@ func _render_construction_panel(phase: String, _local_player: Dictionary) -> voi
 	var board_id := _construction_board_id(_local_player, phase, allow_destroyed)
 	var rebuild := phase == "play"
 	if sheet != null and sheet.has_method("show_sheet") and board_id != "":
-		sheet.show_sheet(board_id, rebuild, _deadline_seconds_left(), _board_domain(_local_player, board_id))
+		sheet.show_sheet(
+			board_id,
+			rebuild,
+			_deadline_seconds_left(),
+			_board_domain(_local_player, board_id),
+			_opening_tokens(_local_player),
+		)
 		local_panel.set_plate_editor(false, _pending_build_board_ids, allow_destroyed)
 	else:
 		if sheet != null and sheet.has_method("hide_sheet"):
@@ -1109,6 +1115,27 @@ func _board_domain(player: Dictionary, board_id: String) -> String:
 		var domain := String(board.get("domain", "poly"))
 		return domain if domain != "" else "poly"
 	return "poly"
+
+
+func _opening_tokens(player: Dictionary) -> PackedStringArray:
+	var tokens := PackedStringArray()
+	for card in player.get("variableCards", []):
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		if bool(card.get("spent", false)):
+			continue
+		var label := String(card.get("expressionPayload", card.get("name", "")))
+		if label != "":
+			tokens.append(label)
+	for card in player.get("hand", []):
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		var subtype := String(card.get("subtype", ""))
+		if subtype == "Prime" or subtype == "Irrational":
+			var shown := String(card.get("numericValue", card.get("name", "")))
+			if shown != "":
+				tokens.append(shown)
+	return tokens
 
 
 func _construction_board_id(local_player: Dictionary, phase: String, allow_destroyed: bool) -> String:
