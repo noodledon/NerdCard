@@ -242,9 +242,16 @@ export function validateByDomain(domain: BaseDomain, node: MathNode): Validation
 
 // ─── Internal term counters ───────────────────────────────────────────────────
 
+function unwrapParens(node: MathNode): MathNode {
+  return node.type === 'ParenthesisNode'
+    ? unwrapParens((node as unknown as { content: MathNode }).content)
+    : node;
+}
+
 function countTopLevelAdd(node: MathNode): number {
-  if (node.type === 'OperatorNode' && (node as unknown as { op: string }).op === '+') {
-    return (node as unknown as { args: MathNode[] }).args.reduce(
+  const inner = unwrapParens(node);
+  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '+') {
+    return (inner as unknown as { args: MathNode[] }).args.reduce(
       (s, a) => s + countTopLevelAdd(a),
       0,
     );
@@ -257,14 +264,15 @@ function countTopLevelAdd(node: MathNode): number {
  * 2 terms, per rulebook.
  */
 function countTopLevelAddExpLog(node: MathNode): number {
-  if (node.type === 'OperatorNode' && (node as unknown as { op: string }).op === '+') {
-    return (node as unknown as { args: MathNode[] }).args.reduce(
+  const inner = unwrapParens(node);
+  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '+') {
+    return (inner as unknown as { args: MathNode[] }).args.reduce(
       (s, a) => s + countTopLevelAddExpLog(a),
       0,
     );
   }
-  if (node.type === 'OperatorNode' && (node as unknown as { op: string }).op === '^') {
-    const base = (node as unknown as { args: MathNode[] }).args[0];
+  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '^') {
+    const base = unwrapParens((inner as unknown as { args: MathNode[] }).args[0]);
     if (base.type === 'FunctionNode') return 2;
   }
   return 1;
