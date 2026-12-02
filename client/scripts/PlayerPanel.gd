@@ -1,12 +1,14 @@
 ## PlayerPanel — dark wood plaque + cream paper boards.
 ##
 ## Pure render component: every `.text` value written here originates from
-## a player Dictionary handed in via update_from_player(). No node is
-## created or destroyed by this script (function slots are static children
-## at a fixed count of 3, matching PlayerSchema.boards being read positionally).
+## a player Dictionary handed in via update_from_player(). Function slots
+## are static children (count 3). An InkBeat overlay is spawned per live
+## ExprLabel so rewrites can crossfade without touching game.gd.
 
 extends VBoxContainer
 class_name PlayerPanel
+
+const _InkBeat := preload("res://scripts/InkBeat.gd")
 
 signal plate_submitted(board_id: String, expression: String)
 signal plate_picked(board_id: String)
@@ -469,6 +471,9 @@ func _on_slot_draw(slot: Control) -> void:
 		glow = 0.72 if targeting else 0.55
 	else:
 		glow = float(slot.get_meta("think", 0.0))
+	var ink_glow := float(slot.get_meta("ink_glow", 0.0))
+	if ink_glow > glow:
+		glow = ink_glow
 	ReadingRoom.tint_paper(slot, 1.0 if dead else 0.0, glow)
 	var mat := _slot_mat(slot)
 	if mat != null:
@@ -743,6 +748,7 @@ func update_from_player(player: Dictionary, display_name_fallback: String = "", 
 			_set_slot_shown(slot, true)
 			var board: Dictionary = boards[index]
 			_slot_board_id[index] = String(board.get("boardId", ""))
+			var prev_expr: String = _slot_expr[index]
 			_slot_expr[index] = String(board.get("expression", ""))
 			var alive: bool = board.get("isActive", true) != false
 			_slot_active[index] = alive
@@ -751,6 +757,7 @@ func update_from_player(player: Dictionary, display_name_fallback: String = "", 
 				state_lbl.text = "LIVE" if alive else "DEAD"
 			if not alive:
 				if expr_label != null:
+					_ink_clear(expr_label)
 					expr_label.text = "DESTROYED"
 					ReadingRoom.apply_label(expr_label, ReadingRoom.mono(), 12, ReadingRoom.INK_3)
 				if domain_badge != null:
@@ -770,10 +777,13 @@ func update_from_player(player: Dictionary, display_name_fallback: String = "", 
 					if expression != "":
 						expr_label.text = expression
 						ReadingRoom.apply_label(expr_label, ReadingRoom.serif_italic(), 26 if _stripe_on_right else 31, ReadingRoom.INK)
+						_ink_sync(slot, expr_label, prev_expr, expression)
 					elif note != "":
+						_ink_clear(expr_label)
 						expr_label.text = note
 						ReadingRoom.apply_label(expr_label, ReadingRoom.mono(), 11, ReadingRoom.BRASS_2)
 					else:
+						_ink_clear(expr_label)
 						expr_label.text = "EVALUATED"
 						ReadingRoom.apply_label(expr_label, ReadingRoom.mono(), 11, ReadingRoom.INK_3)
 				if domain_badge != null:
@@ -796,6 +806,7 @@ func update_from_player(player: Dictionary, display_name_fallback: String = "", 
 			if state_lbl != null:
 				state_lbl.text = "LIVE"
 			if expr_label != null:
+				_ink_clear(expr_label)
 				expr_label.text = "(empty)"
 				ReadingRoom.apply_label(expr_label, ReadingRoom.serif_italic(), 26, ReadingRoom.INK_3)
 			if domain_badge != null:
@@ -832,6 +843,7 @@ func _render_empty(display_name_fallback: String = "", hp_prefix: String = "") -
 		_score_notes[index] = ""
 		var empty_expr := _expr_label(slot)
 		if empty_expr != null:
+			_ink_clear(empty_expr)
 			empty_expr.text = "(empty)"
 			ReadingRoom.apply_label(empty_expr, ReadingRoom.serif_italic(), 26, ReadingRoom.INK_3)
 		var domain_badge := _domain_badge(slot)
@@ -1235,6 +1247,7 @@ func set_score_note(index: int, note: String) -> void:
 	var expr_label := _expr_label(slot)
 	if expr_label == null:
 		return
+	_ink_clear(expr_label)
 	expr_label.text = note
 	ReadingRoom.apply_label(expr_label, ReadingRoom.serif_italic(), 24, ReadingRoom.BRASS_2)
 
@@ -1568,6 +1581,32 @@ func _find_in_slot(slot: Control, node_name: String) -> Node:
 
 func _expr_label(slot: Control) -> Label:
 	return _find_in_slot(slot, "ExprLabel") as Label
+
+
+func _ink_sync(slot: Control, expr_label: Label, prev_expr: String, incoming: String) -> void:
+	var beat = _ensure_ink_beat(slot, expr_label)
+	if beat != null:
+		beat.sync(prev_expr, incoming)
+
+
+func _ink_clear(expr_label: Label) -> void:
+	if expr_label == null:
+		return
+	var beat = expr_label.get_node_or_null("InkBeat")
+	if beat != null:
+		beat.clear()
+
+
+func _ensure_ink_beat(slot: Control, expr_label: Label):
+	if expr_label == null:
+		return null
+	var beat = expr_label.get_node_or_null("InkBeat")
+	if beat == null:
+		beat = _InkBeat.new()
+		beat.attach(expr_label, slot)
+	elif beat.has_method("attach"):
+		beat.attach(expr_label, slot)
+	return beat
 
 
 func _domain_badge(slot: Control) -> Label:
