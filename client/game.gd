@@ -1644,8 +1644,9 @@ func _show_board_pick(candidates: Array) -> void:
 			opp_ids.append(String(candidate["id"]))
 		else:
 			own_ids.append(String(candidate["id"]))
-	local_panel.arm_board_picks(own_ids)
-	opponent_panel.arm_board_picks(opp_ids)
+	var chosen := String(_target_outer.get("id", ""))
+	local_panel.arm_board_picks(own_ids, chosen)
+	opponent_panel.arm_board_picks(opp_ids, chosen)
 
 
 func _on_plate_picked(board_id: String) -> void:
@@ -1708,6 +1709,7 @@ func _show_variable_pick(variables: Array, candidate: Dictionary) -> void:
 	local_panel.clear_picks()
 	opponent_panel.clear_picks()
 	var owner := local_panel if String(candidate["owner"]) == "You" else opponent_panel
+	owner.arm_board_picks([], String(candidate["id"]))
 	owner.show_letters(String(candidate["id"]), variables)
 
 
@@ -1957,9 +1959,9 @@ func _factor_hint_line(local_player: Dictionary) -> String:
 
 func _target_hint_line() -> String:
 	if _target_flow == "board_target":
-		return "Pick a board for %s." % String(CardButtonScript.CARD_NAMES.get(_target_card_id, _target_card_type))
+		return "Click the highlighted board for %s." % String(CardButtonScript.CARD_NAMES.get(_target_card_id, _target_card_type))
 	if _target_flow == "vi_strike" and _target_outer.is_empty():
-		return "Pick a board on the table."
+		return "Click a highlighted board on the table."
 	if _target_flow == "vi_strike":
 		return "Pick the letter that survives."
 	if _target_outer.is_empty():
