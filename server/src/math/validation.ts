@@ -4,14 +4,18 @@
  * Predicates that decide whether a parsed expression is legal for a given
  * BaseDomain. Each returns `{ ok, reason? }`.
  *
- * Pure math util: imports only from `mathjs`, `./expressions`, `./counters`,
- * and `shared/types`. NO Colyseus, NO IO.
+ * Pure math util: imports only from `./expressions`, `./linalg`,
+ * `./polynomial`, and `shared/types`. NO Colyseus, NO IO.
  */
 
-import * as math from 'mathjs';
-import { serialize, type MathNode } from './expressions.js';
+import type { MathNode } from './expressions.js';
 import { matrixRowNodes } from './linalg.js';
-import { combinedMonomialCoefficients, degreeOf, hasTranscendentalOrConstant } from './polynomial.js';
+import {
+  combinedMonomialCoefficients,
+  degreeOf,
+  exactIntegerRationalPQ,
+  hasTranscendentalOrConstant,
+} from './polynomial.js';
 import type { BaseDomain } from '../shared/types.js';
 
 export interface ValidationResult {
@@ -31,59 +35,26 @@ export const POLY_COEFF_ABS_MAX = 5;
 
 /**
  * Accept a rational expression P/Q. Each of P and Q must be a polynomial of
- * degree at most {@link RATIONAL_MAX_DEGREE} (rulebook §5.2). Rejects
- * radicals (`sqrt`) and float coefficients. Uses math.rationalize so an
- * unsimplified `x^6 / x` is judged as the equivalent `x^5`.
+ * degree at most {@link RATIONAL_MAX_DEGREE} (rulebook §5.2). Scoring form is
+ * an exact integer-coefficient ratio: `x/2` is P=x, Q=2 (legal here, illegal
+ * on a poly board). `math.rationalize` is not used — it turns legal P/Q into
+ * binary floats (`x/3` → `0.333…*x`) which the old decimal gate then rejected.
+ * Shared monomial/content cancellation still applies (`x^6 / x` → `x^5`).
  */
 export function validateRational(node: MathNode): ValidationResult {
-  let rationalized: MathNode;
-  try {
-    rationalized = math_rationalize(node);
-  } catch (err) {
-    return { ok: false, reason: `not a rational expression: ${String(err)}` };
+  const pq = exactIntegerRationalPQ(node);
+  if (!pq) {
+    return { ok: false, reason: 'not a rational expression with integer-coefficient P/Q' };
   }
-  const serialized = serialize(rationalized);
-  if (/sqrt/.test(serialized)) {
-    return { ok: false, reason: 'radicals not allowed in rational domain' };
-  }
-  if (/\d+\.\d+/.test(serialized)) {
-    return { ok: false, reason: 'float coefficients not allowed in rational domain' };
-  }
-  const { numerator, denominator } = splitRationalFraction(rationalized);
-  const numCheck = validatePolynomial(numerator, { maxDegree: RATIONAL_MAX_DEGREE });
+  const numCheck = validatePolynomial(pq.numerator, { maxDegree: RATIONAL_MAX_DEGREE });
   if (!numCheck.ok) {
     return { ok: false, reason: `numerator: ${numCheck.reason}` };
   }
-  const denCheck = validatePolynomial(denominator, { maxDegree: RATIONAL_MAX_DEGREE });
+  const denCheck = validatePolynomial(pq.denominator, { maxDegree: RATIONAL_MAX_DEGREE });
   if (!denCheck.ok) {
     return { ok: false, reason: `denominator: ${denCheck.reason}` };
   }
   return OK;
-}
-
-function unwrapParens(node: MathNode): MathNode {
-  let current = node;
-  while (current.type === 'ParenthesisNode') {
-    current = (current as unknown as { content: MathNode }).content;
-  }
-  return current;
-}
-
-/** Top-level P/Q after rationalize; a polynomial is P/1. */
-function splitRationalFraction(node: MathNode): { numerator: MathNode; denominator: MathNode } {
-  const inner = unwrapParens(node);
-  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '/') {
-    const args = (inner as unknown as { args: MathNode[] }).args;
-    return {
-      numerator: unwrapParens(args[0]!),
-      denominator: unwrapParens(args[1]!),
-    };
-  }
-  return { numerator: inner, denominator: new math.ConstantNode(1) };
-}
-
-function math_rationalize(node: MathNode): MathNode {
-  return math.rationalize(node as never) as unknown as MathNode;
 }
 
 // ─── Polynomial ──────────────────────────────────────────────────────────────

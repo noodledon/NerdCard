@@ -4,7 +4,9 @@ import {
   isPolynomialIn,
   degreeOf,
   combinedMonomialCoefficients,
+  exactIntegerRationalPQ,
 } from '../../math/polynomial.js';
+import { serialize } from '../../math/expressions.js';
 import { mathjsEngine } from '../../math/mathjs-engine.js';
 import type { EngineResult } from '../../math/engine.js';
 
@@ -196,5 +198,60 @@ describe('combinedMonomialCoefficients', () => {
 
   it('returns null when expansion exceeds bounds', () => {
     expect(combinedMonomialCoefficients(parseExpression('(p+q+r+s+t+u)^5'))).toBeNull();
+  });
+});
+
+describe('exactIntegerRationalPQ', () => {
+  function pq(expr: string) {
+    const got = exactIntegerRationalPQ(parseExpression(expr));
+    expect(got).not.toBeNull();
+    return {
+      num: serialize(got!.numerator),
+      den: serialize(got!.denominator),
+    };
+  }
+
+  it('keeps a constant denominator instead of emitting a float coefficient', () => {
+    expect(pq('x / 2')).toEqual({ num: 'x', den: '2' });
+    expect(pq('(x + 1) / 2')).toEqual({ num: 'x + 1', den: '2' });
+    expect(pq('x / 3')).toEqual({ num: 'x', den: '3' });
+  });
+
+  it('cancels a shared monomial so x^6 / x is x^5', () => {
+    expect(pq('x^6 / x')).toEqual({ num: 'x ^ 5', den: '1' });
+  });
+
+  it('cancels the min shared power when terms have different degrees', () => {
+    expect(pq('(x^2 + x) / x')).toEqual({ num: 'x + 1', den: '1' });
+  });
+
+  it('cancels integer content so (6*x)/2 is 3*x', () => {
+    expect(pq('(6 * x) / 2')).toEqual({ num: '3 * x', den: '1' });
+  });
+
+  it('accepts a polynomial as P/1', () => {
+    expect(pq('x^2 + 1').den).toBe('1');
+  });
+
+  it('rewrites a negative exponent as a reciprocal', () => {
+    expect(pq('x^-1')).toEqual({ num: '1', den: 'x' });
+  });
+
+  it('adds two fractions over a common integer denominator', () => {
+    expect(pq('x / 2 + 1 / 2')).toEqual({ num: 'x + 1', den: '2' });
+  });
+
+  it('keeps unary plus and subtraction as integer P/Q', () => {
+    expect(pq('+x')).toEqual({ num: 'x', den: '1' });
+    expect(pq('(x - 1) / 2')).toEqual({ num: 'x + -1', den: '2' });
+  });
+
+  it('returns null for a non-integer constant, a radical, or a zero denominator', () => {
+    expect(exactIntegerRationalPQ(parseExpression('0.5 * x'))).toBeNull();
+    expect(exactIntegerRationalPQ(parseExpression('sqrt(x)'))).toBeNull();
+    expect(exactIntegerRationalPQ(parseExpression('x / 0'))).toBeNull();
+    expect(exactIntegerRationalPQ(parseExpression('sin(x)'))).toBeNull();
+    expect(exactIntegerRationalPQ(parseExpression('2^x'))).toBeNull();
+    expect(exactIntegerRationalPQ(parseExpression('x % 2'))).toBeNull();
   });
 });

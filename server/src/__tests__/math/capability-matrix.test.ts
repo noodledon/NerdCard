@@ -294,6 +294,23 @@ describe('validation — invalid inputs rejected', () => {
     expect(validateByDomain('rational', parseExpression('(x + 1) / (2 * y + 1)')).ok).toBe(true);
   });
 
+  it('accepts integer P/Q with a constant denominator (not a JS float)', () => {
+    expect(validateByDomain('rational', parseExpression('x / 2')).ok).toBe(true);
+    expect(validateByDomain('rational', parseExpression('(x + 1) / 2')).ok).toBe(true);
+    expect(validateByDomain('rational', parseExpression('x / 3')).ok).toBe(true);
+    expect(validateRational(parseExpression('x / 2')).ok).toBe(true);
+  });
+
+  it('still rejects x/2 on a polynomial board', () => {
+    const r = validateByDomain('poly', parseExpression('x / 2'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/must be integers/);
+  });
+
+  it('rejects a binary-float coefficient written on a rational board', () => {
+    expect(validateByDomain('rational', parseExpression('0.5 * x')).ok).toBe(false);
+  });
+
   it('rejects an unexpandable polynomial coefficient tree', () => {
     const r = validatePolynomial(parseExpression('(p+q+r+s+t+u)^5'), { maxDegree: 5 });
     expect(r.ok).toBe(false);
