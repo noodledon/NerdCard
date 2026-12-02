@@ -102,6 +102,18 @@ describe('official rational opening — §5.2 degree cap', () => {
     expect(game.state.phase).toBe(Phase.construction);
   });
 
+  it('rejects an out-of-range coefficient opening on that rational board', async () => {
+    const game = rationalHarness();
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: boardIdFor(game, 'p1'),
+      expression: '100*x^5 + y',
+    }));
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/coefficient 100 is outside/);
+    expect(game.getPlayer('p1')?.boards[0]?.expression).toBe('');
+    expect(game.state.phase).toBe(Phase.construction);
+  });
+
   it('accepts a legal rational (degree ≤5 num and den) and a polynomial subset', async () => {
     const game = rationalHarness();
     const b1 = boardIdFor(game, 'p1');

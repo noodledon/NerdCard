@@ -232,6 +232,73 @@ describe('validation — invalid inputs rejected', () => {
     expect(validateByDomain('rational', parseExpression('-(x^5)/(y+1)')).ok).toBe(true);
     expect(validatePolynomial(parseExpression('-(x^5 + y)'), { maxDegree: 5 }).ok).toBe(true);
   });
+
+  it('accepts polynomial coefficients at the ±5 bound', () => {
+    expect(validatePolynomial(parseExpression('5*x^2 - 5*y + 4'), { maxDegree: 5 }).ok).toBe(true);
+    expect(validatePolynomial(parseExpression('-5*x'), { maxDegree: 5 }).ok).toBe(true);
+    expect(validatePolynomial(parseExpression('(x + 2)^2'), { maxDegree: 5 }).ok).toBe(true);
+  });
+
+  it('rejects a coefficient outside −5..5', () => {
+    const r = validatePolynomial(parseExpression('6*x + y'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/coefficient 6 is outside/);
+  });
+
+  it('rejects like terms that combine past ±5', () => {
+    const r = validatePolynomial(parseExpression('x + x + x + x + x + x'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/coefficient 6 is outside/);
+  });
+
+  it('rejects expanded binomial coefficients past ±5', () => {
+    const r = validatePolynomial(parseExpression('(x + 3)^2'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    // x^2 + 6x + 9 — whichever monomial is visited first.
+    expect(r.reason).toMatch(/coefficient (6|9) is outside/);
+  });
+
+  it('rejects a non-integer polynomial coefficient', () => {
+    const r = validatePolynomial(parseExpression('x / 2'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/must be integers/);
+  });
+
+  it('rejects a rational written on a polynomial board', () => {
+    const r = validatePolynomial(parseExpression('1/(x-1)'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/could not expand polynomial coefficients/);
+  });
+
+  it('rejects the zero polynomial', () => {
+    const r = validatePolynomial(parseExpression('0'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/zero polynomial/);
+  });
+
+  it('rejects a rational whose numerator coefficient is out of range', () => {
+    const r = validateByDomain('rational', parseExpression('(6*x + 1) / (y + 1)'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/numerator/);
+    expect(r.reason).toMatch(/coefficient 6 is outside/);
+  });
+
+  it('rejects a rational whose denominator coefficient is out of range', () => {
+    const r = validateByDomain('rational', parseExpression('(x + 1) / (6 * y + 1)'));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/denominator/);
+    expect(r.reason).toMatch(/coefficient 6 is outside/);
+  });
+
+  it('accepts a rational whose denominator coefficients stay in range', () => {
+    expect(validateByDomain('rational', parseExpression('(x + 1) / (2 * y + 1)')).ok).toBe(true);
+  });
+
+  it('rejects an unexpandable polynomial coefficient tree', () => {
+    const r = validatePolynomial(parseExpression('(p+q+r+s+t+u)^5'), { maxDegree: 5 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/could not expand polynomial coefficients/);
+  });
 });
 
 describe('shapeForDomain', () => {

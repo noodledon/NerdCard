@@ -229,6 +229,123 @@ function expandTerms(node: MathNode, v: string): PolyTerm[] | null {
   return null;
 }
 
+// ─── Combined monomial coefficients (rulebook §5.1 / §5.2) ───────────────────
+
+export type RationalCoeff = { n: number; d: number };
+
+function gcdInt(a: number, b: number): number {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b !== 0) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a === 0 ? 1 : a;
+}
+
+function ratFromInts(n: number, d: number): RationalCoeff | null {
+  if (d === 0 || !Number.isInteger(n) || !Number.isInteger(d)) return null;
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d)) return null;
+  const g = gcdInt(n, d);
+  n /= g;
+  d /= g;
+  if (d < 0) {
+    n = -n;
+    d = -d;
+  }
+  return { n, d };
+}
+
+function mulRat(a: RationalCoeff, b: RationalCoeff): RationalCoeff | null {
+  if (
+    !Number.isSafeInteger(a.n * b.n)
+    || !Number.isSafeInteger(a.d * b.d)
+  ) {
+    return null;
+  }
+  return ratFromInts(a.n * b.n, a.d * b.d);
+}
+
+function addRat(a: RationalCoeff, b: RationalCoeff): RationalCoeff | null {
+  if (
+    !Number.isSafeInteger(a.n * b.d)
+    || !Number.isSafeInteger(b.n * a.d)
+    || !Number.isSafeInteger(a.d * b.d)
+  ) {
+    return null;
+  }
+  return ratFromInts(a.n * b.d + b.n * a.d, a.d * b.d);
+}
+
+function factorIsNumeric(node: MathNode): boolean {
+  return constValue(node) !== null;
+}
+
+function monomialKey(term: PolyTerm): string | null {
+  const powers = new Map<string, number>();
+  for (const f of term.num) {
+    if (factorIsNumeric(f)) continue;
+    if (f.type !== 'SymbolNode') return null;
+    const name = (f as unknown as { name: string }).name;
+    powers.set(name, (powers.get(name) ?? 0) + 1);
+  }
+  for (const d of term.den) {
+    // A symbolic denominator is not an integer-coefficient polynomial term.
+    if (!factorIsNumeric(d)) return null;
+  }
+  return [...powers.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([v, p]) => `${v}^${p}`)
+    .join('*');
+}
+
+function termNumericCoeff(term: PolyTerm): RationalCoeff | null {
+  let acc: RationalCoeff = { n: 1, d: 1 };
+  for (const f of term.num) {
+    const c = constValue(f);
+    if (c === null) continue;
+    const asRat = ratFromInts(c, 1);
+    if (!asRat) return null;
+    const next = mulRat(acc, asRat);
+    if (!next) return null;
+    acc = next;
+  }
+  for (const d of term.den) {
+    const c = constValue(d);
+    if (c === null) continue;
+    const asRat = ratFromInts(c, 1);
+    if (!asRat) return null;
+    const next = mulRat(acc, { n: asRat.d, d: asRat.n });
+    if (!next) return null;
+    acc = next;
+  }
+  return acc;
+}
+
+/**
+ * Expand `node` and sum numeric coefficients of like monomials (exact
+ * rationals). Returns null when the tree is not a polynomial we can expand
+ * within bounds — callers treat that as a domain reject.
+ */
+export function combinedMonomialCoefficients(
+  node: MathNode,
+): Map<string, RationalCoeff> | null {
+  const terms = expandTerms(node, '_');
+  if (!terms) return null;
+  const sums = new Map<string, RationalCoeff>();
+  for (const term of terms) {
+    const key = monomialKey(term);
+    const coeff = termNumericCoeff(term);
+    if (key === null || coeff === null) return null;
+    const prev = sums.get(key) ?? { n: 0, d: 1 };
+    const next = addRat(prev, coeff);
+    if (!next) return null;
+    sums.set(key, next);
+  }
+  return sums;
+}
+
 // ─── Antiderivative ───────────────────────────────────────────────────────────
 
 function productNode(factors: MathNode[]): MathNode {

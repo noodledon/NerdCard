@@ -3,6 +3,7 @@ import { parseExpression } from '../../math/expressions.js';
 import {
   isPolynomialIn,
   degreeOf,
+  combinedMonomialCoefficients,
 } from '../../math/polynomial.js';
 import { mathjsEngine } from '../../math/mathjs-engine.js';
 import type { EngineResult } from '../../math/engine.js';
@@ -170,5 +171,30 @@ describe('degreeOf (shared helper, moved from validation)', () => {
     expect(degreeOf(parseExpression('-x^6'), 'x')).toBe(6);
     expect(degreeOf(parseExpression('+x^5'), 'x')).toBe(5);
     expect(degreeOf(parseExpression('-(x^6 + y)'), 'x')).toBe(6);
+  });
+});
+
+describe('combinedMonomialCoefficients', () => {
+  it('combines like terms as exact rationals', () => {
+    const coeffs = combinedMonomialCoefficients(parseExpression('2*x + 3*x - y'));
+    expect(coeffs?.get('x^1')).toEqual({ n: 5, d: 1 });
+    expect(coeffs?.get('y^1')).toEqual({ n: -1, d: 1 });
+  });
+
+  it('keeps a constant denominator as a rational coefficient', () => {
+    const coeffs = combinedMonomialCoefficients(parseExpression('x / 2'));
+    expect(coeffs?.get('x^1')).toEqual({ n: 1, d: 2 });
+  });
+
+  it('returns null for a symbolic denominator', () => {
+    expect(combinedMonomialCoefficients(parseExpression('x / y'))).toBeNull();
+  });
+
+  it('returns null when a factor is not a constant or symbol', () => {
+    expect(combinedMonomialCoefficients(parseExpression('sin(x)'))).toBeNull();
+  });
+
+  it('returns null when expansion exceeds bounds', () => {
+    expect(combinedMonomialCoefficients(parseExpression('(p+q+r+s+t+u)^5'))).toBeNull();
   });
 });
