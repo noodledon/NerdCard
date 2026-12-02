@@ -10,6 +10,7 @@
 
 import * as math from 'mathjs';
 import { serialize, type MathNode } from './expressions.js';
+import { matrixRowNodes } from './linalg.js';
 import { degreeOf, hasTranscendentalOrConstant } from './polynomial.js';
 import type { BaseDomain } from '../shared/types.js';
 
@@ -158,13 +159,13 @@ export function validateVector(node: MathNode): ValidationResult {
 }
 
 export function validateMatrix(node: MathNode): ValidationResult {
-  if (node.type !== 'ArrayNode') {
-    // Not a matrix literal — let caller decide; here we just validate shape if it is one.
-    return { ok: false, reason: 'not a matrix literal' };
-  }
-  const rows = (node as unknown as { items: MathNode[] }).items;
+  // Both forms the LA engine already accepts: `[[1,0],[0,1]]` and
+  // `matrix([1,0],[0,1])` (what Matrix Weave writes).
+  const rows = matrixRowNodes(node);
+  if (!rows) return { ok: false, reason: 'not a matrix literal' };
   if (rows.length === 0) return { ok: false, reason: 'empty matrix' };
   const colCount = (rows[0] as unknown as { items?: unknown[] }).items?.length ?? 0;
+  if (colCount === 0) return { ok: false, reason: 'empty matrix' };
   for (const row of rows) {
     const items = (row as unknown as { items?: unknown[] }).items;
     if (!items || items.length !== colCount) {

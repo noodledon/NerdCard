@@ -11,6 +11,7 @@ import {
   countDistinctVariables,
   listVariables,
 } from '../../math/counters.js';
+import { shapeForDomain } from '../../math/linalg.js';
 import {
   validateRational,
   validatePolynomial,
@@ -129,6 +130,17 @@ describe('validation — valid inputs accepted', () => {
     expect(validateMatrix(parseExpression('[[1,2],[3,4]]')).ok).toBe(true);
   });
 
+  it('accepts the matrix() form Matrix Weave writes', () => {
+    expect(validateMatrix(parseExpression('matrix([1,0],[0,1])')).ok).toBe(true);
+    expect(validateByDomain('matrix', parseExpression('matrix([1,0],[0,1])')).ok).toBe(true);
+  });
+
+  it('accepts a flat vector and rejects it as a matrix', () => {
+    expect(validateByDomain('vector', parseExpression('[x, y]')).ok).toBe(true);
+    expect(validateByDomain('vector', parseExpression('x + y')).ok).toBe(false);
+    expect(validateMatrix(parseExpression('[x, y]')).ok).toBe(false);
+  });
+
   it('validateByDomain dispatches correctly', () => {
     expect(validateByDomain('poly', parseExpression('x^3')).ok).toBe(true);
     expect(validateByDomain('trig', parseExpression('sin(x)')).ok).toBe(true);
@@ -163,6 +175,7 @@ describe('validation — invalid inputs rejected', () => {
     const r = validateMatrix(parseExpression('[[1,2],[3]]'));
     expect(r.ok).toBe(false);
     expect(typeof r.reason).toBe('string');
+    expect(validateMatrix(parseExpression('matrix([1,2],[3])')).ok).toBe(false);
   });
 
   it('rejects polynomial with transcendental coefficient', () => {
@@ -179,5 +192,19 @@ describe('validation — invalid inputs rejected', () => {
   it('rejects nested power e^(x^x)', () => {
     const r = validateExpLog(parseExpression('e^(x^x)'), { maxTerms: 10 });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('shapeForDomain', () => {
+  it('ignores scalar domains and nested vectors', () => {
+    expect(shapeForDomain('poly', parseExpression('x + y'))).toEqual({});
+    expect(shapeForDomain('vector', parseExpression('[[1, 0], [0, 1]]'))).toEqual({});
+  });
+
+  it('does not call a ragged numeric matrix singular', () => {
+    expect(shapeForDomain('matrix', parseExpression('[[1, 2], [3]]'))).toEqual({
+      dimension: 2,
+      isSingular: false,
+    });
   });
 });

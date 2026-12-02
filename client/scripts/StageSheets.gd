@@ -13,6 +13,8 @@ var _kind: Label
 var _title: Label
 var _desc: Label
 var _note: Label
+var _choice_row: HFlowContainer
+var _selected_choice := ""
 var _confirm: Button
 var _cancel: Button
 var _tray_open := false
@@ -52,6 +54,8 @@ func _ready() -> void:
 
 
 func open_tray(kind: String, title: String, desc: String, note: String, confirm: String, enabled: bool) -> void:
+	_clear_choice_buttons()
+	_selected_choice = ""
 	_kind.text = kind
 	_title.text = title
 	_desc.text = desc
@@ -75,6 +79,9 @@ func open_tray(kind: String, title: String, desc: String, note: String, confirm:
 
 
 func close_tray() -> void:
+	# Buttons go away with the tray. The selected id stays until the next
+	# open so the confirm handler can still read tray_choice().
+	_clear_choice_buttons()
 	if not _tray_open:
 		_tray.visible = false
 		return
@@ -348,6 +355,11 @@ func _build_tray() -> void:
 	_note = _lab("", ReadingRoom.mono(), 12, ReadingRoom.INK_2, false)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	steps.add_child(_note)
+	_choice_row = HFlowContainer.new()
+	_choice_row.visible = false
+	_choice_row.add_theme_constant_override("h_separation", 6)
+	_choice_row.add_theme_constant_override("v_separation", 6)
+	steps.add_child(_choice_row)
 	var actions := VBoxContainer.new()
 	actions.custom_minimum_size = Vector2(132, 0)
 	actions.add_theme_constant_override("separation", 8)
@@ -370,6 +382,80 @@ func _build_tray() -> void:
 	_cancel.pressed.connect(func() -> void: tray_cancelled.emit())
 	actions.add_child(_cancel)
 	_paint_confirm()
+
+
+## Optional chip row under the tray note. The first id is selected. One
+## choice stays selected but the row stays hidden — the confirm handler
+## still reads it through tray_choice().
+func set_tray_choices(ids: Array, labels: Array) -> void:
+	_clear_choice_buttons()
+	_selected_choice = ""
+	if ids.is_empty():
+		return
+	for i in ids.size():
+		var id := String(ids[i])
+		var label := String(labels[i]) if i < labels.size() else id
+		var button := Button.new()
+		button.text = label
+		button.focus_mode = Control.FOCUS_NONE
+		button.set_meta("choice_id", id)
+		button.custom_minimum_size = Vector2(0, 28)
+		button.add_theme_font_override("font", ReadingRoom.mono())
+		button.add_theme_font_size_override("font_size", 12)
+		button.pressed.connect(_select_choice.bind(id))
+		_choice_row.add_child(button)
+		if i == 0:
+			_selected_choice = id
+	_choice_row.visible = ids.size() > 1
+	_tray.offset_top = -456.0 if ids.size() > 1 else -360.0
+	_paint_choices()
+
+
+func tray_choice() -> String:
+	return _selected_choice
+
+
+func _select_choice(id: String) -> void:
+	_selected_choice = id
+	_paint_choices()
+
+
+func _paint_choices() -> void:
+	if _choice_row == null:
+		return
+	for child in _choice_row.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		var on := String(button.get_meta("choice_id", "")) == _selected_choice
+		button.add_theme_color_override("font_color", ReadingRoom.INK if on else ReadingRoom.INK_3)
+		button.add_theme_stylebox_override("normal", _choice_style(on))
+		button.add_theme_stylebox_override("hover", _choice_style(true))
+		button.add_theme_stylebox_override("pressed", _choice_style(true))
+
+
+func _choice_style(on: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.93, 0.89, 0.82, 1) if on else Color(0, 0, 0, 0)
+	sb.border_color = ReadingRoom.RED if on else ReadingRoom.INK_4
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	return sb
+
+
+func _clear_choice_buttons() -> void:
+	if _choice_row == null:
+		return
+	for child in _choice_row.get_children():
+		_choice_row.remove_child(child)
+		child.queue_free()
+	_choice_row.visible = false
+	if _tray != null:
+		_tray.offset_top = -360.0
 
 
 func _build_anchors() -> void:
