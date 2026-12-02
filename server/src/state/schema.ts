@@ -42,7 +42,7 @@ export class CardSchema extends Schema {
   deckType: string = ''; // "FCC" | "Number" | "Action"
 
   @type('string')
-  cardType: string = ''; // "addTerm" | "offensive" | "shield" | "trap" | "theorem" | "derivative" | "integral" | "definiteIntegral" | "limit" | "integrable" | "addBoard" | "forceEval" | "eval" | "constant"
+  cardType: string = ''; // "addTerm" | "offensive" | "shield" | "trap" | "theorem" | "derivative" | "integral" | "definiteIntegral" | "limit" | "integrable" | "addBoard" | "forceEval" | "eval" | "eigenvalue" | "rank" | "constant"
 
   @type('string')
   subtype: string = '';

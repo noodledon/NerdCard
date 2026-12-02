@@ -44,6 +44,15 @@ export function isMatrixExpression(expression: string): boolean {
   }
 }
 
+/** True when the expression parses to a flat vector literal such as `[1, 0]`. */
+export function isVectorExpression(expression: string): boolean {
+  try {
+    return vectorItemCount(parseExpression(expression)) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Row count of a matrix expression — the board `dimension` marker for LA
  * boards (rank for the non-singular catalog matrices). Undefined when the
