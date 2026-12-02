@@ -79,6 +79,11 @@ describe('T9 raw vs eligible gating', () => {
   it('f(x,y) = sin(x) + cos(y) -> raw 3', () => {
     expect(computeComplexity(parseExpression('sin(x) + cos(y)'))).toBe(3);
   });
+
+  it('parenthesized sums score the same terms-beyond-first as the unwrapped form', () => {
+    expect(computeComplexity(parseExpression('(x^2 + y)'))).toBe(3);
+    expect(computeComplexity(parseExpression('(sin(x) + cos(y))'))).toBe(3);
+  });
 });
 
 describe('T9 composition detection', () => {

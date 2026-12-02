@@ -35,6 +35,13 @@ function opOf(node: MathNode): string | undefined {
   return (node as unknown as { op?: string }).op;
 }
 
+/** Same peel as domain validators: `(x + y)` is an addition, not one atom. */
+function unwrapParens(node: MathNode): MathNode {
+  return node.type === 'ParenthesisNode'
+    ? unwrapParens((node as unknown as { content: MathNode }).content)
+    : node;
+}
+
 /**
  * Collect the distinct variable symbol names referenced by a parsed expression.
  *
@@ -69,29 +76,34 @@ export function countDistinctVariables(node: MathNode): number {
  * Count the top-level addition operands of an expression.
  *
  * Walks the top-level chain of `OperatorNode` with `op === '+'` and counts the
- * leaf operands (each non-`+` sub-expression counts as one term). If the root is
+ * leaf operands (each non-`+` sub-expression counts as one term). Parentheses
+ * are unwrapped at every step so `(x + y)` and `sin(x) + (cos(x) + tan(x))`
+ * match the domain validators' `unwrapParens` walk. If the unwrapped root is
  * not a top-level addition, the expression is a single term → returns 1.
  *
  * Examples:
  *   "x"                 -> 1
  *   "x^2 + 3*x"         -> 2
  *   "x*y + z + 1"       -> 3
+ *   "(x^2 + 3*x + 1)"   -> 3
  *   "sin(x)"            -> 1   (root is a FunctionNode, not '+')
  *   "[[1,2],[3,4]]"     -> 1   (root is an ArrayNode, not '+')
  */
 export function countTerms(node: MathNode): number {
-  if (node.type === 'OperatorNode' && opOf(node) === '+') {
+  const inner = unwrapParens(node);
+  if (inner.type === 'OperatorNode' && opOf(inner) === '+') {
     let count = 0;
     const collect = (n: MathNode): void => {
-      if (n.type === 'OperatorNode' && opOf(n) === '+') {
-        for (const arg of (n as unknown as { args: MathNode[] }).args) {
+      const u = unwrapParens(n);
+      if (u.type === 'OperatorNode' && opOf(u) === '+') {
+        for (const arg of (u as unknown as { args: MathNode[] }).args) {
           collect(arg);
         }
       } else {
         count += 1;
       }
     };
-    for (const arg of (node as unknown as { args: MathNode[] }).args) {
+    for (const arg of (inner as unknown as { args: MathNode[] }).args) {
       collect(arg);
     }
     return count;
