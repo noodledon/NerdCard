@@ -88,6 +88,19 @@ describe('messages', () => {
     }
   });
 
+  it('play_card keeps an Add Term summand through the schema', () => {
+    const result = parseClientMessage({
+      type: 'play_card',
+      cardId: 'fcc-add-term-001',
+      target: { kind: 'self_board', id: 'board-1' },
+      term: '2*x',
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok && result.message.type === 'play_card') {
+      expect(result.message.term).toBe('2*x');
+    }
+  });
+
   it('set_trap accepts a missing trigger (server derives it from the card)', () => {
     expect(parseClientMessage({ type: 'set_trap', cardId: 'card-1' }).ok).toBe(true);
     // A client-supplied value still validates for backward compatibility.

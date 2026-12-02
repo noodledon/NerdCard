@@ -33,6 +33,9 @@ export const PlayCardSchema = z.object({
   // Add Board: the space to grant (vector, matrix, trig, ...). Optional —
   // the server auto-picks an unused legal domain when omitted.
   domain: z.string().min(1).max(32).optional(),
+  // Add Term: the summand to append. Optional — the server falls back to
+  // the card's catalog costExpression (`t`) when omitted or blank.
+  term: z.string().max(500).optional(),
 });
 
 export const DrawCardsDeckChoiceSchema = z.object({

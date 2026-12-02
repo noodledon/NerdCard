@@ -3,6 +3,7 @@ import { getCardById } from '../../data/load-catalog.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
 import { giveCard } from '../helpers/give-card.js';
+import { pinMainBoards } from '../helpers/pin-opening.js';
 import { catalogCardToSchema, type FunctionBoardSchema } from '../../state/schema.js';
 
 function gameInPlay(): NerdiClashGame {
@@ -36,6 +37,7 @@ describe('play_card routing', () => {
 
   it('routes Add Term to the board modifier rather than HP damage', async () => {
     const game = gameInPlay();
+    pinMainBoards(game, 'poly');
     const p1 = game.getPlayer('p1');
     const p2 = game.getPlayer('p2');
     if (!p1 || !p2) throw new Error('players missing');

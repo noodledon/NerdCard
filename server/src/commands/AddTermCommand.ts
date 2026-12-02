@@ -1,3 +1,6 @@
+import { parseExpression } from '../math/expressions.js';
+import { validateByDomain } from '../math/validation.js';
+import type { BaseDomain } from '../shared/types.js';
 import {
   cardDisplayName,
   failure,
@@ -38,7 +41,22 @@ export class AddTermCommand extends GameCommand<AddTermPayload> {
       return success({ fizzled: true });
     }
     if (!term.trim()) return failure('term is required');
-    board.expression = `(${board.expression}) + (${term})`;
+    // §6.1 / §5.1–5.2: the resulting expression must still obey the board
+    // domain (degree ≤5, coefficients in −5..5, trig/exp term caps, …).
+    // Reject before mutating so a failed Term Surge is retryable.
+    // A wiped board (empty expression after eval) has no sum to wrap —
+    // the term becomes the new expression, still domain-checked.
+    const combined = board.expression.trim()
+      ? `(${board.expression}) + (${term})`
+      : term;
+    try {
+      const node = parseExpression(combined);
+      const validation = validateByDomain(board.domain as BaseDomain, node);
+      if (!validation.ok) return failure(validation.reason ?? 'invalid expression');
+    } catch (error) {
+      return failure(error instanceof Error ? error.message : 'invalid expression');
+    }
+    board.expression = combined;
     moveCardToGraveyard(player, cardId);
     this.context()?.emitGameEvent?.('play_card', playerId, {
       cardId,
