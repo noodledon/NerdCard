@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (33). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Nullity Lance is the official §7.3 rank-and-nullity FCC.",
+  "_comment": "FROZEN for v1 card count (34). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -142,6 +142,17 @@
       "rarity": "legendary",
       "effectType": "rank",
       "effectParams": { "op": "rank" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-la-inverse-001",
+      "name": "Inverse Lance",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Inverse",
+      "rarity": "legendary",
+      "effectType": "inverse",
+      "effectParams": { "op": "inv" },
       "targetRules": {}
     },
     {
