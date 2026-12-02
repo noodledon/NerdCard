@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (30). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3).",
+  "_comment": "FROZEN for v1 card count (31). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -44,6 +44,17 @@
       "effectType": "limit",
       "effectParams": { "op": "limit" },
       "targetRules": {}
+    },
+    {
+      "id": "fcc-calc-integrable-001",
+      "name": "Integrable?",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Integrable?",
+      "rarity": "rare",
+      "effectType": "integrable",
+      "effectParams": { "op": "integrable" },
+      "targetRules": { "scope": "opp_board" }
     },
     {
       "id": "fcc-nt-modular-001",

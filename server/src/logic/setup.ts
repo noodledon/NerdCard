@@ -1,9 +1,9 @@
 /**
  * Official match opening (rulebook §3.1–3.3).
  *
- * Data, not a second rules engine: the 30-card catalog remains the draw
- * piles; this module deals the allocated opening resources and picks the
- * starting board domain. Mode profiles overlay the counts.
+ * Data, not a second rules engine: the catalog remains the draw piles;
+ * this module deals the allocated opening resources and picks the starting
+ * board domain. Mode profiles overlay the counts.
  *
  * Deviations from a line-by-line reading of docs/NerdiCard.txt — each is a
  * playable fix, not a stub:

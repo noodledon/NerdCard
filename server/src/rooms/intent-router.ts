@@ -13,6 +13,7 @@ import type { GameRoomState } from '../state/schema.js';
 const ROUTED_PLAY_CARD_TYPES = new Set([
   'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
   'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'limit',
+  'integrable',
   'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue',
 ]);
 
@@ -221,6 +222,20 @@ export function toCommandIntent(
         }
         case 'integral':
           return { intent: 'integral', payload: { playerId, cardId, boardId } };
+        case 'integrable': {
+          const ownerId = target.kind === 'opp_board' && targetId
+            ? boardOwnerId(state, targetId)
+            : attackPayload.targetPlayerId;
+          return {
+            intent: 'integrable',
+            payload: {
+              playerId,
+              cardId,
+              targetPlayerId: ownerId && ownerId !== playerId ? ownerId : attackPayload.targetPlayerId,
+              targetBoardId: attackPayload.targetBoardId,
+            },
+          };
+        }
         case 'limit': {
           const variable = typeof payload.variable === 'string' && payload.variable !== ''
             ? payload.variable

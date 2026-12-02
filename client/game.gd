@@ -1789,6 +1789,8 @@ func _board_target_candidates(card_type: String) -> Array:
 			return _own_board_candidates()
 		"ntTheorem":
 			return _opponent_board_candidates()
+		"integrable":
+			return _opponent_board_candidates()
 		"transform":
 			return _matrix_candidates(_own_board_candidates())
 		"eigenvalue":
@@ -2521,7 +2523,7 @@ func _inspector_type_label(card_type: String, subtype: String) -> String:
 		return "Action · evaluation"
 	if card_type == "forceEval":
 		return "Action · showdown"
-	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "limit", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
 		return "FCC · board edit"
 	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
 
@@ -2648,7 +2650,7 @@ func _on_card_clicked(card_id: String) -> void:
 		_stage(clicked_card, "staged play", "This play needs no board.", "Play", true, _confirm_none_play.bind(card_id))
 		return
 
-	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue"]:
+	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable"]:
 		_stage_board_target(clicked_card)
 		return
 
@@ -3198,7 +3200,7 @@ func _zones_for_button(button: CardButton) -> Array:
 		return ["anchor"]
 	if subtype == "Prime" or subtype == "Irrational" or button.card_id.begins_with("num-"):
 		return ["opp"]
-	if type_name in ["offensive", "martialTheorem", "ntTheorem", "eigenvalue"]:
+	if type_name in ["offensive", "martialTheorem", "ntTheorem", "eigenvalue", "integrable"]:
 		return ["opp"]
 	if (type_name == "derivative" or type_name == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
 		return ["self", "opp"]
@@ -3815,6 +3817,8 @@ func _locate_board(board_id: String) -> Dictionary:
 func _play_glyph(card_id: String) -> String:
 	if "derivative" in card_id:
 		return "d/dx"
+	if "integrable" in card_id:
+		return "∫?"
 	if "integral" in card_id:
 		return "∫"
 	if "limit" in card_id:

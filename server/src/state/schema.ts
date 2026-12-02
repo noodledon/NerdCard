@@ -42,7 +42,7 @@ export class CardSchema extends Schema {
   deckType: string = ''; // "FCC" | "Number" | "Action"
 
   @type('string')
-  cardType: string = ''; // "addTerm" | "offensive" | "shield" | "trap" | "theorem" | "derivative" | "addBoard" | "forceEval" | "eval" | "constant"
+  cardType: string = ''; // "addTerm" | "offensive" | "shield" | "trap" | "theorem" | "derivative" | "integral" | "limit" | "integrable" | "addBoard" | "forceEval" | "eval" | "constant"
 
   @type('string')
   subtype: string = '';
@@ -285,6 +285,13 @@ export class PlayerSchema extends Schema {
    */
   @type('boolean')
   artifactTheoremActive: boolean = false;
+
+  /**
+   * §7.1 Integrable? cadence: turnIndex when this seat last resolved the
+   * challenge. -1 = never. Replay is rejected until turnIndex >= last + 3.
+   */
+  @type('number')
+  lastIntegrableChallengeTurn: number = -1;
 }
 
 // ─── RoomConfigSchema ──────────────────────────────────────────────────────────

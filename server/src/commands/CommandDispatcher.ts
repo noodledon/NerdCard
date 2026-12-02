@@ -9,6 +9,7 @@ import { EigenvalueCommand, type EigenvaluePayload } from './EigenvalueCommand.j
 import { EvalCommand, type EvalPayload } from './EvalCommand.js';
 import { ForceEvalCommand, type ForceEvalPayload } from './ForceEvalCommand.js';
 import { IntegralCommand, type IntegralPayload } from './IntegralCommand.js';
+import { IntegrableCommand, type IntegrablePayload } from './IntegrableCommand.js';
 import { LimitCommand, type LimitPayload } from './LimitCommand.js';
 import { MatrixCommand, type MatrixPayload } from './MatrixCommand.js';
 import { ModularCommand, type ModularPayload } from './ModularCommand.js';
@@ -34,6 +35,7 @@ export type CommandIntent =
   | { intent: 'draw'; payload: DrawPayload }
   | { intent: 'derivative'; payload: DerivativePayload }
   | { intent: 'integral'; payload: IntegralPayload }
+  | { intent: 'integrable'; payload: IntegrablePayload }
   | { intent: 'limit'; payload: LimitPayload }
   | { intent: 'modular'; payload: ModularPayload }
   | { intent: 'nt-theorem'; payload: NtTheoremPayload }
@@ -66,6 +68,7 @@ export class CommandDispatcher {
       case 'draw': return new DrawCommand() as GameCommand<unknown>;
       case 'derivative': return new DerivativeCommand() as GameCommand<unknown>;
       case 'integral': return new IntegralCommand() as GameCommand<unknown>;
+      case 'integrable': return new IntegrableCommand() as GameCommand<unknown>;
       case 'limit': return new LimitCommand() as GameCommand<unknown>;
       case 'modular': return new ModularCommand() as GameCommand<unknown>;
       case 'nt-theorem': return new NtTheoremCommand() as GameCommand<unknown>;

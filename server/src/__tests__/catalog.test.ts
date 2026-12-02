@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 30 cards", () => {
-    expect(loadCatalog().length).toBe(30);
+  it("loads exactly 31 cards", () => {
+    expect(loadCatalog().length).toBe(31);
   });
 
   it("resolves a card by id", () => {
@@ -33,6 +33,7 @@ describe("card catalog", () => {
       "derivative",
       "integral",
       "limit",
+      "integrable",
       "modular",
       "prime",
       "nt_theorem",
