@@ -41,6 +41,7 @@ export function buildStateSnapshot(state: GameRoomState): Record<string, unknown
     // Mode lives on state.config (schema); snapshots surface it flat since
     // config is not otherwise snapshotted.
     mode: state.config.mode,
+    maxPlayers: state.config.maxPlayers,
     phase: state.phase,
     currentTurnPlayerId: state.currentTurnPlayerId,
     turnDeadline: state.turnDeadline,

@@ -12,7 +12,8 @@ import { recordGameOver, type MatchStore, type StatsKey } from './persistence/ma
 interface JsonClient {
   ws: WebSocket;
   sessionId: string;
-  role: 'p1' | 'p2';
+  /** Seat label `p1`…`pN` in join order — 2P rooms still emit p1/p2. */
+  role: string;
   /** Room this seat belongs to — teardown/reclaim stay inside it. */
   slot: GameSlot;
 }
@@ -29,6 +30,8 @@ interface JsonClient {
  */
 interface GameSlot {
   name: string;
+  /** Seats this room waits for before startGame. Captured from the creating join; default 2. */
+  maxPlayers: number;
   /**
    * The room's GameMode — captured from the creating join's `join_room.mode`,
    * fixed for the slot's life. A later join naming this room with a different
@@ -94,9 +97,30 @@ const DEFAULT_ROOM = 'nerdiclash';
 /**
  * Hard ceiling on simultaneously-live slots. Without it each distinct room
  * name in a join would spawn a game + queue forever — a one-packet memory
- * leak. 16 concurrent 2P rooms is far beyond v1's expected load.
+ * leak. 16 concurrent rooms is far beyond v1's expected load.
  */
 const ROOM_CAP = 16;
+
+/** Default room size (pre-N-player clients omit join_room.maxPlayers). */
+const DEFAULT_MAX_PLAYERS = 2;
+/** Inclusive cap on join_room.maxPlayers — table size, not ROOM_CAP. */
+const MAX_PLAYERS_CAP = 8;
+
+function seatRole(game: NerdiClashGame, sessionId: string): string {
+  const idx = [...game.state.players.keys()].indexOf(sessionId);
+  return `p${Math.max(0, idx) + 1}`;
+}
+
+/**
+ * Missing/empty → 2 (2P rooms stay the default); anything else must be an
+ * integer in [2, 8] or the join is INVALID_PAYLOAD.
+ */
+function normalizeMaxPlayers(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_MAX_PLAYERS;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n < DEFAULT_MAX_PLAYERS || n > MAX_PLAYERS_CAP) return null;
+  return n;
+}
 
 const ROOM_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,32}$/;
 
@@ -393,6 +417,7 @@ export class JsonBridgeServer {
     const slot: GameSlot = {
       name: room,
       mode,
+      maxPlayers: DEFAULT_MAX_PLAYERS,
       game: undefined,
       clients: new Map(),
       reconnectTokens: new Map(),
@@ -440,12 +465,23 @@ export class JsonBridgeServer {
       });
       return;
     }
+    const requestedMax = normalizeMaxPlayers(msg.maxPlayers);
+    if (requestedMax === null) {
+      this.send(ws, {
+        type: 'error',
+        code: ErrorCode.INVALID_PAYLOAD,
+        message: `maxPlayers must be an integer ${DEFAULT_MAX_PLAYERS}–${MAX_PLAYERS_CAP}`,
+      });
+      return;
+    }
     const slot = this.slotForJoin(ws, msg, mode);
     if (!slot) return;
 
     if (!slot.game) {
+      slot.maxPlayers = requestedMax;
       try {
         slot.game = new NerdiClashGame(slot.mode);
+        slot.game.state.config.maxPlayers = slot.maxPlayers;
       } catch (err) {
         // A constructor throw must not strand a clientless slot — it would
         // consume ROOM_CAP forever (no live socket ever triggers teardown).
@@ -483,7 +519,7 @@ export class JsonBridgeServer {
         // its 'close' → handleDisconnect then finds no client for that ws,
         // so it can't unseat the new entry.
         const prior = slot.clients.get(rejoinId);
-        const role: 'p1' | 'p2' = [...game.state.players.keys()][0] === rejoinId ? 'p1' : 'p2';
+        const role = seatRole(game, rejoinId);
         slot.clients.set(rejoinId, { ws, sessionId: rejoinId, role, slot });
         prior?.ws.close();
         game.reconnectPlayer(rejoinId, displayName, identity);
@@ -506,15 +542,19 @@ export class JsonBridgeServer {
       return;
     }
 
-    if (game.playerCount() >= 2) {
-      this.send(ws, { type: 'error', code: 'ROOM_FULL', message: 'Game already has 2 players' });
+    if (game.playerCount() >= slot.maxPlayers) {
+      this.send(ws, {
+        type: 'error',
+        code: 'ROOM_FULL',
+        message: `Game already has ${slot.maxPlayers} players`,
+      });
       ws.close();
       return;
     }
 
     const sessionId = `json-${this.nextSessionId++}`;
     const reconnectToken = randomUUID();
-    const role: 'p1' | 'p2' = game.playerCount() === 0 ? 'p1' : 'p2';
+    const role = `p${game.playerCount() + 1}`;
 
     game.addPlayer(sessionId, displayName ?? sessionId, identity);
     slot.reconnectTokens.set(sessionId, reconnectToken);
@@ -523,7 +563,7 @@ export class JsonBridgeServer {
     this.send(ws, { type: 'joined', sessionId, role, reconnectToken, mode: slot.mode });
     this.sendDefenseResumedIfNeeded(ws, slot);
 
-    if (game.playerCount() === 2) {
+    if (game.playerCount() === slot.maxPlayers) {
       game.startGame();
       // Force an immediate snapshot so both clients receive the construction
       // phase right away instead of waiting for the next 100ms interval tick.
@@ -542,6 +582,7 @@ export class JsonBridgeServer {
     const rooms = [...this.slots.values()].map((slot) => ({
       name: slot.name,
       playerCount: slot.game?.playerCount() ?? 0,
+      maxPlayers: slot.maxPlayers,
       connected: slot.clients.size,
       phase: slot.game?.state.phase ?? Phase.waiting,
       mode: slot.mode,
@@ -581,10 +622,11 @@ export class JsonBridgeServer {
   }
 
   /**
-   * One player's rematch vote. Valid only in gameOver; the second vote swaps
-   * in a fresh NerdiClashGame — never reuse the finished object (stale FSM,
-   * queue and timer residue). Seats keep sessionIds, roles and reconnect
-   * tokens: the same slots.clients map keeps streaming, so no socket churn.
+   * One player's rematch vote. Valid only in gameOver; once every seated
+   * player has opted in, swap in a fresh NerdiClashGame — never reuse the
+   * finished object (stale FSM, queue and timer residue). Seats keep
+   * sessionIds, roles and reconnect tokens: the same slots.clients map
+   * keeps streaming, so no socket churn. 2P still resets on the second vote.
    */
   private voteRematch(slot: GameSlot, sessionId: string): CommandResult {
     const game = slot.game;
@@ -613,6 +655,7 @@ export class JsonBridgeServer {
       identity: p.identity,
     }));
     const fresh = new NerdiClashGame(slot.mode);
+    fresh.state.config.maxPlayers = slot.maxPlayers;
     fresh.setEventListener((ev) => this.broadcastGameEvent(slot, ev));
     slot.game = fresh;
     slot.matchStartedAt = Date.now();

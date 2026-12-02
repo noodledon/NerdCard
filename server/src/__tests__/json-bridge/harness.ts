@@ -42,6 +42,7 @@ export interface SnapshotPlayer {
 export interface SnapshotState {
   phase?: string;
   currentTurnPlayerId?: string;
+  maxPlayers?: number;
   winner?: string;
   winReason?: string;
   forceEvalRequested?: boolean;
@@ -264,5 +265,33 @@ export async function joinTwoPlayers(
     c1, c2,
     sid1: String(j1.sessionId), sid2: String(j2.sessionId),
     tok1: String(j1.reconnectToken), tok2: String(j2.reconnectToken),
+  };
+}
+
+/** Three seats into one room — creating join sets maxPlayers: 3. */
+export async function joinThreePlayers(
+  room = 'nerdiclash',
+  names: [string?, string?, string?] = [],
+): Promise<{
+  c1: BridgeClient; c2: BridgeClient; c3: BridgeClient;
+  sid1: string; sid2: string; sid3: string;
+  tok1: string; tok2: string; tok3: string;
+}> {
+  const extras = { room, maxPlayers: 3 };
+  const c1 = await connect();
+  const j1 = await joinRoom(c1, { ...(names[0] ? { displayName: names[0] } : {}), ...extras });
+  expect(j1.type).toBe('joined');
+  const c2 = await connect();
+  const j2 = await joinRoom(c2, { ...(names[1] ? { displayName: names[1] } : {}), room });
+  expect(j2.type).toBe('joined');
+  const c3 = await connect();
+  const j3 = await joinRoom(c3, { ...(names[2] ? { displayName: names[2] } : {}), room });
+  expect(j3.type).toBe('joined');
+  const live = bridgeRef.bridge.slot(room)?.game;
+  if (live) pinMainBoards(live, 'poly');
+  return {
+    c1, c2, c3,
+    sid1: String(j1.sessionId), sid2: String(j2.sessionId), sid3: String(j3.sessionId),
+    tok1: String(j1.reconnectToken), tok2: String(j2.reconnectToken), tok3: String(j3.reconnectToken),
   };
 }
