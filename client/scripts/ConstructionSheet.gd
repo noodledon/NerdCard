@@ -257,7 +257,7 @@ func _fill_tokens(tokens: PackedStringArray) -> void:
 		tok.size = need
 
 
-func show_sheet(id: String, rebuild: bool, seconds: int, domain: String = "poly") -> void:
+func show_sheet(id: String, rebuild: bool, seconds: int, domain: String = "poly", extra_tokens: PackedStringArray = PackedStringArray()) -> void:
 	var next_domain := domain.to_lower() if domain != "" else "poly"
 	var switched := id != board_id or next_domain != _domain
 	board_id = id
@@ -270,7 +270,18 @@ func show_sheet(id: String, rebuild: bool, seconds: int, domain: String = "poly"
 		_title.text = "%s the %s board" % ["Rebuild" if rebuild else "Build", String(spec["name"])]
 	_sub.text = String(spec["rebuild"] if rebuild else spec["build"])
 	_expr.placeholder_text = String(spec["placeholder"])
-	_fill_tokens(spec["tokens"] as PackedStringArray)
+	var tokens: PackedStringArray = spec["tokens"] as PackedStringArray
+	for extra in extra_tokens:
+		if extra == "":
+			continue
+		var seen := false
+		for existing in tokens:
+			if existing == extra:
+				seen = true
+				break
+		if not seen:
+			tokens.append(extra)
+	_fill_tokens(tokens)
 	var opening := not visible
 	visible = true
 	if opening or not _shown or switched:
