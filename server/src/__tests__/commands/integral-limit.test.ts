@@ -67,6 +67,25 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
     expect(handIds).not.toContain('fcc-calc-limit-001');
   });
 
+  it('integral does not rewrite a non-elementary exp(-x^2) board', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'exp(-x^2)';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'none' },
+    }));
+
+    expect(result.ok).toBe(false);
+    expect(board.expression).toBe('exp(-x^2)');
+    const handIds = [...p1.hand].map((c) => c?.id);
+    expect(handIds).toContain('fcc-calc-integral-001');
+  });
+
   it('integral returns ok:false on the stub for a non-polynomial board', async () => {
     const game = gameInPlay();
     const p1 = game.getPlayer('p1');
@@ -136,6 +155,80 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
   });
   },
 );
+
+describe('IntegralCommand leftover Integral(...) guard', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('does not write a leftover Integral(...) onto the board', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'exp(-x^2)';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'Integral(exp(-x**2), x)',
+    });
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'none' },
+    }));
+
+    expect(result).toMatchObject({ ok: true, fizzled: true });
+    expect(board.expression).toBe('exp(-x^2)');
+    const handIds = [...p1.hand].map((c) => c?.id);
+    expect(handIds).not.toContain('fcc-calc-integral-001');
+  });
+
+  it('still writes a closed-form polynomial antiderivative', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'x**3/3',
+    });
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'none' },
+    }));
+
+    expect(result).toEqual({ ok: true });
+    expect(board.expression).toBe('x^3/3');
+    const handIds = [...p1.hand].map((c) => c?.id);
+    expect(handIds).not.toContain('fcc-calc-integral-001');
+  });
+
+  it('does not treat Integral inside an unrelated identifier as unevaluated', async () => {
+    const game = gameInPlay();
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'IntegralSine(x)',
+    });
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'none' },
+    }));
+
+    expect(result).toEqual({ ok: true });
+    expect(board.expression).toBe('IntegralSine(x)');
+  });
+});
 
 const DEFINITE_ID = 'fcc-calc-definite-001';
 
