@@ -6,6 +6,7 @@ import {
   cardDisplayName,
   failure,
   findBoard,
+  findCard,
   getOpponent,
   getPlayer,
   isAggressiveActionUsed,
@@ -20,6 +21,7 @@ import {
   type CommandResult,
   GameCommand,
 } from './base.js';
+import { boundToken, isNumberBoundCard } from './DefiniteIntegralCommand.js';
 
 export interface LimitPayload {
   playerId: string;
@@ -34,6 +36,14 @@ export interface LimitPayload {
   targetPlayerId?: string;
   targetBoardId?: string;
   variable?: string;
+  /**
+   * Official §7.1 specified approach point. Finite number or a named
+   * constant the engine already accepts (`pi`). `0` is first-class and does
+   * not require a card. A number/anchor still in hand may be named via
+   * `approachCardId` instead; that card is never spent.
+   */
+  approach?: number | string;
+  approachCardId?: string;
 }
 
 const STUB_PATTERN = /Not implemented in v1/;
@@ -47,9 +57,47 @@ function sympyToMathjs(expr: string): string {
     .replace(/\binf\b/g, 'Infinity');
 }
 
+function isSpecifiedApproach(payload: LimitPayload): boolean {
+  if (typeof payload.approachCardId === 'string' && payload.approachCardId.trim() !== '') {
+    return true;
+  }
+  if (typeof payload.approach === 'number' && Number.isFinite(payload.approach)) {
+    return true;
+  }
+  return typeof payload.approach === 'string' && payload.approach.trim() !== '';
+}
+
+function isUndefinedOrInfiniteExpr(expr: string): boolean {
+  const rewritten = sympyToMathjs(expr);
+  if (/\bInfinity\b|\bNaN\b/.test(rewritten)) return true;
+  let node;
+  try {
+    node = parseExpression(rewritten);
+  } catch {
+    return true;
+  }
+  if (listVariables(node).length > 0) return false;
+  try {
+    const value = mathEngine.evaluate(rewritten, {});
+    if (typeof value === 'number') return !Number.isFinite(value);
+    return /\bInfinity\b|\bNaN\b/.test(mathEngine.toString(value));
+  } catch {
+    return true;
+  }
+}
+
 /** Applies the catalog's limit FCC to one of the player's active boards. */
 export class LimitCommand extends GameCommand<LimitPayload> {
-  async execute({ playerId, cardId, boardId, targetPlayerId, targetBoardId, variable }: LimitPayload): Promise<CommandResult> {
+  async execute({
+    playerId,
+    cardId,
+    boardId,
+    targetPlayerId,
+    targetBoardId,
+    variable,
+    approach,
+    approachCardId,
+  }: LimitPayload): Promise<CommandResult> {
     const state = this.gameState();
     if (!phaseAllowed(state, ['play'])) return failure('limit only in play');
 
@@ -59,6 +107,28 @@ export class LimitCommand extends GameCommand<LimitPayload> {
     const card = requiredCard(player, cardId);
     if (isFailure(card)) return card;
     if (card.cardType !== 'limit') return failure('limit card required');
+
+    if (!isSpecifiedApproach({ playerId, cardId, approach, approachCardId })) {
+      return failure('approach point required');
+    }
+
+    let point: number | string;
+    const namedCardId = approachCardId?.trim();
+    if (namedCardId) {
+      if (namedCardId === cardId) return failure('approach must be a number card');
+      const pointCard = findCard(player, namedCardId);
+      if (!pointCard) return failure(`card ${namedCardId} is not in player's hand`);
+      if (!isNumberBoundCard(pointCard) && pointCard.subtype !== 'Anchor') {
+        return failure('approach must be a number card');
+      }
+      const token = boundToken(pointCard);
+      if (!token) return failure('approach must be a number card');
+      point = token;
+    } else if (typeof approach === 'number') {
+      point = approach;
+    } else {
+      point = String(approach).trim();
+    }
 
     const targetsOpponent = targetPlayerId !== undefined || targetBoardId !== undefined;
     let boardOwner: CommandPlayer = player;
@@ -119,9 +189,9 @@ export class LimitCommand extends GameCommand<LimitPayload> {
     }
     let engineResult;
     try {
-      // The wire schema carries no approach point — the catalog card's limit
-      // always approaches 0 (resolveFiniteApproach(0) inside the engine).
-      engineResult = await Promise.resolve(mathEngine.limit(board.expression, selectedVariable, 0));
+      engineResult = await Promise.resolve(
+        mathEngine.limit(board.expression, selectedVariable, point),
+      );
     } catch (error) {
       moveCardToGraveyard(player, cardId);
       emitFizzle('engine_error');
@@ -140,23 +210,32 @@ export class LimitCommand extends GameCommand<LimitPayload> {
     const resultString = typeof engineResult.value === 'string'
       ? sympyToMathjs(engineResult.value)
       : String(engineResult.value);
+
+    const playDetails = targetsOpponent
+      ? { cardId, cardName: cardDisplayName(cardId, card), targetBoardId, variable: selectedVariable, approach: point }
+      : { cardId, cardName: cardDisplayName(cardId, card), boardId: board.boardId, variable: selectedVariable, approach: point };
+
+    if (isUndefinedOrInfiniteExpr(resultString)) {
+      board.isActive = false;
+      board.destroyed = true;
+      if (targetsOpponent) markAggressiveActionUsed(player);
+      this.context()?.emitGameEvent?.('play_card', playerId, {
+        ...playDetails,
+        boardDestroyed: true,
+      });
+      moveCardToGraveyard(player, cardId);
+      return success(
+        targetsOpponent
+          ? { boardDestroyed: true, targetBoardId: board.boardId }
+          : { boardDestroyed: true },
+      );
+    }
+
     board.expression = resultString;
     if (targetsOpponent) {
       markAggressiveActionUsed(player);
-      this.context()?.emitGameEvent?.('play_card', playerId, {
-        cardId,
-        cardName: cardDisplayName(cardId, card),
-        targetBoardId,
-        variable: selectedVariable,
-      });
-    } else {
-      this.context()?.emitGameEvent?.('play_card', playerId, {
-        cardId,
-        cardName: cardDisplayName(cardId, card),
-        boardId: board.boardId,
-        variable: selectedVariable,
-      });
     }
+    this.context()?.emitGameEvent?.('play_card', playerId, playDetails);
     moveCardToGraveyard(player, cardId);
     return success(targetsOpponent ? { targetBoardId: board.boardId } : {});
   }
