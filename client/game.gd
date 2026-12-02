@@ -55,6 +55,7 @@ extends Node2D
 @onready var _room_line_edit: LineEdit = $CanvasLayer/Lobby/Margin/Column/IdentityRow/RoomLineEdit
 @onready var _name_line_edit: LineEdit = $CanvasLayer/Lobby/Margin/Column/IdentityRow/NameLineEdit
 @onready var _mode_option_button: OptionButton = $CanvasLayer/Lobby/Margin/Column/IdentityRow/ModeOption
+@onready var _seats_option_button: OptionButton = $CanvasLayer/Lobby/Margin/Column/IdentityRow/SeatsOption
 @onready var _refresh_rooms_button: Button = $CanvasLayer/Lobby/Margin/Column/ButtonRow/RefreshRoomsButton
 @onready var _leave_button: Button = $CanvasLayer/Table/Shell/TopBar/LeaveButton
 @onready var _rooms_vbox: VBoxContainer = $CanvasLayer/Lobby/Margin/Column/RoomsVBox
@@ -374,6 +375,7 @@ func _ready() -> void:
 	_rematch_button.pressed.connect(_on_rematch_pressed)
 	error_dismiss_timer.timeout.connect(_on_error_dismiss_timeout)
 	_ensure_mode_options()
+	_ensure_seats_options()
 	_room_line_edit.text = ConnectionManager.room_name
 	_render_from_model()
 
@@ -405,6 +407,30 @@ func _ensure_mode_options() -> void:
 		_mode_option_button.add_item(String(option["label"]))
 		_mode_option_button.set_item_metadata(_mode_option_button.item_count - 1, option["value"])
 	_mode_option_button.selected = 0
+
+
+func _ensure_seats_options() -> void:
+	if _seats_option_button.item_count > 0:
+		return
+	for n in range(2, 9):
+		_seats_option_button.add_item("%d seats" % n)
+		_seats_option_button.set_item_metadata(_seats_option_button.item_count - 1, n)
+	_seats_option_button.selected = 0
+
+
+func _selected_seats() -> int:
+	var idx: int = _seats_option_button.selected
+	if idx < 0:
+		idx = 0
+	var meta: Variant = _seats_option_button.get_item_metadata(idx)
+	return int(meta) if meta != null else 2
+
+
+func _select_seats(count: int) -> void:
+	for i in _seats_option_button.item_count:
+		if int(_seats_option_button.get_item_metadata(i)) == count:
+			_seats_option_button.select(i)
+			return
 
 
 ## Room LineEdit between IpLineEdit and ConnectButton — a second named input
@@ -637,9 +663,13 @@ func _on_room_listed(rooms: Array) -> void:
 		var listed_mode: String = String(info.get("mode", ""))
 		var row := Button.new()
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.text = "%s — %d/2 — %s — %s" % [
+		var listed_cap: int = int(info.get("maxPlayers", 2))
+		if listed_cap < 2:
+			listed_cap = 2
+		row.text = "%s — %d/%d — %s — %s" % [
 			listed_name,
 			int(info.get("playerCount", 0)),
+			listed_cap,
 			String(info.get("phase", "waiting")),
 			_mode_label(listed_mode) if listed_mode != "" else "?",
 		]
@@ -648,6 +678,7 @@ func _on_room_listed(rooms: Array) -> void:
 		row.pressed.connect(func() -> void:
 			_room_line_edit.text = listed_name
 			_select_mode(listed_mode)
+			_select_seats(listed_cap)
 		)
 		_rooms_vbox.add_child(row)
 
@@ -682,7 +713,7 @@ func _on_connect_button_pressed() -> void:
 	## (ConnectionManager._rejoin_attempted) — say so up front.
 	_reconnect_pending = GameModel.local_session_id != ""
 	_set_status("Reconnecting…" if _reconnect_pending else "Connecting...")
-	ConnectionManager.connect_to_server(ip_line_edit.text, _name_line_edit.text, _room_line_edit.text, _selected_mode())
+	ConnectionManager.connect_to_server(ip_line_edit.text, _name_line_edit.text, _room_line_edit.text, _selected_mode(), _selected_seats())
 
 
 ## leave_room needs a seat, so send_intent's _joined gate is the right
@@ -809,7 +840,7 @@ func _render_from_model() -> void:
 	elif turn_owner != "":
 		owner_name = "Opponent"
 	if phase == "construction":
-		turn_owner_label.text = "Build: both players"
+		turn_owner_label.text = "Build: all players"
 	elif phase == "waiting" or phase == "":
 		turn_owner_label.text = ""
 	elif phase == "defense":
@@ -990,7 +1021,11 @@ func _render_waiting_state(phase: String, local_player: Dictionary) -> void:
 	var seat_name: String = String(local_player.get("displayName", ""))
 	if seat_name == "":
 		seat_name = "You"
-	_waiting_player_label.text = "Seat: %s" % seat_name
+	var cap := int(GameModel.state.get("maxPlayers", 2))
+	if cap < 2:
+		cap = 2
+	var seated_n: int = GameModel.state.get("players", {}).size()
+	_waiting_player_label.text = "Seat: %s · %d/%d" % [seat_name, seated_n, cap]
 	_event_feed.visible = true
 
 
@@ -1881,7 +1916,7 @@ func _render_game_over(phase: String, state: Dictionary) -> void:
 	if _opponent_wants_rematch:
 		game_over_detail.text += " Opponent wants a rematch."
 	_rematch_button.disabled = _rematch_voted
-	_rematch_button.text = "Waiting for opponent…" if _rematch_voted else "Rematch"
+	_rematch_button.text = "Waiting for other players…" if _rematch_voted else "Rematch"
 
 
 ## Updates the construction countdown, the defense banner, and the draw
@@ -2416,15 +2451,14 @@ func _on_card_clicked(card_id: String) -> void:
 		if bool(local_player.get("aggressiveActionUsedThisTurn", false)):
 			_toast("Your one attack is already spent this turn.")
 			return
-		var opponent_id: String = String(GameModel.opponent_player().get("sessionId", ""))
-		if opponent_id == "":
+		if GameModel.opponent_players().is_empty():
 			_toast("No opponent to target.")
 			return
 		var note := "Hits their HP. They get a defense window."
 		var factor_id: String = GameModel.selected_factor_card_id
 		if factor_id != "" and _hand_has_card(hand, factor_id):
 			note += " Factor %s is armed." % String(CardButtonScript.CARD_SIGILS.get(factor_id, "×"))
-		_stage(clicked_card, "staged play · aggressive", note, "Play attack", true, _confirm_attack.bind(card_id))
+		_stage(clicked_card, "staged play · aggressive", note, "Play attack", true, _confirm_attack.bind(card_id, ""))
 		return
 
 	if card_type == "trap":
@@ -3114,11 +3148,22 @@ func _confirm_factor(card_id: String) -> void:
 	_mark_hand_pick()
 
 
-func _confirm_attack(card_id: String) -> void:
-	var opponent_id := String(GameModel.opponent_player().get("sessionId", ""))
+func _confirm_attack(card_id: String, target_id: String = "") -> void:
+	var opps: Array = GameModel.opponent_players()
+	if opps.is_empty():
+		_toast("No opponent to target.")
+		return
+	if target_id == "" and opps.size() > 1:
+		_offer_attack_targets(card_id, opps)
+		return
+	var opponent_id := target_id
+	if opponent_id == "":
+		opponent_id = String(opps[0].get("sessionId", ""))
 	if opponent_id == "":
 		_toast("No opponent to target.")
 		return
+	if _target_bar != null:
+		_target_bar.visible = false
 	var payload: Dictionary = {
 		"cardId": card_id,
 		"target": {"kind": "opp", "id": opponent_id},
@@ -3129,6 +3174,26 @@ func _confirm_attack(card_id: String) -> void:
 		payload["numberFactorCardIds"] = [factor_id]
 	ConnectionManager.send_intent("play_card", payload)
 	GameModel.selected_factor_card_id = ""
+
+
+func _offer_attack_targets(card_id: String, opps: Array) -> void:
+	if _target_bar == null or _target_options == null:
+		_confirm_attack(card_id, String(opps[0].get("sessionId", "")))
+		return
+	_target_label.text = "Hit whom?"
+	for child in _target_options.get_children():
+		child.queue_free()
+	for opp in opps:
+		if typeof(opp) != TYPE_DICTIONARY:
+			continue
+		var sid := String(opp.get("sessionId", ""))
+		if sid == "":
+			continue
+		var btn := Button.new()
+		btn.text = _seat_name(sid)
+		btn.pressed.connect(_confirm_attack.bind(card_id, sid))
+		_target_options.add_child(btn)
+	_target_bar.visible = true
 
 
 func _confirm_trap(card_id: String) -> void:

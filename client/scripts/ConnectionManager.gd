@@ -15,23 +15,25 @@
 ##     mirrors ServerMessage's StateSnapshotSchema; `{"type": "error", "code",
 ##     "message", "retryable"}` mirrors ServerErrorSchema.
 ##   Join handshake: `{"type": "join_room", "room": <room_name — each name
-##     is an isolated 2P game; blank falls back to "nerdiclash">,
+##     is an isolated game; blank falls back to "nerdiclash">,
 ##     "mode": <GameMode — blank falls back to "nerdiclash"; a live room
 ##     that disagrees answers MODE_MISMATCH (wave-13 M1)>,
+##     "maxPlayers": <optional integer 2–8; captured on the creating join,
+##     default 2 so a pre-N-player client still opens a 2P room>,
 ##     "displayName": <optional>, "sessionId": <optional>,
 ##     "reconnectToken": <optional>,
 ##     "identity": <optional — stable per-install UUID from
 ##     user://identity.cfg; the bridge keys match stats on it (wave-22)>}`
 ##     outbound,
-##     `{"type": "joined", "sessionId": "...", "role": "p1"|"p2",
+##     `{"type": "joined", "sessionId": "...", "role": "p1"|"p2"|…,
 ##     "reconnectToken": "...", "mode": <the room's GameMode>}` inbound.
 ##     Sending the prior sessionId + reconnectToken pair reclaims a
 ##     disconnected seat (json-bridge.ts handleJoin reconnection branch);
 ##     the token proves seat ownership — sessionIds are guessable.
 ##   Room directory: `{"type": "list_rooms"}` outbound is lobby-level — the
 ##     bridge answers ANY connected socket, seated or not, with
-##     `{"type": "room_list", "rooms": [{"name", "playerCount", "connected",
-##     "phase"}]}`. Pull-only: nothing streams the list, clients re-ask.
+##     `{"type": "room_list", "rooms": [{"name", "playerCount", "maxPlayers",
+##     "connected", "phase"}]}`. Pull-only: nothing streams the list, clients re-ask.
 ##   Leave-to-lobby: `{"type": "leave_room"}` outbound unseats this client
 ##     exactly like a drop (isConnected=false, seat stays reclaimable via
 ##     its token while the room lives) but keeps the socket open — the
@@ -92,6 +94,8 @@ var identity: String = ""
 ## GAME_MODES) — sent on every join_room; a live room that disagrees
 ## answers MODE_MISMATCH.
 var game_mode: String = "nerdiclash"
+## Table size asked on a creating join (2–8). Live rooms ignore a mismatch.
+var max_players: int = 2
 ## The mode echoed back in `joined` — the room's authoritative mode, which
 ## on a seat reclaim is whatever the room was created with regardless of
 ## the mode we sent (the bridge ignores mode on reclaim).
@@ -160,7 +164,7 @@ func _generate_uuid() -> String:
 		s.substr(0, 8), s.substr(8, 4), s.substr(12, 4), s.substr(16, 4), s.substr(20, 12)]
 
 
-func connect_to_server(url: String, name_hint: String = "", room_hint: String = "", mode_hint: String = "") -> void:
+func connect_to_server(url: String, name_hint: String = "", room_hint: String = "", mode_hint: String = "", max_players_hint: int = 2) -> void:
 	## Seated already: ignore — re-joining would ROOM_FULL against our own
 	## still-held seat (the bridge keeps it token-reclaimable) and the error
 	## path would wipe the reclaim credentials, orphaning the seat forever.
@@ -169,8 +173,9 @@ func connect_to_server(url: String, name_hint: String = "", room_hint: String = 
 	endpoint = url
 	display_name = name_hint
 	## Blank keeps the bridge default ("nerdiclash") — room names are
-	## [a-zA-Z0-9_-]{1,32} and each is an isolated 2P game (wave-11 T1).
+	## [a-zA-Z0-9_-]{1,32} and each is an isolated game (wave-11 T1).
 	room_name = room_hint if room_hint != "" else "nerdiclash"
+	max_players = clampi(max_players_hint, 2, 8)
 	## Same convention for the GameMode (wave-13 M1): missing/empty is the
 	## v1 default; invalid values are INVALID_PAYLOAD server-side.
 	game_mode = mode_hint if mode_hint != "" else "nerdiclash"
@@ -224,7 +229,7 @@ func _on_ws_connected() -> void:
 
 
 func _send_join() -> void:
-	var join_msg: Dictionary = {"type": "join_room", "room": room_name, "mode": game_mode}
+	var join_msg: Dictionary = {"type": "join_room", "room": room_name, "mode": game_mode, "maxPlayers": max_players}
 	if display_name != "":
 		join_msg["displayName"] = display_name
 	## The stable stats key — displayName above is only the display surface.

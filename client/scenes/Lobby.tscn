@@ -436,6 +436,13 @@ layout_mode = 2
 tooltip_text = "Game mode — fixed for the room once created"
 custom_minimum_size = Vector2(0, 0)
 
+[node name="SeatsOption" type="OptionButton" parent="Margin/Column/IdentityRow"]
+layout_mode = 2
+tooltip_text = "Table size for a new room — ignored when joining a live room"
+custom_minimum_size = Vector2(88, 40)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+
 [node name="ButtonRow" type="HBoxContainer" parent="Margin/Column"]
 layout_mode = 2
 size_flags_horizontal = 4
