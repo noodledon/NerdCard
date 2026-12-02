@@ -21,6 +21,7 @@ export const EffectType = [
   'derivative',
   'integral',
   'limit',
+  'integrable',
   'modular',
   'prime',
   'nt_theorem',

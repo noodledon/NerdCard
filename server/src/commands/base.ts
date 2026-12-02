@@ -77,6 +77,7 @@ export interface CommandPlayer {
   actionsUsedThisTurn?: number;
   artifactTheoremActive?: boolean;
   shield10?: number;
+  lastIntegrableChallengeTurn?: number;
 }
 
 interface PlayerMapLike {

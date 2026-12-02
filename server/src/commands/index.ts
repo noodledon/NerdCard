@@ -10,6 +10,7 @@ export * from './EigenvalueCommand.js';
 export * from './EvalCommand.js';
 export * from './ForceEvalCommand.js';
 export * from './IntegralCommand.js';
+export * from './IntegrableCommand.js';
 export * from './LimitCommand.js';
 export * from './MatrixCommand.js';
 export * from './ModularCommand.js';
