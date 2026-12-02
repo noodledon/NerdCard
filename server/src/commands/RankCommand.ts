@@ -6,6 +6,7 @@ import {
 } from '../math/linalg.js';
 import { parseExpression } from '../math/expressions.js';
 import { mathEngine } from '../math/index.js';
+import { matrixFractionsToString, parseMatrixToFractions } from '../math/rref.js';
 import {
   cardDisplayName,
   failure,
@@ -106,6 +107,34 @@ function parseRank(value: unknown): number | undefined {
 }
 
 /**
+ * Board-safe matrix expression from an rref engine value. Mathjs already
+ * emits `matrix([...],[...])`. SymPy `/rref` emits a JSON blob
+ * `{rref: "Matrix([[1, 2], [0, 0]])", pivot_columns: [...]}` — convert
+ * that via the existing Fraction parser rather than storing JSON on the
+ * board. Anything that isn't a matrix literal is left unused (no rewrite).
+ */
+export function rrefValueToMatrixExpression(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const trimmed = value.trim();
+  if (isMatrixExpression(trimmed)) return trimmed;
+  let candidate = trimmed;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (parsed && typeof parsed === 'object' && 'rref' in parsed) {
+      const raw = (parsed as { rref: unknown }).rref;
+      if (typeof raw !== 'string') return undefined;
+      const wrapped = /^Matrix\(([\s\S]*)\)$/.exec(raw.trim());
+      candidate = (wrapped ? wrapped[1] : raw).trim();
+    }
+  } catch {
+    return undefined;
+  }
+  if (!isMatrixExpression(candidate)) return undefined;
+  const rows = parseMatrixToFractions(candidate);
+  return rows ? matrixFractionsToString(rows) : candidate;
+}
+
+/**
  * Nullity Lance (fcc-la-rank-001): writes the mathematical rank of a live
  * vector or matrix board onto schema.dimension. Own target is not
  * aggressive; opponent target is. Missing/dead boards fizzle-and-spend;
@@ -186,9 +215,10 @@ export class RankCommand extends GameCommand<RankPayload> {
     if (targetBoard.domain === 'matrix' && isMatrixExpression(targetBoard.expression)) {
       try {
         const rrefResult = await Promise.resolve(mathEngine.rref(targetBoard.expression));
-        if (rrefResult.ok && rrefResult.supported && typeof rrefResult.value === 'string' && rrefResult.value !== '') {
-          targetBoard.expression = rrefResult.value;
-        }
+        const rewritten = rrefResult.ok && rrefResult.supported
+          ? rrefValueToMatrixExpression(rrefResult.value)
+          : undefined;
+        if (rewritten) targetBoard.expression = rewritten;
       } catch {
         // Rank already landed; a messy rref is not worth fizzling the play.
       }

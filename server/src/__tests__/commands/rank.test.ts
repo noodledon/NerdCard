@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RankCommand } from '../../commands/RankCommand.js';
+import { RankCommand, rrefValueToMatrixExpression } from '../../commands/RankCommand.js';
 import { mathEngine } from '../../math/index.js';
 import { Phase } from '../../logic/fsm.js';
 import { NerdiClashGame } from '../../rooms/NerdiClashGame.js';
@@ -145,6 +145,14 @@ describe('Nullity Lance (rank)', () => {
     expect(target.dimension).toBe(1);
     expect(target.expression).toBe('[1, 0]');
     expect(game.state.winner).toBe('');
+  });
+
+  it('normalizes a SymPy rref JSON blob to a mathjs matrix literal', () => {
+    expect(rrefValueToMatrixExpression(
+      '{"rref":"Matrix([[1, 2], [0, 0]])","pivot_columns":[0]}',
+    )).toBe('matrix([1,2],[0,0])');
+    expect(rrefValueToMatrixExpression('matrix([1,2],[0,0])')).toBe('matrix([1,2],[0,0])');
+    expect(rrefValueToMatrixExpression('not-a-matrix')).toBeUndefined();
   });
 
   it('rewrites a matrix board to RREF and records rank 1 / nullity 1', async () => {
