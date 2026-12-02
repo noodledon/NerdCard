@@ -631,11 +631,410 @@ function nodeFromIntegerCoeffs(coeffs: Map<string, RationalCoeff>): MathNode | n
   return terms.reduce((acc, t) => addPolyNodes(acc, t));
 }
 
+/** Integer-coefficient polynomial: monomial key → Z coefficient. */
+type ZPoly = Map<string, number>;
+
+const MAX_ZPOLY_TERMS = MAX_EXPANDED_TERMS;
+const MAX_PREM_STEPS = 32;
+
+function zIsZero(p: ZPoly): boolean {
+  for (const n of p.values()) {
+    if (n !== 0) return false;
+  }
+  return true;
+}
+
+function zClone(p: ZPoly): ZPoly {
+  const out: ZPoly = new Map();
+  for (const [k, n] of p) {
+    if (n !== 0) out.set(k, n);
+  }
+  return out;
+}
+
+function zConst(n: number): ZPoly {
+  if (n === 0) return new Map();
+  return new Map([['', n]]);
+}
+
+function zAddCoeff(out: ZPoly, key: string, n: number): boolean {
+  if (n === 0) return true;
+  const next = (out.get(key) ?? 0) + n;
+  if (!Number.isSafeInteger(next)) return false;
+  if (next === 0) out.delete(key);
+  else out.set(key, next);
+  return out.size <= MAX_ZPOLY_TERMS;
+}
+
+function zAdd(a: ZPoly, b: ZPoly): ZPoly | null {
+  const out = zClone(a);
+  for (const [k, n] of b) {
+    if (!zAddCoeff(out, k, n)) return null;
+  }
+  return out;
+}
+
+function zNeg(p: ZPoly): ZPoly | null {
+  const out: ZPoly = new Map();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    if (!Number.isSafeInteger(-n)) return null;
+    out.set(k, -n);
+  }
+  return out;
+}
+
+function zSub(a: ZPoly, b: ZPoly): ZPoly | null {
+  const nb = zNeg(b);
+  if (!nb) return null;
+  return zAdd(a, nb);
+}
+
+function zMul(a: ZPoly, b: ZPoly): ZPoly | null {
+  const out: ZPoly = new Map();
+  for (const [ka, na] of a) {
+    if (na === 0) continue;
+    const pa = parseMonomialKey(ka);
+    for (const [kb, nb] of b) {
+      if (nb === 0) continue;
+      const prod = na * nb;
+      if (!Number.isSafeInteger(prod)) return null;
+      const powers = new Map(pa);
+      for (const [v, e] of parseMonomialKey(kb)) {
+        powers.set(v, (powers.get(v) ?? 0) + e);
+      }
+      if (!zAddCoeff(out, formatMonomialKey(powers), prod)) return null;
+    }
+  }
+  return out;
+}
+
+function zVars(p: ZPoly): Set<string> {
+  const names = new Set<string>();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    for (const v of parseMonomialKey(k).keys()) names.add(v);
+  }
+  return names;
+}
+
+function zDeg(p: ZPoly, v: string): number {
+  if (zIsZero(p)) return -1;
+  let d = 0;
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    d = Math.max(d, parseMonomialKey(k).get(v) ?? 0);
+  }
+  return d;
+}
+
+function zMulByPow(p: ZPoly, v: string, exp: number): ZPoly {
+  if (exp === 0) return zClone(p);
+  const out: ZPoly = new Map();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    const powers = parseMonomialKey(k);
+    powers.set(v, (powers.get(v) ?? 0) + exp);
+    out.set(formatMonomialKey(powers), n);
+  }
+  return out;
+}
+
+function zCoeffsInVar(p: ZPoly, v: string): Map<number, ZPoly> {
+  const out = new Map<number, ZPoly>();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    const powers = parseMonomialKey(k);
+    const e = powers.get(v) ?? 0;
+    powers.delete(v);
+    const ck = formatMonomialKey(powers);
+    let coeff = out.get(e);
+    if (!coeff) {
+      coeff = new Map();
+      out.set(e, coeff);
+    }
+    coeff.set(ck, (coeff.get(ck) ?? 0) + n);
+  }
+  return out;
+}
+
+function zLc(p: ZPoly, v: string): ZPoly {
+  const d = zDeg(p, v);
+  if (d < 0) return new Map();
+  return zCoeffsInVar(p, v).get(d) ?? new Map();
+}
+
+function zIntContent(p: ZPoly): number {
+  let g = 0;
+  for (const n of p.values()) {
+    if (n === 0) continue;
+    g = gcdInt(g, n);
+  }
+  return g === 0 ? 1 : g;
+}
+
+function zDivideInt(p: ZPoly, g: number): ZPoly | null {
+  if (g === 1) return zClone(p);
+  if (g === 0) return null;
+  const out: ZPoly = new Map();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    if (n % g !== 0) return null;
+    const q = n / g;
+    if (!Number.isInteger(q) || !Number.isSafeInteger(q)) return null;
+    out.set(k, q);
+  }
+  return out;
+}
+
+function monomialGrlexCmp(a: string, b: string): number {
+  const pa = parseMonomialKey(a);
+  const pb = parseMonomialKey(b);
+  let da = 0;
+  let db = 0;
+  for (const e of pa.values()) da += e;
+  for (const e of pb.values()) db += e;
+  if (da !== db) return da - db;
+  const names = [...new Set([...pa.keys(), ...pb.keys()])].sort((x, y) => x.localeCompare(y));
+  for (const name of names) {
+    const ea = pa.get(name) ?? 0;
+    const eb = pb.get(name) ?? 0;
+    if (ea !== eb) return ea - eb;
+  }
+  return 0;
+}
+
+/** Leading coefficient under grlex (higher total degree, then x ≻ y ≻ …). */
+function zLeadingCoeff(p: ZPoly): number {
+  let bestKey: string | null = null;
+  let bestN = 0;
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    if (bestKey === null || monomialGrlexCmp(k, bestKey) > 0) {
+      bestKey = k;
+      bestN = n;
+    }
+  }
+  return bestN;
+}
+
+function zNormalizeUnit(p: ZPoly): ZPoly | null {
+  if (zIsZero(p)) return new Map();
+  const prim = zDivideInt(p, zIntContent(p));
+  if (!prim) return null;
+  if (zLeadingCoeff(prim) < 0) return zNeg(prim);
+  return prim;
+}
+
+function pickMainVar(f: ZPoly, g: ZPoly): string | null {
+  const vars = new Set([...zVars(f), ...zVars(g)]);
+  if (vars.size === 0) return null;
+  let best: string | null = null;
+  let bestScore = -1;
+  for (const v of [...vars].sort((a, b) => a.localeCompare(b))) {
+    const score = Math.max(zDeg(f, v), 0) + Math.max(zDeg(g, v), 0);
+    if (best === null || score > bestScore) {
+      best = v;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function zPrem(f: ZPoly, g: ZPoly, v: string): ZPoly | null {
+  if (zIsZero(g)) return null;
+  const dg = zDeg(g, v);
+  if (dg < 0) return null;
+  let r = zClone(f);
+  const lcG = zLc(g, v);
+  let steps = 0;
+  while (!zIsZero(r) && zDeg(r, v) >= dg) {
+    if (++steps > MAX_PREM_STEPS) return null;
+    const dr = zDeg(r, v);
+    const lcR = zLc(r, v);
+    const shifted = zMulByPow(g, v, dr - dg);
+    const left = zMul(r, lcG);
+    const right = zMul(shifted, lcR);
+    if (!left || !right) return null;
+    const next = zSub(left, right);
+    if (!next) return null;
+    r = next;
+  }
+  return r;
+}
+
+function zExactDiv(f: ZPoly, g: ZPoly): ZPoly | null {
+  if (zIsZero(g)) return null;
+  if (zIsZero(f)) return new Map();
+  const gVars = zVars(g);
+  if (gVars.size === 0) {
+    const c = g.get('') ?? 0;
+    if (c === 0) return null;
+    if (c === 1) return zClone(f);
+    return zDivideInt(f, c);
+  }
+  const v = pickMainVar(f, g);
+  if (v === null) return null;
+  if (!gVars.has(v)) {
+    let out: ZPoly = new Map();
+    for (const [e, coeff] of zCoeffsInVar(f, v)) {
+      const qCoeff = zExactDiv(coeff, g);
+      if (!qCoeff) return null;
+      const next = zAdd(out, zMulByPow(qCoeff, v, e));
+      if (!next) return null;
+      out = next;
+    }
+    return out;
+  }
+  const dg = zDeg(g, v);
+  const lcG = zLc(g, v);
+  let q: ZPoly = new Map();
+  let r = zClone(f);
+  let steps = 0;
+  while (!zIsZero(r) && zDeg(r, v) >= dg) {
+    if (++steps > MAX_PREM_STEPS) return null;
+    const dr = zDeg(r, v);
+    const t = zExactDiv(zLc(r, v), lcG);
+    if (!t) return null;
+    const qTerm = zMulByPow(t, v, dr - dg);
+    const nextQ = zAdd(q, qTerm);
+    if (!nextQ) return null;
+    q = nextQ;
+    const sub = zMul(qTerm, g);
+    if (!sub) return null;
+    const nextR = zSub(r, sub);
+    if (!nextR) return null;
+    r = nextR;
+  }
+  if (!zIsZero(r)) return null;
+  return q;
+}
+
+function zCoeffContent(p: ZPoly, v: string): ZPoly | null {
+  const coeffs = [...zCoeffsInVar(p, v).values()].filter((c) => !zIsZero(c));
+  if (coeffs.length === 0) return zConst(1);
+  let c = coeffs[0]!;
+  for (let i = 1; i < coeffs.length; i++) {
+    const g = zPolyGcd(c, coeffs[i]!);
+    if (!g) return null;
+    c = g;
+  }
+  return c;
+}
+
+function zPrimitivePart(p: ZPoly, v: string): ZPoly | null {
+  if (zIsZero(p)) return new Map();
+  const c = zCoeffContent(p, v);
+  if (!c) return null;
+  return zExactDiv(p, c);
+}
+
+/**
+ * GCD in Z[x, y, …] up to sign. Returns null when swell/overflow prevents an
+ * exact result — callers then keep the monomial+content form.
+ */
+function zPolyGcd(f: ZPoly, g: ZPoly): ZPoly | null {
+  if (zIsZero(f)) return zNormalizeUnit(g);
+  if (zIsZero(g)) return zNormalizeUnit(f);
+  const v = pickMainVar(f, g);
+  if (v === null) {
+    const a = f.get('') ?? 0;
+    const b = g.get('') ?? 0;
+    return zConst(gcdInt(a, b));
+  }
+  const cf = zCoeffContent(f, v);
+  const cg = zCoeffContent(g, v);
+  if (!cf || !cg) return null;
+  const cont = zPolyGcd(cf, cg);
+  if (!cont) return null;
+  const F = zExactDiv(f, cf);
+  const G = zExactDiv(g, cg);
+  if (!F || !G) return null;
+  let A = F;
+  let B = G;
+  while (!zIsZero(B)) {
+    const R = zPrem(A, B, v);
+    if (!R) return null;
+    const ppR = zPrimitivePart(R, v);
+    if (!ppR) return null;
+    A = B;
+    B = ppR;
+  }
+  const pp = zNormalizeUnit(A);
+  if (!pp) return null;
+  const prod = zMul(cont, pp);
+  if (!prod) return null;
+  return zNormalizeUnit(prod);
+}
+
+function coeffMapToZ(coeffs: Map<string, RationalCoeff>): ZPoly | null {
+  const out: ZPoly = new Map();
+  for (const [k, c] of nonzeroCoeffs(coeffs)) {
+    if (c.d !== 1 || !Number.isInteger(c.n) || !Number.isSafeInteger(c.n)) return null;
+    out.set(k, c.n);
+  }
+  return out;
+}
+
+function zToCoeffMap(p: ZPoly): Map<string, RationalCoeff> {
+  const out = new Map<string, RationalCoeff>();
+  for (const [k, n] of p) {
+    if (n === 0) continue;
+    out.set(k, { n, d: 1 });
+  }
+  return out;
+}
+
+function cancelIntegerContentMaps(
+  num: Map<string, RationalCoeff>,
+  den: Map<string, RationalCoeff>,
+): { num: Map<string, RationalCoeff>; den: Map<string, RationalCoeff> } {
+  const g = gcdInt(integerContent(num), integerContent(den));
+  if (g === 1) return { num, den };
+  return { num: divideCoeffMapByInt(num, g), den: divideCoeffMapByInt(den, g) };
+}
+
+function canonicalDenSign(
+  num: Map<string, RationalCoeff>,
+  den: Map<string, RationalCoeff>,
+): { num: Map<string, RationalCoeff>; den: Map<string, RationalCoeff> } {
+  const denZ = coeffMapToZ(den);
+  if (!denZ || zIsZero(denZ) || zLeadingCoeff(denZ) >= 0) return { num, den };
+  const flip = (m: Map<string, RationalCoeff>) => {
+    const out = new Map<string, RationalCoeff>();
+    for (const [k, c] of m) out.set(k, { n: -c.n, d: c.d });
+    return out;
+  };
+  return { num: flip(num), den: flip(den) };
+}
+
+function cancelPolynomialGcd(
+  num: Map<string, RationalCoeff>,
+  den: Map<string, RationalCoeff>,
+): { num: Map<string, RationalCoeff>; den: Map<string, RationalCoeff> } {
+  const numZ = coeffMapToZ(num);
+  const denZ = coeffMapToZ(den);
+  if (!numZ || !denZ || zIsZero(denZ)) return { num, den };
+  const g = zPolyGcd(numZ, denZ);
+  if (!g || zIsZero(g)) return { num, den };
+  const gNorm = zNormalizeUnit(g);
+  if (!gNorm) return { num, den };
+  const onlyOne = gNorm.size === 1 && (gNorm.get('') ?? 0) === 1;
+  if (onlyOne) return { num, den };
+  const qn = zExactDiv(numZ, gNorm);
+  const qd = zExactDiv(denZ, gNorm);
+  if (!qn || !qd || zIsZero(qd)) return { num, den };
+  return { num: zToCoeffMap(qn), den: zToCoeffMap(qd) };
+}
+
 /**
  * Rewrite `node` as an exact ratio of integer-coefficient polynomials.
- * Cancels a shared monomial factor and integer content (so `x^6 / x` is
- * judged as `x^5`, and `(6*x)/2` as `3*x`) without using binary floats.
- * Returns null when the tree is not a rational expression over Z.
+ * Cancels a shared monomial factor, integer content, and a polynomial GCD
+ * over Z (so `x^6 / x` is `x^5`, `(6*x)/2` is `3*x`, and `(x^2-1)/(x-1)`
+ * is `x+1`) without using binary floats. The denominator is left monic or
+ * with positive leading coefficient. Returns null when the tree is not a
+ * rational expression over Z. If a GCD cannot be computed exactly, the
+ * monomial+content form is kept (never a newly-null P/Q).
  */
 export function exactIntegerRationalPQ(node: MathNode): IntegerPolynomialFraction | null {
   if (hasTranscendentalOrConstant(node)) return null;
@@ -651,12 +1050,14 @@ export function exactIntegerRationalPQ(node: MathNode): IntegerPolynomialFractio
   const denM = sharedMono.size === 0 ? denZ : divideCoeffsByMonomial(denZ, sharedMono);
   if (nonzeroCoeffs(denM).length === 0) return null;
 
-  const g = gcdInt(integerContent(numM), integerContent(denM));
-  const numC = g === 1 ? numM : divideCoeffMapByInt(numM, g);
-  const denC = g === 1 ? denM : divideCoeffMapByInt(denM, g);
+  const content = cancelIntegerContentMaps(numM, denM);
+  const cancelled = cancelPolynomialGcd(content.num, content.den);
+  const again = cancelIntegerContentMaps(cancelled.num, cancelled.den);
+  const signed = canonicalDenSign(again.num, again.den);
+  if (nonzeroCoeffs(signed.den).length === 0) return null;
 
-  const numerator = nodeFromIntegerCoeffs(numC);
-  const denominator = nodeFromIntegerCoeffs(denC);
+  const numerator = nodeFromIntegerCoeffs(signed.num);
+  const denominator = nodeFromIntegerCoeffs(signed.den);
   if (!numerator || !denominator) return null;
   return { numerator, denominator };
 }
