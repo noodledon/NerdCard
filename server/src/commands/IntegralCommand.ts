@@ -24,6 +24,7 @@ export interface IntegralPayload {
 }
 
 const STUB_PATTERN = /Not implemented in v1/;
+const UNEVALUATED_INTEGRAL = /\bIntegral\s*\(/;
 
 /** Convert a SymPy result string to a math.js-compatible board expression. */
 function sympyToMathjs(expr: string): string {
@@ -105,6 +106,11 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
     const resultString = typeof engineResult.value === 'string'
       ? sympyToMathjs(engineResult.value)
       : String(engineResult.value);
+    if (UNEVALUATED_INTEGRAL.test(resultString)) {
+      moveCardToGraveyard(player, cardId);
+      emitFizzle('engine_unsupported');
+      return success({ fizzled: true });
+    }
     board.expression = resultString;
     moveCardToGraveyard(player, cardId);
     this.context()?.emitGameEvent?.('play_card', playerId, {
