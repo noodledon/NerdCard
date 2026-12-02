@@ -159,6 +159,41 @@ describe('validation — valid inputs accepted', () => {
     ).toBe(false);
   });
 
+  it('does not let / or ^ hide extra trig functions past the six-term cap', () => {
+    expect(validateTrig(parseExpression('sin(x)/cos(x)'), { maxTerms: 6 }).ok).toBe(true);
+    expect(validateTrig(parseExpression('sin(x)^2'), { maxTerms: 6 }).ok).toBe(true);
+    expect(
+      validateTrig(
+        parseExpression('sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)/2'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateTrig(
+        parseExpression('(sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y))^2'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(true);
+    const mixedDiv = validateTrig(
+      parseExpression('sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)/sin(z)'),
+      { maxTerms: 6 },
+    );
+    expect(mixedDiv.ok).toBe(false);
+    expect(mixedDiv.reason).toMatch(/too many terms: 7 > 6/);
+    const divChain = validateTrig(
+      parseExpression('sin(x)/cos(x)/tan(x)/sin(y)/cos(y)/tan(y)/sin(z)'),
+      { maxTerms: 6 },
+    );
+    expect(divChain.ok).toBe(false);
+    expect(divChain.reason).toMatch(/too many terms: 7 > 6/);
+    const powered = validateTrig(
+      parseExpression('(sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)*sin(z))^2'),
+      { maxTerms: 6 },
+    );
+    expect(powered.ok).toBe(false);
+    expect(powered.reason).toMatch(/too many terms: 7 > 6/);
+  });
+
   it('counts binary minus and unary minus without inflating algebraic factors', () => {
     expect(
       validateTrig(
