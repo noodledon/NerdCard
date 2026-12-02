@@ -969,6 +969,100 @@ func _first_active_matrix_board_id(player: Dictionary) -> String:
 ## Every distinct non-reserved identifier token in an expression, sorted —
 ## the candidate variables a targeting-bar flow picks between (the survivor
 ## of a VI strike, the substituted symbol of a composition).
+## Top-level +/− terms, matching server countTerms: unwrap outer parens,
+## split on binary + and −, leave unary minus (including `-(x + y)`) intact.
+func _split_expression_terms(expression: String) -> Array:
+	var s := _unwrap_outer_parens(expression)
+	if s == "":
+		return []
+	var terms: Array = []
+	var start := 0
+	var depth := 0
+	var i := 0
+	while i < s.length():
+		var ch := s[i]
+		if ch == "(":
+			depth += 1
+		elif ch == ")":
+			depth -= 1
+		elif depth == 0 and (ch == "+" or ch == "-"):
+			if _is_unary_sign(s, i, start):
+				i += 1
+				continue
+			var piece := s.substr(start, i - start).strip_edges()
+			if piece != "":
+				terms.append(piece)
+			start = i + 1
+		i += 1
+	var last := s.substr(start).strip_edges()
+	if last != "":
+		terms.append(last)
+	return terms if not terms.is_empty() else [s]
+
+
+func _unwrap_outer_parens(expression: String) -> String:
+	var t := expression.strip_edges()
+	while t.begins_with("("):
+		var close := _matching_paren_index(t, 0)
+		if close != t.length() - 1:
+			break
+		t = t.substr(1, t.length() - 2).strip_edges()
+	return t
+
+
+func _matching_paren_index(s: String, open_i: int) -> int:
+	var depth := 0
+	for i in range(open_i, s.length()):
+		if s[i] == "(":
+			depth += 1
+		elif s[i] == ")":
+			depth -= 1
+			if depth == 0:
+				return i
+	return -1
+
+
+func _is_unary_sign(s: String, i: int, start: int) -> bool:
+	var j := i - 1
+	while j >= start and s[j] == " ":
+		j -= 1
+	if j < start:
+		return true
+	return s[j] in "+-*/^%(<,"
+
+
+func _board_expression(player: Dictionary, board_id: String) -> String:
+	for board in player.get("boards", []):
+		if typeof(board) != TYPE_DICTIONARY:
+			continue
+		if String(board.get("boardId", "")) == board_id:
+			return String(board.get("expression", ""))
+	return ""
+
+
+func _offer_derivative_term_choices(expression: String) -> void:
+	if table == null or not table.has_method("set_tray_choices"):
+		return
+	var terms: Array = _split_expression_terms(expression)
+	var ids: Array = ["all"]
+	var labels: Array = ["Whole function"]
+	if terms.size() >= 2:
+		for i in terms.size():
+			ids.append(str(i))
+			labels.append(String(terms[i]))
+	table.call("set_tray_choices", ids, labels)
+
+
+func _apply_term_index(payload: Dictionary) -> void:
+	if table == null or not table.has_method("tray_choice"):
+		return
+	var choice := String(table.call("tray_choice"))
+	if choice == "" or choice == "all":
+		return
+	if choice.is_valid_int():
+		payload["termIndex"] = int(choice)
+
+
 func _expression_variables(expression: String) -> Array:
 	var found: Dictionary = {}
 	var regex := RegEx.new()
@@ -1967,6 +2061,8 @@ func _on_board_picked(candidate: Dictionary) -> void:
 		_offer_variable_pick(_target_outer)
 		return
 	_target_outer = candidate
+	if _target_card_type == "derivative":
+		_offer_derivative_term_choices(String(candidate.get("expression", "")))
 	_offer_variable_pick(candidate)
 
 
@@ -2018,6 +2114,8 @@ func _send_targeted_play(variable: String) -> void:
 			payload["approachCardId"] = _approach_card_id
 		else:
 			payload["approach"] = 0
+	if _target_card_type == "derivative":
+		_apply_term_index(payload)
 	ConnectionManager.send_intent("play_card", payload)
 	_close_stage(false)
 	_cancel_target_flow()
@@ -2762,12 +2860,16 @@ func _on_card_clicked(card_id: String) -> void:
 		return
 
 	if card_type == "derivative" and ConnectionManager.confirmed_mode == "variable_isolation":
-		_stage_board_flow("vi_strike", clicked_card, "Click a glowing board, then the letter that survives.")
+		_stage_board_flow("vi_strike", clicked_card, "Click a glowing board, then the letter that survives. A term chip is optional; default is the whole function.")
 		return
 
 	var board_id: String = _first_active_board_id(local_player)
 	var note_self := "Applies to your live board." if board_id != "" else "This play needs no board."
+	if card_type == "derivative":
+		note_self = "Applies to your live board. Pick one term, or keep the whole function."
 	_stage(clicked_card, "staged play", note_self, "Play", true, _confirm_self_play.bind(card_id))
+	if card_type == "derivative":
+		_offer_derivative_term_choices(_board_expression(local_player, board_id))
 
 
 func _update_action_button_states(local_player: Dictionary) -> void:
@@ -3649,10 +3751,12 @@ func _send_definite_integral_play() -> void:
 func _confirm_self_play(card_id: String) -> void:
 	var board_id := _first_active_board_id(GameModel.local_player())
 	var target: Dictionary = {"kind": "self_board", "id": board_id} if board_id != "" else {"kind": "none"}
-	ConnectionManager.send_intent("play_card", {
+	var payload := {
 		"cardId": card_id,
 		"target": target,
-	})
+	}
+	_apply_term_index(payload)
+	ConnectionManager.send_intent("play_card", payload)
 
 
 func _begin_showdown() -> void:
