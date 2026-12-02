@@ -76,13 +76,42 @@ func opponent_player() -> Dictionary:
 	return others[0]
 
 
+## Other seats, clockwise from the local player in sorted session-id
+## order (join order for json-N ids). Empty when this client is alone.
 func opponent_players() -> Array:
 	var out: Array = []
 	var players: Dictionary = state.get("players", {})
-	for session_id in players.keys():
-		if session_id != local_session_id:
-			out.append(players[session_id])
+	for session_id in opponent_ids():
+		var player: Variant = players.get(session_id, {})
+		if player is Dictionary:
+			out.append(player)
 	return out
+
+
+func opponent_ids() -> Array:
+	var ids: Array = []
+	var players: Dictionary = state.get("players", {})
+	for session_id in players.keys():
+		ids.append(String(session_id))
+	ids.sort()
+	if local_session_id == "" or not ids.has(local_session_id):
+		var others: Array = []
+		for session_id in ids:
+			if session_id != local_session_id:
+				others.append(session_id)
+		return others
+	var local_i: int = ids.find(local_session_id)
+	var ordered: Array = []
+	for i in range(1, ids.size()):
+		ordered.append(ids[(local_i + i) % ids.size()])
+	return ordered
+
+
+func player_by_session(session_id: String) -> Dictionary:
+	if session_id == "":
+		return {}
+	var player: Variant = state.get("players", {}).get(session_id, {})
+	return player if player is Dictionary else {}
 
 
 func is_local_turn() -> bool:

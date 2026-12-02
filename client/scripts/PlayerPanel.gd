@@ -19,6 +19,11 @@ signal letter_picked(board_id: String, letter: String)
 @onready var trap_slot_indicator: Label = $Card/CardInner/Hero/TrapSlotIndicator
 @onready var function_board_panel: BoxContainer = $Card/CardInner/FunctionBoardPanel
 
+## Snapshot sessionId this plaque is rendering. game.gd sets it per seat.
+var session_id: String = ""
+## When true, the plaque also prints hand count, live/disconnected, and trap
+## (3+ seat tables). Two-player keeps that read on the TABLE READ column.
+var _roster_extras := false
 ## "self" or "opp". Empty refuses a drop. game.gd sets this per seat.
 var drop_zone: String = ""
 var _frame: StyleBoxFlat
@@ -805,9 +810,7 @@ func update_from_player(player: Dictionary, display_name_fallback: String = "", 
 		if depth_badge != null:
 			depth_badge.visible = depth_badge.text != ""
 		slot.queue_redraw()
-	if _sub_label != null:
-		_sub_label.text = sub_domain
-		_sub_label.visible = sub_domain != ""
+	_paint_status_line(player, sub_domain)
 	_apply_row_density(max(1, mini(boards.size(), FUNCTION_SLOT_COUNT)))
 
 
@@ -817,9 +820,7 @@ func _render_empty(display_name_fallback: String = "", hp_prefix: String = "") -
 	_present_hp(0, false)
 	trap_slot_indicator.text = "Trap: empty"
 	trap_slot_indicator.add_theme_color_override("font_color", ReadingRoom.CHALK_3)
-	if _sub_label != null:
-		_sub_label.text = ""
-		_sub_label.visible = false
+	_paint_status_line({}, "")
 	for index in range(FUNCTION_SLOT_COUNT):
 		var slot := _slot_node(index)
 		if slot == null:
@@ -847,6 +848,33 @@ func _render_empty(display_name_fallback: String = "", hp_prefix: String = "") -
 			stamp.visible = false
 		slot.queue_redraw()
 	_apply_row_density(1)
+
+
+func set_roster_extras(on: bool) -> void:
+	_roster_extras = on
+	if trap_slot_indicator != null:
+		trap_slot_indicator.visible = on
+
+
+func isolation_badge() -> Label:
+	return get_node_or_null("Card/CardInner/Hero/IsolationBadge") as Label
+
+
+func _paint_status_line(player: Dictionary, sub_domain: String) -> void:
+	if _sub_label == null:
+		return
+	var bits: PackedStringArray = []
+	if sub_domain != "":
+		bits.append(sub_domain)
+	if not player.is_empty():
+		if _roster_extras:
+			bits.append("%d in hand" % int(player.get("handCount", 0)))
+		if player.has("isConnected") and not bool(player.get("isConnected", true)):
+			bits.append("disconnected")
+		elif _roster_extras:
+			bits.append("live")
+	_sub_label.text = " · ".join(bits)
+	_sub_label.visible = _sub_label.text != ""
 
 
 func _set_avatar_letter(display_name: String) -> void:

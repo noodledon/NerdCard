@@ -8,6 +8,7 @@ const WoodColumnScript = preload("res://scripts/WoodColumn.gd")
 const ConstructionSheetScript = preload("res://scripts/ConstructionSheet.gd")
 const CardButtonScript = preload("res://scripts/CardButton.gd")
 const StageSheetsScript = preload("res://scripts/StageSheets.gd")
+const PlayerPanelScene = preload("res://scenes/PlayerPanel.tscn")
 
 @onready var opponent_panel: PlayerPanel = $Shell/Main/ColOpp/OpponentPanel
 @onready var local_panel: PlayerPanel = $Shell/RailBar/LocalPanel
@@ -73,6 +74,12 @@ var _def_fill: ColorRect
 var _def_cards: HBoxContainer
 var _def_note: Label
 var _def_tag: Label
+var _extra_plaques: Array = []
+var _extra_board_rows: Array = []
+var _extra_plaque_host: VBoxContainer
+var _extra_plaque_scroll: ScrollContainer
+var _extra_board_host: VBoxContainer
+var _extra_board_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -93,13 +100,18 @@ func _dock_boards() -> void:
 	if _docked:
 		return
 	_docked = true
-	_reparent_boards(opponent_panel, opp_boards_host)
-	_reparent_boards(local_panel, my_boards_host)
+	_reparent_boards(opponent_panel, opp_boards_host, true)
+	_reparent_boards(local_panel, my_boards_host, false)
+	_ensure_roster_hosts()
 
 
-func _reparent_boards(panel: PlayerPanel, host: Control) -> void:
+func _reparent_boards(panel: PlayerPanel, host: Control, is_opp: bool = false) -> void:
 	if panel == null or host == null:
 		return
+	if panel == opponent_panel:
+		is_opp = true
+	elif panel == local_panel:
+		is_opp = false
 	var boards: Control = panel.function_board_panel
 	if boards == null:
 		return
@@ -109,7 +121,7 @@ func _reparent_boards(panel: PlayerPanel, host: Control) -> void:
 	boards.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	# HTML territories: their board sits high, yours sits down by the hand.
 	boards.size_flags_vertical = (
-		Control.SIZE_SHRINK_BEGIN if panel == opponent_panel else Control.SIZE_SHRINK_END
+		Control.SIZE_SHRINK_BEGIN if is_opp else Control.SIZE_SHRINK_END
 	)
 	boards.alignment = BoxContainer.ALIGNMENT_CENTER
 	boards.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -126,7 +138,148 @@ func _reparent_boards(panel: PlayerPanel, host: Control) -> void:
 	# covers them. DropPad forwards onto game.gd using the seat zone.
 	if boards.get_script() == null:
 		boards.set_script(DropPadScript)
-		boards.set("zone_name", "opp" if panel == opponent_panel else "self")
+		boards.set("zone_name", "opp" if is_opp else "self")
+
+
+## Two-player keeps the scene OpponentPanel and OppBoards row. Extra seats
+## get stacked plaques under that plaque and extra board rows in a scroll.
+func sync_opponent_roster(count: int) -> Array:
+	_ensure_roster_hosts()
+	count = maxi(0, count)
+	var extra_n := maxi(0, count - 1)
+	while _extra_plaques.size() < extra_n:
+		_spawn_extra_opponent()
+	for i in _extra_plaques.size():
+		var show := i < extra_n
+		(_extra_plaques[i] as CanvasItem).visible = show
+		if i < _extra_board_rows.size():
+			(_extra_board_rows[i] as CanvasItem).visible = show
+	if _extra_plaque_scroll != null:
+		_extra_plaque_scroll.visible = extra_n > 0
+	if _extra_board_scroll != null:
+		_extra_board_scroll.visible = extra_n > 0
+	if opp_boards_host != null:
+		opp_boards_host.size_flags_vertical = (
+			Control.SIZE_SHRINK_BEGIN if extra_n > 0 else Control.SIZE_EXPAND_FILL
+		)
+	var opp_label := get_node_or_null("Shell/Main/ColOpp/OppLabel") as Label
+	if opp_label != null:
+		opp_label.text = "OPPONENTS" if count > 1 else "OPPONENT"
+	var facts := get_node_or_null("Shell/Main/ColOpp/Facts") as Control
+	if facts == null:
+		facts = get_node_or_null("Shell/Main/ColOpp/FactsMargin/Facts") as Control
+	if facts != null:
+		var show_facts := extra_n == 0
+		facts.visible = show_facts
+		var wrap := facts.get_parent()
+		if wrap != null and wrap.name == "FactsMargin":
+			wrap.visible = show_facts
+	return all_opponent_panels()
+
+
+func all_opponent_panels() -> Array:
+	var out: Array = []
+	if opponent_panel != null:
+		out.append(opponent_panel)
+	for panel in _extra_plaques:
+		if panel is PlayerPanel and (panel as CanvasItem).visible:
+			out.append(panel)
+	return out
+
+
+func set_extra_board_caption(index: int, text: String) -> void:
+	if index < 0 or index >= _extra_board_rows.size():
+		return
+	var row := _extra_board_rows[index] as Control
+	if row == null:
+		return
+	var tag := row.get_node_or_null("SeatTag") as Label
+	if tag != null:
+		tag.text = text.to_upper()
+
+
+func _ensure_roster_hosts() -> void:
+	if _extra_plaque_host != null:
+		return
+	var col := get_node_or_null("Shell/Main/ColOpp") as Control
+	if col != null and opponent_panel != null and col.get_node_or_null("ExtraPlaqueScroll") == null:
+		_extra_plaque_scroll = ScrollContainer.new()
+		_extra_plaque_scroll.name = "ExtraPlaqueScroll"
+		_extra_plaque_scroll.visible = false
+		_extra_plaque_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_extra_plaque_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_extra_plaque_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_extra_plaque_host = VBoxContainer.new()
+		_extra_plaque_host.name = "ExtraPlaques"
+		_extra_plaque_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_extra_plaque_scroll.add_child(_extra_plaque_host)
+		col.add_child(_extra_plaque_scroll)
+		col.move_child(_extra_plaque_scroll, opponent_panel.get_index() + 1)
+	else:
+		_extra_plaque_scroll = col.get_node_or_null("ExtraPlaqueScroll") as ScrollContainer if col != null else null
+		if _extra_plaque_scroll != null:
+			_extra_plaque_host = _extra_plaque_scroll.get_node_or_null("ExtraPlaques") as VBoxContainer
+	if opp_boards_host == null:
+		return
+	var parent := opp_boards_host.get_parent()
+	if parent == null:
+		return
+	if parent.name != "OppTerritory":
+		var idx := opp_boards_host.get_index()
+		var wrap := VBoxContainer.new()
+		wrap.name = "OppTerritory"
+		wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		wrap.add_theme_constant_override("separation", 10)
+		parent.add_child(wrap)
+		parent.move_child(wrap, idx)
+		opp_boards_host.reparent(wrap)
+		parent = wrap
+	_extra_board_scroll = parent.get_node_or_null("ExtraBoardScroll") as ScrollContainer
+	if _extra_board_scroll == null:
+		_extra_board_scroll = ScrollContainer.new()
+		_extra_board_scroll.name = "ExtraBoardScroll"
+		_extra_board_scroll.visible = false
+		_extra_board_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_extra_board_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_extra_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_extra_board_host = VBoxContainer.new()
+		_extra_board_host.name = "ExtraOppBoards"
+		_extra_board_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_extra_board_host.add_theme_constant_override("separation", 8)
+		_extra_board_scroll.add_child(_extra_board_host)
+		parent.add_child(_extra_board_scroll)
+	else:
+		_extra_board_host = _extra_board_scroll.get_node_or_null("ExtraOppBoards") as VBoxContainer
+
+
+func _spawn_extra_opponent() -> void:
+	if _extra_plaque_host == null or _extra_board_host == null:
+		return
+	var panel: PlayerPanel = PlayerPanelScene.instantiate() as PlayerPanel
+	panel.name = "OpponentPanel%d" % (_extra_plaques.size() + 2)
+	_extra_plaque_host.add_child(panel)
+	panel.set_hero_on_right(true)
+	panel.drop_zone = "opp"
+	var row := VBoxContainer.new()
+	row.name = "OppRow%d" % (_extra_plaques.size() + 2)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 2)
+	var tag := Label.new()
+	tag.name = "SeatTag"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ReadingRoom.apply_label(tag, ReadingRoom.mono(), 9, ReadingRoom.CHALK_3)
+	row.add_child(tag)
+	var boards_host := HBoxContainer.new()
+	boards_host.name = "Boards"
+	boards_host.alignment = BoxContainer.ALIGNMENT_CENTER
+	boards_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(boards_host)
+	_extra_board_host.add_child(row)
+	_reparent_boards(panel, boards_host, true)
+	_extra_plaques.append(panel)
+	_extra_board_rows.append(row)
 
 
 func _install_fx() -> void:
@@ -454,8 +607,6 @@ func set_table_state(phase: String, is_local_turn: bool, danger_on: bool, stall:
 	_prompt_changed()
 	if econ:
 		econ.visible = phase == "play" and is_local_turn
-	if opponent_panel != null and opponent_panel.has_method("set_thinking"):
-		opponent_panel.set_thinking(not is_local_turn and phase in ["play", "draw", "defense"])
 	_arm_decks(phase == "draw" and is_local_turn)
 
 
@@ -1104,7 +1255,10 @@ func _make_side_label(node_name: String, text: String) -> Label:
 
 
 func _place_sides() -> void:
-	_place_side(_side_opp, opp_boards_host)
+	var opp_host: Control = opp_boards_host
+	if opp_host != null and opp_host.get_parent() != null and opp_host.get_parent().name == "OppTerritory":
+		opp_host = opp_host.get_parent() as Control
+	_place_side(_side_opp, opp_host)
 	_place_side(_side_me, my_boards_host)
 
 
