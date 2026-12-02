@@ -103,8 +103,8 @@ export function computeComplexity(node: MathNode): number {
   // Terms-beyond-first only count when the expression actually has variables.
   // A pure constant (e.g. `"3 + 2i"`) has 0 distinct vars → 0 terms-beyond-first,
   // so its score stays 0 (it is not a function and is HP-ineligible anyway).
-  // Expressions that DO contain variables keep every top-level addition operand
-  // (e.g. `"x*y + z + 1"` → 3 terms → 2 beyond first).
+  // Expressions that DO contain variables keep every top-level addition or
+  // binary-subtraction operand (e.g. `"x*y + z + 1"` → 3 terms → 2 beyond first).
   const termsBeyondFirst =
     distinctVars === 0 ? 0 : Math.max(0, countTerms(node) - 1);
 

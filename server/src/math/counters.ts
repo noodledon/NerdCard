@@ -72,30 +72,54 @@ export function countDistinctVariables(node: MathNode): number {
   return listVariables(node).length;
 }
 
+function fnOf(node: MathNode): string | undefined {
+  const fn = (node as unknown as { fn?: unknown }).fn;
+  return typeof fn === 'string' ? fn : undefined;
+}
+
 /**
- * Count the top-level addition operands of an expression.
+ * Top-level addition / binary subtraction (not unaryMinus).
+ * Official complexity §8.2 counts each additional term beyond the first, and
+ * subtracted addends are still terms: `x^2 - 3*x - 1` has three of them.
+ */
+function isTermChain(node: MathNode): boolean {
+  if (node.type !== 'OperatorNode') return false;
+  const op = opOf(node);
+  if (op === '+') return true;
+  // Binary subtraction is a term chain; unaryMinus is not (do not peel `-(x+y)`).
+  if (op === '-') return fnOf(node) !== 'unaryMinus';
+  return false;
+}
+
+/**
+ * Count the top-level addition and binary-subtraction operands of an expression.
  *
- * Walks the top-level chain of `OperatorNode` with `op === '+'` and counts the
- * leaf operands (each non-`+` sub-expression counts as one term). Parentheses
- * are unwrapped at every step so `(x + y)` and `sin(x) + (cos(x) + tan(x))`
- * match the domain validators' `unwrapParens` walk. If the unwrapped root is
- * not a top-level addition, the expression is a single term → returns 1.
+ * Walks the top-level chain of `OperatorNode` with `op === '+'` or binary
+ * `op === '-'` and counts the leaf operands (each sub-expression that is not
+ * itself a `+`/`-` chain counts as one term). Parentheses are unwrapped at
+ * every step so `(x + y)`, `(x - y)`, and `sin(x) + (cos(x) + tan(x))` match
+ * the domain validators' `unwrapParens` walk. Unary minus is not a splitter:
+ * `-(x + y)` stays one term. If the unwrapped root is not a top-level
+ * addition/subtraction chain, the expression is a single term → returns 1.
  *
  * Examples:
  *   "x"                 -> 1
  *   "x^2 + 3*x"         -> 2
+ *   "x^2 - 3*x - 1"     -> 3
  *   "x*y + z + 1"       -> 3
  *   "(x^2 + 3*x + 1)"   -> 3
- *   "sin(x)"            -> 1   (root is a FunctionNode, not '+')
- *   "[[1,2],[3,4]]"     -> 1   (root is an ArrayNode, not '+')
+ *   "(x^2 - 3*x - 1)"   -> 3
+ *   "-(x + y)"          -> 1   (unaryMinus of a sum, not a term chain)
+ *   "sin(x)"            -> 1   (root is a FunctionNode, not '+'/'-')
+ *   "[[1,2],[3,4]]"     -> 1   (root is an ArrayNode, not '+'/'-')
  */
 export function countTerms(node: MathNode): number {
   const inner = unwrapParens(node);
-  if (inner.type === 'OperatorNode' && opOf(inner) === '+') {
+  if (isTermChain(inner)) {
     let count = 0;
     const collect = (n: MathNode): void => {
       const u = unwrapParens(n);
-      if (u.type === 'OperatorNode' && opOf(u) === '+') {
+      if (isTermChain(u)) {
         for (const arg of (u as unknown as { args: MathNode[] }).args) {
           collect(arg);
         }
