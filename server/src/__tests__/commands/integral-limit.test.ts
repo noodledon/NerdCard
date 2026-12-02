@@ -48,6 +48,79 @@ describe.skipIf(process.env.USE_SYMPY === 'true')(
     expect(handIds).not.toContain('fcc-calc-integral-001');
   });
 
+  it('still integrates the first variable when variable is omitted', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x*y + y^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'self_board', id: board.boardId },
+    }));
+
+    expect(result).toEqual({ ok: true });
+    expect(mathjsEngine.symbolicEqual(board.expression, 'y*x^2/2 + y^2*x')).toBe(true);
+    expect([...p1.hand].map((c) => c?.id)).not.toContain('fcc-calc-integral-001');
+  });
+
+  it('integrates the named variable and leaves the other as a coefficient', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x*y + y^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'self_board', id: board.boardId },
+      variable: 'y',
+    }));
+
+    expect(result).toEqual({ ok: true });
+    expect(mathjsEngine.symbolicEqual(board.expression, 'x*y^2/2 + y^3/3')).toBe(true);
+    expect([...p1.hand].map((c) => c?.id)).not.toContain('fcc-calc-integral-001');
+  });
+
+  it('rejects a non-identifier variable without spend or write', async () => {
+    const game = gameInPlay();
+    const p1 = game.getPlayer('p1');
+    if (!p1) throw new Error('player missing');
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x*y + y^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'self_board', id: board.boardId },
+      variable: 'Stryker was here!',
+    }));
+
+    expect(result).toEqual({ ok: false, reason: 'invalid variable' });
+    expect(board.expression).toBe('x*y + y^2');
+    expect([...p1.hand].map((c) => c?.id)).toContain('fcc-calc-integral-001');
+    expect(p1.actionsUsedThisTurn).toBe(0);
+  });
+
+  it('an empty-string variable omits the pick and uses the first symbol', async () => {
+    const game = gameInPlay();
+    const board = firstBoard(game, 'p1');
+    board.expression = 'x*y + y^2';
+    giveCard(game, 'p1', 'fcc-calc-integral-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'fcc-calc-integral-001',
+      target: { kind: 'self_board', id: board.boardId },
+      variable: '',
+    }));
+
+    expect(result).toEqual({ ok: true });
+    expect(mathjsEngine.symbolicEqual(board.expression, 'y*x^2/2 + y^2*x')).toBe(true);
+  });
+
   it('limit substitutes on a polynomial board and graveyards the card', async () => {
     const game = gameInPlay();
     const p1 = game.getPlayer('p1');
