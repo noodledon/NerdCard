@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 34 cards", () => {
-    expect(loadCatalog().length).toBe(34);
+  it("loads exactly 35 cards", () => {
+    expect(loadCatalog().length).toBe(35);
   });
 
   it("resolves a card by id", () => {
@@ -42,6 +42,13 @@ describe("card catalog", () => {
     expect(cards[0].name).toBe("Inverse Lance");
   });
 
+  it("lists Cramer's Lance as the linear-system FCC", () => {
+    const cards = getCardsByArchetype("linear_system" as EffectType);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].id).toBe("fcc-la-system-001");
+    expect(cards[0].name).toBe("Cramer's Lance");
+  });
+
   it("contains the FROZEN marker in root comment", async () => {
     const fs = await import("fs");
     const content = fs.readFileSync(new URL("../data/card-catalog.json", import.meta.url), "utf-8");
@@ -65,6 +72,7 @@ describe("card catalog", () => {
       "eigenvalue",
       "inverse",
       "rank",
+      "linear_system",
       "offensive",
       "shield",
       "trap",

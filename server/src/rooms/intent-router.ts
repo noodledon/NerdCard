@@ -14,7 +14,7 @@ const ROUTED_PLAY_CARD_TYPES = new Set([
   'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
   'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'definiteIntegral', 'limit',
   'integrable',
-  'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue', 'inverse', 'rank',
+  'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue', 'inverse', 'rank', 'linearSystem',
 ]);
 
 /**
@@ -376,6 +376,26 @@ export function toCommandIntent(
               cardId,
               targetPlayerId: ownerId,
               targetBoardId: targetId,
+            },
+          };
+        }
+        case 'linearSystem': {
+          const ownerId = target.kind === 'self_board'
+            ? playerId
+            : target.kind === 'opp_board' && targetId
+              ? boardOwnerId(state, targetId)
+              : attackPayload.targetPlayerId;
+          const secondaryBoardId = typeof payload.secondaryBoardId === 'string' && payload.secondaryBoardId !== ''
+            ? payload.secondaryBoardId
+            : undefined;
+          return {
+            intent: 'linear-system',
+            payload: {
+              playerId,
+              cardId,
+              targetPlayerId: ownerId,
+              targetBoardId: targetId,
+              secondaryBoardId,
             },
           };
         }
