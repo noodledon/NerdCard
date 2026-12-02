@@ -136,6 +136,36 @@ describe('Integrable? (§7.1 calculus challenge)', () => {
     expect(game.state.winner).toBe('');
   });
 
+  it('does not treat a leftover Integral(...) as integrable', async () => {
+    const game = gameInPlay();
+    const p1 = requirePlayer(game, 'p1');
+    const target = firstBoard(game, 'p2');
+    target.expression = 'exp(-x^2)';
+    p1.hp10 = 100;
+    giveCard(game, 'p1', CARD_ID);
+    vi.spyOn(mathEngine, 'integrate').mockReturnValue({
+      ok: true,
+      supported: true,
+      value: 'Integral(exp(-x**2), x)',
+    });
+
+    const spare = new FunctionBoardSchema();
+    spare.boardId = 'p2_board_spare';
+    spare.ownerSessionId = 'p2';
+    spare.expression = 'x';
+    spare.domain = 'poly';
+    spare.isActive = true;
+    requirePlayer(game, 'p2').boards.push(spare);
+    requirePlayer(game, 'p2').boardCount = requirePlayer(game, 'p2').boards.length;
+
+    const result = await playAt(game, target.boardId);
+    expect(result).toMatchObject({ ok: true, challengeSucceeded: true, boardDestroyed: true });
+    expect(target.isActive).toBe(false);
+    expect(target.expression).toBe('exp(-x^2)');
+    expect(p1.hp10).toBe(100);
+    expect(graveyardIds(game, 'p1')).toContain(CARD_ID);
+  });
+
   it('destroys a non-integrable target board', async () => {
     const game = gameInPlay();
     const target = firstBoard(game, 'p2');
