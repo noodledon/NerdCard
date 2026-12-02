@@ -43,7 +43,7 @@ const RARITY_COLOR: Dictionary = {
 	"legendary": Color(0.92, 0.76, 0.28),
 }
 
-## Display names for the frozen 39-card catalog. Hand snapshots carry `name`.
+## Display names for the frozen 40-card catalog. Hand snapshots carry `name`.
 ## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
@@ -51,6 +51,7 @@ const CARD_NAMES: Dictionary = {
 	"fcc-calc-integral-001": "Anti-Flux",
 	"fcc-calc-definite-001": "Bounded Flux",
 	"fcc-calc-limit-001": "Limit Break",
+	"fcc-calc-continuity-001": "Seam Lens",
 	"fcc-calc-integrable-001": "Integrable?",
 	"fcc-nt-modular-001": "Mod Cage",
 	"fcc-nt-theorem-001": "Fermat Echo",
@@ -99,6 +100,7 @@ const CARD_EFFECTS: Dictionary = {
 	"fcc-calc-integral-001": "Integrate a board.",
 	"fcc-calc-definite-001": "Definite integral using two number cards as bounds. The numbers stay in hand.",
 	"fcc-calc-limit-001": "Strip one variable.",
+	"fcc-calc-continuity-001": "Repair a removable hole on your scalar board.",
 	"fcc-calc-integrable-001": "Challenge an enemy board.",
 	"fcc-nt-modular-001": "Rewrite a board modulo p.",
 	"fcc-nt-theorem-001": "Strike an enemy board.",
@@ -146,6 +148,7 @@ const CARD_SIGILS: Dictionary = {
 	"fcc-calc-integral-001": "∫",
 	"fcc-calc-definite-001": "∫ab",
 	"fcc-calc-limit-001": "lim",
+	"fcc-calc-continuity-001": "C⁰",
 	"fcc-calc-integrable-001": "∫?",
 	"fcc-nt-modular-001": "mod 7",
 	"fcc-nt-theorem-001": "a^p",
@@ -193,6 +196,7 @@ const CARD_KINDS: Dictionary = {
 	"fcc-calc-integral-001": "integral",
 	"fcc-calc-definite-001": "definite",
 	"fcc-calc-limit-001": "limit",
+	"fcc-calc-continuity-001": "continuity",
 	"fcc-calc-integrable-001": "integrable",
 	"fcc-nt-modular-001": "modular",
 	"fcc-nt-theorem-001": "theorem",
@@ -246,6 +250,7 @@ const CARD_RARITY: Dictionary = {
 	"fcc-calc-integral-001": "epic",
 	"fcc-calc-definite-001": "epic",
 	"fcc-calc-limit-001": "rare",
+	"fcc-calc-continuity-001": "epic",
 	"fcc-calc-integrable-001": "rare",
 	"fcc-nt-modular-001": "common",
 	"fcc-nt-theorem-001": "rare",

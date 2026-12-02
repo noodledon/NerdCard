@@ -22,6 +22,7 @@ export const EffectType = [
   'integral',
   'definite_integral',
   'limit',
+  'continuity',
   'integrable',
   'modular',
   'prime',

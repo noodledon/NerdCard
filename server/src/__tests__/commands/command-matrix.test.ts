@@ -4,6 +4,7 @@ import { AddTermCommand } from '../../commands/AddTermCommand.js';
 import { AttackHpCommand } from '../../commands/AttackHpCommand.js';
 import { BuildFunctionCommand } from '../../commands/BuildFunctionCommand.js';
 import { CompositionCommand } from '../../commands/CompositionCommand.js';
+import { ContinuityCommand } from '../../commands/ContinuityCommand.js';
 import { DerivativeCommand } from '../../commands/DerivativeCommand.js';
 import { DrawCommand } from '../../commands/DrawCommand.js';
 import { EigenvalueCommand } from '../../commands/EigenvalueCommand.js';
@@ -94,6 +95,7 @@ describe('command matrix — card-not-in-hand', () => {
     ['trap', () => new TrapCommand(), { playerId: 'p1', trapCardId: 'missing' }],
     ['add-board', () => new AddBoardCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1_board_2', expression: '' }],
     ['composition', () => new CompositionCommand(), { playerId: 'p1', cardId: 'missing', outerBoardId: 'p1-board', innerBoardId: 'b2' }],
+    ['continuity', () => new ContinuityCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board' }],
     ['force-eval', () => new ForceEvalCommand(), { playerId: 'p1', cardId: 'missing', vvcCardId: 'vvc-1' }],
     ['integral', () => new IntegralCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board' }],
     ['definite-integral', () => new DefiniteIntegralCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board', lowerCardId: 'num-prime-2', upperCardId: 'num-prime-3' }],
@@ -149,6 +151,7 @@ describe('command matrix — wrong phase', () => {
     ['trap', () => new TrapCommand(), 'trap only in play', { playerId: 'p1', trapCardId: 'c1' }, { id: 'c1', cardType: 'trap' }],
     ['add-board', () => new AddBoardCommand(), 'add board only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1_board_2', expression: '' }, { id: 'c1', cardType: 'addBoard' }],
     ['composition', () => new CompositionCommand(), 'composition only in play', { playerId: 'p1', cardId: 'c1', outerBoardId: 'p1-board', innerBoardId: 'b2' }, { id: 'c1', cardType: 'composition' }],
+    ['continuity', () => new ContinuityCommand(), 'continuity only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board' }, { id: 'c1', cardType: 'continuity' }],
     ['integral', () => new IntegralCommand(), 'integral only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board' }, { id: 'c1', cardType: 'integral' }],
     ['definite-integral', () => new DefiniteIntegralCommand(), 'definite integral only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board', lowerCardId: 'n1', upperCardId: 'n2' }, { id: 'c1', cardType: 'definiteIntegral' }],
     ['integrable', () => new IntegrableCommand(), 'integrable only in play', { playerId: 'p1', cardId: 'c1', targetBoardId: 'p2-board' }, { id: 'c1', cardType: 'integrable' }],

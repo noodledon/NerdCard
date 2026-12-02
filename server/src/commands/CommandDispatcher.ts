@@ -3,6 +3,7 @@ import { AddTermCommand, type AddTermPayload } from './AddTermCommand.js';
 import { BuildFunctionCommand, type BuildFunctionCommandPayload } from './BuildFunctionCommand.js';
 import { AttackHpCommand, type AttackHpPayload } from './AttackHpCommand.js';
 import { CompositionCommand, type CompositionPayload } from './CompositionCommand.js';
+import { ContinuityCommand, type ContinuityPayload } from './ContinuityCommand.js';
 import { DrawCommand, type DrawPayload } from './DrawCommand.js';
 import { DerivativeCommand, type DerivativePayload } from './DerivativeCommand.js';
 import { EigenvalueCommand, type EigenvaluePayload } from './EigenvalueCommand.js';
@@ -34,6 +35,7 @@ export type CommandIntent =
   | { intent: 'theorem-artifact'; payload: TheoremArtifactPayload }
   | { intent: 'add-board'; payload: AddBoardPayload }
   | { intent: 'composition'; payload: CompositionPayload }
+  | { intent: 'continuity'; payload: ContinuityPayload }
   | { intent: 'force-eval'; payload: ForceEvalPayload }
   | { intent: 'eval'; payload: EvalPayload }
   | { intent: 'draw'; payload: DrawPayload }
@@ -71,6 +73,7 @@ export class CommandDispatcher {
       case 'theorem-artifact': return new TheoremArtifactCommand() as GameCommand<unknown>;
       case 'add-board': return new AddBoardCommand() as GameCommand<unknown>;
       case 'composition': return new CompositionCommand() as GameCommand<unknown>;
+      case 'continuity': return new ContinuityCommand() as GameCommand<unknown>;
       case 'force-eval': return new ForceEvalCommand() as GameCommand<unknown>;
       case 'eval': return new EvalCommand() as GameCommand<unknown>;
       case 'draw': return new DrawCommand() as GameCommand<unknown>;

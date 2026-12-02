@@ -1822,6 +1822,15 @@ func _own_2d_la_candidates() -> Array:
 	return boards
 
 
+func _own_scalar_board_candidates() -> Array:
+	var boards: Array = []
+	for candidate in _own_board_candidates():
+		var domain := String(candidate.get("domain", ""))
+		if domain == "poly" or domain == "rational" or domain == "trig" or domain == "exp" or domain == "log":
+			boards.append(candidate)
+	return boards
+
+
 func _board_target_candidates(card_type: String, card_id: String = "") -> Array:
 	match card_type:
 		"modular":
@@ -1834,6 +1843,8 @@ func _board_target_candidates(card_type: String, card_id: String = "") -> Array:
 			if card_id == "fcc-la-transform-001" or card_id == "":
 				return _matrix_candidates(_own_board_candidates())
 			return _own_2d_la_candidates()
+		"continuity":
+			return _own_scalar_board_candidates()
 		"eigenvalue":
 			return _matrix_candidates(_opponent_board_candidates())
 		"inverse":
@@ -2578,7 +2589,7 @@ func _inspector_type_label(card_type: String, subtype: String) -> String:
 		return "Action · evaluation"
 	if card_type == "forceEval":
 		return "Action · showdown"
-	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue", "inverse", "rank", "linearSystem"]:
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "continuity", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue", "inverse", "rank", "linearSystem"]:
 		return "FCC · board edit"
 	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
 
@@ -2710,7 +2721,7 @@ func _on_card_clicked(card_id: String) -> void:
 		_stage(clicked_card, "staged play", "This play needs no board.", "Play", true, _confirm_none_play.bind(card_id))
 		return
 
-	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable", "inverse", "rank", "linearSystem"]:
+	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable", "inverse", "rank", "linearSystem", "continuity"]:
 		_stage_board_target(clicked_card)
 		return
 
@@ -3963,6 +3974,8 @@ func _play_glyph(card_id: String) -> String:
 		return "∫"
 	if "limit" in card_id:
 		return "lim"
+	if "continuity" in card_id:
+		return "C⁰"
 	if "add-term" in card_id:
 		return "+x"
 	if "modular" in card_id:
