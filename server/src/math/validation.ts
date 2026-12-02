@@ -144,7 +144,10 @@ export function validateTrig(node: MathNode, opts: { maxTerms: number }): Valida
   if (badFn) return { ok: false, reason: `disallowed trig function: ${badFn}` };
   if (nested) return { ok: false, reason: 'nested trig composition not allowed (e.g. sin(cos(x)))' };
 
-  const terms = countTopLevelAdd(node);
+  // Rulebook §5.2: up to six trigonometric terms combined by addition or
+  // multiplication. Counting only top-level `+` let a product of many
+  // trig factors bypass the cap as a single term.
+  const terms = countTrigDomainTerms(node);
   if (terms > opts.maxTerms) {
     return { ok: false, reason: `too many terms: ${terms} > ${opts.maxTerms}` };
   }
@@ -248,13 +251,51 @@ function unwrapParens(node: MathNode): MathNode {
     : node;
 }
 
-function countTopLevelAdd(node: MathNode): number {
+function operatorArgs(node: MathNode): { op: string; args: MathNode[] } | null {
+  if (node.type !== 'OperatorNode') return null;
+  return {
+    op: (node as unknown as { op: string }).op,
+    args: (node as unknown as { args: MathNode[] }).args,
+  };
+}
+
+function isUnaryPlusMinus(op: string, args: MathNode[]): boolean {
+  return op === 'unaryMinus' || op === 'unaryPlus' || ((op === '-' || op === '+') && args.length === 1);
+}
+
+/** Number of allowed trig FunctionNodes anywhere under `node`. */
+function countTrigFunctionNodes(node: MathNode): number {
+  let count = 0;
+  node.traverse((n: MathNode) => {
+    if (n.type === 'FunctionNode') {
+      const fn = String((n as unknown as { fn: unknown }).fn);
+      if (ALLOWED_TRIG.has(fn)) count += 1;
+    }
+  });
+  return count;
+}
+
+/**
+ * §5.2 trig term budget. Each sine/cosine/tangent/… application is one term.
+ * Sums (`+` / binary `-`) add their operands. Products count trig factors
+ * only — `2*sin(x)` is one term, `sin(x)*cos(x)` is two. A product with no
+ * trig functions is one algebraic term, matching the old addend walk.
+ */
+function countTrigDomainTerms(node: MathNode): number {
   const inner = unwrapParens(node);
-  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '+') {
-    return (inner as unknown as { args: MathNode[] }).args.reduce(
-      (s, a) => s + countTopLevelAdd(a),
-      0,
-    );
+  const opNode = operatorArgs(inner);
+  if (opNode) {
+    const { op, args } = opNode;
+    if (isUnaryPlusMinus(op, args) && args[0]) {
+      return countTrigDomainTerms(args[0]);
+    }
+    if (op === '+' || op === '-') {
+      return args.reduce((s, a) => s + countTrigDomainTerms(a), 0);
+    }
+    if (op === '*') {
+      const trig = countTrigFunctionNodes(inner);
+      return trig > 0 ? trig : 1;
+    }
   }
   return 1;
 }

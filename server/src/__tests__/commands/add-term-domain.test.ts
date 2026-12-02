@@ -120,6 +120,18 @@ describe('AddTermCommand domain re-validation (§6.1 / §5.2)', () => {
     expect(p1.boards[0]!.expression).toBe('(sin(x)) + (cos(y))');
   });
 
+  it('rejects adding a seventh trig function onto a six-factor product', async () => {
+    const expr = 'sin(x)*sin(y)*sin(z)*cos(x)*cos(y)*cos(z)';
+    const p1 = player('p1', [{
+      boardId: 'p1-board', expression: expr, domain: 'trig', isActive: true, destroyed: false,
+    }]);
+    const result = await run(p1, 'tan(x)');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/too many terms/);
+    expect(p1.boards[0]!.expression).toBe(expr);
+    expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
+  });
+
   it('rejects an unparseable term without spending the card', async () => {
     const p1 = player('p1');
     const result = await run(p1, 'x +');

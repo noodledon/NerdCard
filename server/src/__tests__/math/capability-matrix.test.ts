@@ -115,6 +115,71 @@ describe('validation — valid inputs accepted', () => {
     ).toBe(true);
   });
 
+  it('counts a product of six trig factors as the six-term cap, not one term', () => {
+    expect(
+      validateTrig(
+        parseExpression('sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(true);
+    const over = validateTrig(
+      parseExpression('sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)*sin(z)'),
+      { maxTerms: 6 },
+    );
+    expect(over.ok).toBe(false);
+    expect(over.reason).toMatch(/too many terms: 7 > 6/);
+  });
+
+  it('does not treat an algebraic factor as an extra trig term', () => {
+    expect(validateTrig(parseExpression('2*sin(x)'), { maxTerms: 6 }).ok).toBe(true);
+    expect(validateTrig(parseExpression('a*b*c*d*e*f*g'), { maxTerms: 6 }).ok).toBe(true);
+    expect(
+      validateTrig(parseExpression('2*sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)'), { maxTerms: 6 }).ok,
+    ).toBe(true);
+    expect(
+      validateTrig(
+        parseExpression('2*sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)*sin(z)'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('counts mixed sums and products of trig functions toward the cap', () => {
+    expect(
+      validateTrig(
+        parseExpression('sin(x)*cos(x)+tan(x)+sin(y)+cos(y)+tan(y)'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateTrig(
+        parseExpression('(sin(x)+cos(x))*(tan(x)+sin(y))*(cos(y)+tan(y)+sin(z))'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('counts binary minus and unary minus without inflating algebraic factors', () => {
+    expect(
+      validateTrig(
+        parseExpression('sin(x)-cos(x)-tan(x)-sin(y)-cos(y)-tan(y)'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateTrig(
+        parseExpression('sin(x)-cos(x)-tan(x)-sin(y)-cos(y)-tan(y)-sin(z)'),
+        { maxTerms: 6 },
+      ).ok,
+    ).toBe(false);
+    expect(
+      validateTrig(parseExpression('-sin(x)*cos(x)*tan(x)*sin(y)*cos(y)*tan(y)'), { maxTerms: 6 }).ok,
+    ).toBe(true);
+    expect(
+      validateTrig(parseExpression('(-(sin(x)))'), { maxTerms: 6 }).ok,
+    ).toBe(true);
+  });
+
   it('exp/log expression accepted', () => {
     expect(validateExpLog(parseExpression('2^x + log10(x) + ln(x^2)'), { maxTerms: 10 }).ok).toBe(
       true,
