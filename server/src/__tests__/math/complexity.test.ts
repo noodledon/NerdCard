@@ -84,6 +84,14 @@ describe('T9 raw vs eligible gating', () => {
     expect(computeComplexity(parseExpression('(x^2 + y)'))).toBe(3);
     expect(computeComplexity(parseExpression('(sin(x) + cos(y))'))).toBe(3);
   });
+
+  it('subtracted sums score the same terms-beyond-first as the equivalent added form', () => {
+    expect(computeComplexity(parseExpression('x^2 - y'))).toBe(3);
+    expect(computeComplexity(parseExpression('(x^2 - y)'))).toBe(3);
+    expect(computeComplexity(parseExpression('x^2 - 3*x - 1'))).toBe(
+      computeComplexity(parseExpression('x^2 + 3*x + 1')),
+    );
+  });
 });
 
 describe('T9 composition detection', () => {

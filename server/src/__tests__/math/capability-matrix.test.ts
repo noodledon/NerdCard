@@ -77,11 +77,25 @@ describe('counters', () => {
     expect(countTerms(parseExpression('x^2 + 3*x + 1'))).toBe(3);
   });
 
+  it('countTerms counts top-level binary subtraction operands', () => {
+    expect(countTerms(parseExpression('x^2 - 3*x - 1'))).toBe(3);
+    expect(countTerms(parseExpression('x - y - z'))).toBe(3);
+    expect(countTerms(parseExpression('(x - y)'))).toBe(2);
+  });
+
   it('countTerms unwraps parentheses before counting addition operands', () => {
     expect(countTerms(parseExpression('(x^2 + 3*x + 1)'))).toBe(3);
     expect(countTerms(parseExpression('((x + y) + z)'))).toBe(3);
     expect(countTerms(parseExpression('sin(x) + (cos(x) + tan(x))'))).toBe(3);
     expect(countTerms(parseExpression('(sin(x) + cos(y))'))).toBe(2);
+  });
+
+  it('countTerms unwraps parentheses before counting binary subtraction operands', () => {
+    expect(countTerms(parseExpression('(x^2 - 3*x - 1)'))).toBe(3);
+  });
+
+  it('countTerms does not split unaryMinus of a sum', () => {
+    expect(countTerms(parseExpression('-(x + y)'))).toBe(1);
   });
 
   it('countTerms returns 1 for a single (non-addition) term', () => {
