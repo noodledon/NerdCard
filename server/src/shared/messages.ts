@@ -36,6 +36,9 @@ export const PlayCardSchema = z.object({
   // Add Term: the summand to append. Optional — the server falls back to
   // the card's catalog costExpression (`x`) when omitted or blank.
   term: z.string().max(500).optional(),
+  // Differentiation (§7.1): optional 0-based top-level term. Omitted keeps
+  // today's whole-function derivative. `term` is already Add Term's summand.
+  termIndex: z.number().int().optional(),
   // Bounded Flux: two distinct number cards still in hand. They are never
   // spent — the command re-validates presence, deck, and value.
   lowerCardId: z.string().optional(),
