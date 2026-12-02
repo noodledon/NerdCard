@@ -24,10 +24,10 @@ export const PlayCardSchema = z.object({
   // Singular bound factor (schema.boundFactor) — only [0] is ever read, so
   // cap the array rather than silently drop extras.
   numberFactorCardIds: z.array(z.string()).max(1).optional(),
-  // composition plays only: the symbol to substitute inside the outer board
-  // (e.g. 'x') and the inner board to compose in. Both optional — the server
-  // falls back to the outer board's sole distinct variable / the first other
-  // board when omitted.
+  // Optional symbol: composition substitutes it in the outer board; Anti-Flux,
+  // Bounded Flux, Limit Break, and Differentiation use it as the variable of
+  // the calculus op. Empty/omitted → server fallback (first distinct symbol).
+  // secondaryBoardId is composition (and linear-system b) only.
   variable: z.string().optional(),
   secondaryBoardId: z.string().optional(),
   // Add Board: the space to grant (vector, matrix, trig, ...). Optional —

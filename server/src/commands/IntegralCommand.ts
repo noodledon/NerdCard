@@ -71,7 +71,10 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
       return failure('board expression is empty');
     }
 
-    let selectedVariable = variable?.trim();
+    const namedVariable = readIntegralVariable(variable);
+    if (namedVariable === 'invalid') return failure('invalid variable');
+
+    let selectedVariable = namedVariable;
     if (!selectedVariable) {
       try {
         selectedVariable = listVariables(parseExpression(board.expression))[0] || 'x';
@@ -121,4 +124,13 @@ export class IntegralCommand extends GameCommand<IntegralPayload> {
     });
     return success();
   }
+}
+
+/** Omitted/blank is first-symbol. Non-identifiers never spend. */
+function readIntegralVariable(value: string | undefined): string | undefined | 'invalid' {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(trimmed)) return 'invalid';
+  return trimmed;
 }
