@@ -22,9 +22,16 @@ export function constValue(node: MathNode): number | null {
     const asNum = Number(String(raw));
     return Number.isNaN(asNum) ? null : asNum;
   }
-  if (node.type === 'OperatorNode' && (node as unknown as { op: string }).op === 'unaryMinus') {
-    const inner = constValue((node as unknown as { args: MathNode[] }).args[0]);
-    return inner === null ? null : -inner;
+  if (node.type === 'OperatorNode') {
+    const op = (node as unknown as { op: string }).op;
+    const args = (node as unknown as { args: MathNode[] }).args;
+    if (op === 'unaryMinus' || (op === '-' && args.length === 1)) {
+      const inner = constValue(args[0]!);
+      return inner === null ? null : -inner;
+    }
+    if (op === 'unaryPlus' || (op === '+' && args.length === 1)) {
+      return constValue(args[0]!);
+    }
   }
   return null;
 }
@@ -344,6 +351,314 @@ export function combinedMonomialCoefficients(
     sums.set(key, next);
   }
   return sums;
+}
+
+// ─── Exact integer P/Q (rulebook §5.2 scoring form) ──────────────────────────
+
+export type IntegerPolynomialFraction = { numerator: MathNode; denominator: MathNode };
+
+function oneNode(): MathNode {
+  return new math.ConstantNode(1);
+}
+
+function zeroNode(): MathNode {
+  return new math.ConstantNode(0);
+}
+
+function unwrapParens(node: MathNode): MathNode {
+  let current = node;
+  while (current.type === 'ParenthesisNode') {
+    current = (current as unknown as { content: MathNode }).content;
+  }
+  return current;
+}
+
+function mulPolyNodes(a: MathNode, b: MathNode): MathNode {
+  const av = constValue(a);
+  const bv = constValue(b);
+  if (av === 1) return b;
+  if (bv === 1) return a;
+  if (av === 0 || bv === 0) return zeroNode();
+  if (
+    av !== null
+    && bv !== null
+    && Number.isInteger(av)
+    && Number.isInteger(bv)
+    && Number.isSafeInteger(av * bv)
+  ) {
+    return new math.ConstantNode(av * bv);
+  }
+  return new math.OperatorNode('*', 'multiply', [a, b]);
+}
+
+function addPolyNodes(a: MathNode, b: MathNode): MathNode {
+  const av = constValue(a);
+  const bv = constValue(b);
+  if (av === 0) return b;
+  if (bv === 0) return a;
+  if (
+    av !== null
+    && bv !== null
+    && Number.isInteger(av)
+    && Number.isInteger(bv)
+    && Number.isSafeInteger(av + bv)
+  ) {
+    return new math.ConstantNode(av + bv);
+  }
+  return new math.OperatorNode('+', 'add', [a, b]);
+}
+
+function negPolyNode(node: MathNode): MathNode {
+  const v = constValue(node);
+  if (v !== null && Number.isInteger(v) && Number.isSafeInteger(-v)) {
+    return new math.ConstantNode(-v);
+  }
+  return new math.OperatorNode('-', 'unaryMinus', [node]);
+}
+
+function powPolyNode(base: MathNode, exp: number): MathNode {
+  if (exp === 0) return oneNode();
+  if (exp === 1) return base;
+  const bv = constValue(base);
+  if (bv !== null && Number.isInteger(bv)) {
+    const raised = bv ** exp;
+    if (Number.isSafeInteger(raised) && Number.isInteger(raised)) {
+      return new math.ConstantNode(raised);
+    }
+  }
+  return new math.OperatorNode('^', 'pow', [base, new math.ConstantNode(exp)]);
+}
+
+type ExactFrac = { num: MathNode; den: MathNode };
+
+function isOne(node: MathNode): boolean {
+  return constValue(node) === 1;
+}
+
+function mulFracs(a: ExactFrac, b: ExactFrac): ExactFrac {
+  return { num: mulPolyNodes(a.num, b.num), den: mulPolyNodes(a.den, b.den) };
+}
+
+function addFracs(a: ExactFrac, b: ExactFrac): ExactFrac {
+  if (isOne(a.den) && isOne(b.den)) {
+    return { num: addPolyNodes(a.num, b.num), den: oneNode() };
+  }
+  return {
+    num: addPolyNodes(mulPolyNodes(a.num, b.den), mulPolyNodes(b.num, a.den)),
+    den: mulPolyNodes(a.den, b.den),
+  };
+}
+
+function asExactFrac(node: MathNode): ExactFrac | null {
+  const inner = unwrapParens(node);
+  if (inner.type === 'ConstantNode') {
+    const v = constValue(inner);
+    if (v === null || !Number.isInteger(v) || !Number.isSafeInteger(v)) return null;
+    return { num: inner, den: oneNode() };
+  }
+  if (inner.type === 'SymbolNode') {
+    return { num: inner, den: oneNode() };
+  }
+  if (inner.type !== 'OperatorNode') return null;
+  const op = (inner as unknown as { op: string }).op;
+  const args = (inner as unknown as { args: MathNode[] }).args;
+  if (args.length === 0) return null;
+
+  if (op === 'unaryPlus') return asExactFrac(args[0]!);
+  if (op === 'unaryMinus') {
+    const t = asExactFrac(args[0]!);
+    return t ? { num: negPolyNode(t.num), den: t.den } : null;
+  }
+  if (op === '+') {
+    let acc = asExactFrac(args[0]!);
+    if (!acc) return null;
+    for (let i = 1; i < args.length; i++) {
+      const next = asExactFrac(args[i]!);
+      if (!next) return null;
+      acc = addFracs(acc, next);
+    }
+    return acc;
+  }
+  if (op === '-') {
+    if (args.length === 1) {
+      const t = asExactFrac(args[0]!);
+      return t ? { num: negPolyNode(t.num), den: t.den } : null;
+    }
+    const left = asExactFrac(args[0]!);
+    const right = asExactFrac(args[1]!);
+    if (!left || !right) return null;
+    return addFracs(left, { num: negPolyNode(right.num), den: right.den });
+  }
+  if (op === '*') {
+    let acc: ExactFrac = { num: oneNode(), den: oneNode() };
+    for (const a of args) {
+      const next = asExactFrac(a);
+      if (!next) return null;
+      acc = mulFracs(acc, next);
+    }
+    return acc;
+  }
+  if (op === '/') {
+    if (args.length !== 2) return null;
+    const left = asExactFrac(args[0]!);
+    const right = asExactFrac(args[1]!);
+    if (!left || !right) return null;
+    return mulFracs(left, { num: right.den, den: right.num });
+  }
+  if (op === '^') {
+    if (args.length !== 2) return null;
+    const exp = constValue(args[1]!);
+    if (exp === null || !Number.isInteger(exp) || !Number.isSafeInteger(exp)) return null;
+    const base = asExactFrac(args[0]!);
+    if (!base) return null;
+    if (exp >= 0) {
+      return { num: powPolyNode(base.num, exp), den: powPolyNode(base.den, exp) };
+    }
+    const k = -exp;
+    return { num: powPolyNode(base.den, k), den: powPolyNode(base.num, k) };
+  }
+  return null;
+}
+
+function parseMonomialKey(key: string): Map<string, number> {
+  const powers = new Map<string, number>();
+  if (!key) return powers;
+  for (const part of key.split('*')) {
+    const cut = part.lastIndexOf('^');
+    if (cut <= 0) continue;
+    powers.set(part.slice(0, cut), Number(part.slice(cut + 1)));
+  }
+  return powers;
+}
+
+function formatMonomialKey(powers: Map<string, number>): string {
+  return [...powers.entries()]
+    .filter(([, p]) => p > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([v, p]) => `${v}^${p}`)
+    .join('*');
+}
+
+function nonzeroCoeffs(coeffs: Map<string, RationalCoeff>): Array<[string, RationalCoeff]> {
+  return [...coeffs.entries()].filter(([, c]) => c.n !== 0);
+}
+
+function monomialContent(coeffs: Map<string, RationalCoeff>): Map<string, number> {
+  let content: Map<string, number> | null = null;
+  for (const [key, c] of nonzeroCoeffs(coeffs)) {
+    const powers = parseMonomialKey(key);
+    if (content === null) {
+      content = powers;
+      continue;
+    }
+    for (const [v, p] of [...content.entries()]) {
+      const q = powers.get(v) ?? 0;
+      if (q < p) {
+        if (q <= 0) content.delete(v);
+        else content.set(v, q);
+      }
+    }
+  }
+  return content ?? new Map();
+}
+
+function gcdMonomialMaps(a: Map<string, number>, b: Map<string, number>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [v, p] of a) {
+    const q = b.get(v) ?? 0;
+    const m = Math.min(p, q);
+    if (m > 0) out.set(v, m);
+  }
+  return out;
+}
+
+function divideCoeffsByMonomial(
+  coeffs: Map<string, RationalCoeff>,
+  mono: Map<string, number>,
+): Map<string, RationalCoeff> {
+  const out = new Map<string, RationalCoeff>();
+  for (const [key, c] of coeffs) {
+    if (c.n === 0) continue;
+    const powers = parseMonomialKey(key);
+    for (const [v, p] of mono) {
+      powers.set(v, (powers.get(v) ?? 0) - p);
+    }
+    out.set(formatMonomialKey(powers), c);
+  }
+  return out;
+}
+
+function integerContent(coeffs: Map<string, RationalCoeff>): number {
+  let g = 0;
+  for (const [, c] of nonzeroCoeffs(coeffs)) {
+    g = gcdInt(g, c.n);
+  }
+  return g === 0 ? 1 : g;
+}
+
+function divideCoeffMapByInt(
+  coeffs: Map<string, RationalCoeff>,
+  g: number,
+): Map<string, RationalCoeff> {
+  const out = new Map<string, RationalCoeff>();
+  for (const [key, c] of coeffs) {
+    out.set(key, { n: c.n / g, d: c.d });
+  }
+  return out;
+}
+
+function nodeFromIntegerCoeffs(coeffs: Map<string, RationalCoeff>): MathNode | null {
+  const terms: MathNode[] = [];
+  for (const [key, c] of nonzeroCoeffs(coeffs)) {
+    if (c.d !== 1 || !Number.isInteger(c.n)) return null;
+    let term: MathNode | null = null;
+    if (key) {
+      for (const [v, p] of parseMonomialKey(key)) {
+        if (!Number.isInteger(p) || p <= 0) return null;
+        const factor = powPolyNode(new math.SymbolNode(v), p);
+        term = term === null ? factor : mulPolyNodes(term, factor);
+      }
+    }
+    if (term === null) {
+      terms.push(new math.ConstantNode(c.n));
+      continue;
+    }
+    if (c.n === 1) terms.push(term);
+    else if (c.n === -1) terms.push(negPolyNode(term));
+    else terms.push(mulPolyNodes(new math.ConstantNode(c.n), term));
+  }
+  if (terms.length === 0) return zeroNode();
+  return terms.reduce((acc, t) => addPolyNodes(acc, t));
+}
+
+/**
+ * Rewrite `node` as an exact ratio of integer-coefficient polynomials.
+ * Cancels a shared monomial factor and integer content (so `x^6 / x` is
+ * judged as `x^5`, and `(6*x)/2` as `3*x`) without using binary floats.
+ * Returns null when the tree is not a rational expression over Z.
+ */
+export function exactIntegerRationalPQ(node: MathNode): IntegerPolynomialFraction | null {
+  if (hasTranscendentalOrConstant(node)) return null;
+  const frac = asExactFrac(node);
+  if (!frac) return null;
+  const numZ = combinedMonomialCoefficients(frac.num);
+  const denZ = combinedMonomialCoefficients(frac.den);
+  if (!numZ || !denZ) return null;
+  if (nonzeroCoeffs(denZ).length === 0) return null;
+
+  const sharedMono = gcdMonomialMaps(monomialContent(numZ), monomialContent(denZ));
+  const numM = sharedMono.size === 0 ? numZ : divideCoeffsByMonomial(numZ, sharedMono);
+  const denM = sharedMono.size === 0 ? denZ : divideCoeffsByMonomial(denZ, sharedMono);
+  if (nonzeroCoeffs(denM).length === 0) return null;
+
+  const g = gcdInt(integerContent(numM), integerContent(denM));
+  const numC = g === 1 ? numM : divideCoeffMapByInt(numM, g);
+  const denC = g === 1 ? denM : divideCoeffMapByInt(denM, g);
+
+  const numerator = nodeFromIntegerCoeffs(numC);
+  const denominator = nodeFromIntegerCoeffs(denC);
+  if (!numerator || !denominator) return null;
+  return { numerator, denominator };
 }
 
 // ─── Antiderivative ───────────────────────────────────────────────────────────
