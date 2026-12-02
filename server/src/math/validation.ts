@@ -82,7 +82,8 @@ export const POLY_COEFF_ABS_MAX = 5;
  * an exact integer-coefficient ratio: `x/2` is P=x, Q=2 (legal here, illegal
  * on a poly board). `math.rationalize` is not used — it turns legal P/Q into
  * binary floats (`x/3` → `0.333…*x`) which the old decimal gate then rejected.
- * Shared monomial/content cancellation still applies (`x^6 / x` → `x^5`).
+ * Shared monomial/content/polynomial-GCD cancellation still applies
+ * (`x^6 / x` → `x^5`, `(x^2-1)/(x-1)` → `x+1`).
  */
 export function validateRational(node: MathNode): ValidationResult {
   const pq = exactIntegerRationalPQ(node);

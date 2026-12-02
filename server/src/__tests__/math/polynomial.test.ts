@@ -229,6 +229,26 @@ describe('exactIntegerRationalPQ', () => {
     expect(pq('(6 * x) / 2')).toEqual({ num: '3 * x', den: '1' });
   });
 
+  it('cancels a non-monomial polynomial GCD so (x^2-1)/(x-1) is x+1', () => {
+    expect(pq('(x^2 - 1) / (x - 1)')).toEqual({ num: 'x + 1', den: '1' });
+  });
+
+  it('cancels a squared linear factor (x^2 + 2*x + 1)/(x + 1) to x+1', () => {
+    expect(pq('(x^2 + 2 * x + 1) / (x + 1)')).toEqual({ num: 'x + 1', den: '1' });
+  });
+
+  it('cancels a shared multivariate factor y*(x+1)/(x+1) to y', () => {
+    expect(pq('y * (x + 1) / (x + 1)')).toEqual({ num: 'y', den: '1' });
+  });
+
+  it('cancels a multivariate difference of squares (x^2-y^2)/(x-y)', () => {
+    expect(pq('(x^2 - y^2) / (x - y)')).toEqual({ num: 'x + y', den: '1' });
+  });
+
+  it('keeps a positive leading coefficient on the reduced denominator', () => {
+    expect(pq('(x^2 - 1) / (1 - x)')).toEqual({ num: '-x + -1', den: '1' });
+  });
+
   it('accepts a polynomial as P/1', () => {
     expect(pq('x^2 + 1').den).toBe('1');
   });
