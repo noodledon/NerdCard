@@ -13,6 +13,7 @@ import type { GameRoomState } from '../state/schema.js';
 const ROUTED_PLAY_CARD_TYPES = new Set([
   'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
   'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'definiteIntegral', 'limit',
+  'continuity',
   'integrable',
   'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue', 'inverse', 'rank', 'linearSystem',
 ]);
@@ -269,6 +270,15 @@ export function toCommandIntent(
             };
           }
           return { intent: 'limit', payload: { playerId, cardId, boardId, variable } };
+        }
+        case 'continuity': {
+          const namedBoardId = target.kind === 'self_board' || target.kind === 'opp_board'
+            ? targetId
+            : boardId;
+          return {
+            intent: 'continuity',
+            payload: { playerId, cardId, boardId: namedBoardId },
+          };
         }
         case 'modular': {
           const modulus = catalogEffectParams(cardId)?.modulus;

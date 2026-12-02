@@ -4,6 +4,7 @@ export * from './AttackHpCommand.js';
 export * from './BuildFunctionCommand.js';
 export * from './CommandDispatcher.js';
 export * from './CompositionCommand.js';
+export * from './ContinuityCommand.js';
 export * from './DerivativeCommand.js';
 export * from './DrawCommand.js';
 export * from './EigenvalueCommand.js';

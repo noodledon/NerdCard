@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (39). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC. Transform Lens is LUP; Rotation/Reflection/Projection/Scale Lens are the official §7.3 linear transformations.",
+  "_comment": "FROZEN for v1 card count (40). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Seam Lens is the official §6.1 continuity FCC (no §7.1 paragraph). Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC. Transform Lens is LUP; Rotation/Reflection/Projection/Scale Lens are the official §7.3 linear transformations.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -54,6 +54,17 @@
       "rarity": "rare",
       "effectType": "limit",
       "effectParams": { "op": "limit" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-calc-continuity-001",
+      "name": "Seam Lens",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Continuity",
+      "rarity": "epic",
+      "effectType": "continuity",
+      "effectParams": { "op": "continuity" },
       "targetRules": {}
     },
     {

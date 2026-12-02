@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 39 cards", () => {
-    expect(loadCatalog().length).toBe(39);
+  it("loads exactly 40 cards", () => {
+    expect(loadCatalog().length).toBe(40);
   });
 
   it("resolves a card by id", () => {
@@ -19,6 +19,15 @@ describe("card catalog", () => {
     const cards = getCardsByArchetype("integral" as EffectType);
     expect(cards.length).toBe(1);
     expect(cards[0].effectType).toBe("integral");
+  });
+
+  it("lists Seam Lens as the continuity FCC", () => {
+    const cards = getCardsByArchetype("continuity" as EffectType);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].id).toBe("fcc-calc-continuity-001");
+    expect(cards[0].name).toBe("Seam Lens");
+    expect(cards[0].subtype).toBe("Continuity");
+    expect(cards[0].rarity).toBe("epic");
   });
 
   it("lists Bounded Flux as the definite-integral FCC", () => {
@@ -80,6 +89,7 @@ describe("card catalog", () => {
       "integral",
       "definite_integral",
       "limit",
+      "continuity",
       "integrable",
       "modular",
       "prime",
