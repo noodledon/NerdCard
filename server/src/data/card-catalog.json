@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (31). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge.",
+  "_comment": "FROZEN for v1 card count (32). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -32,6 +32,17 @@
       "rarity": "epic",
       "effectType": "integral",
       "effectParams": { "op": "integral", "var": "?" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-calc-definite-001",
+      "name": "Bounded Flux",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Definite Integral",
+      "rarity": "epic",
+      "effectType": "definite_integral",
+      "effectParams": { "op": "definite_integral", "var": "?" },
       "targetRules": {}
     },
     {

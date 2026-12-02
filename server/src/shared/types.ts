@@ -20,6 +20,7 @@ export const EffectType = [
   'add_term',
   'derivative',
   'integral',
+  'definite_integral',
   'limit',
   'integrable',
   'modular',

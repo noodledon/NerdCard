@@ -588,10 +588,10 @@ describe('state snapshot additions', () => {
     expect(snapshot.pendingAttackTargetId).toBe('p2');
     const players = snapshot.players as Record<string, { deckCounts: { fcc: number; number: number; action: number } }>;
     // Vitest openings deal starterCount 0, so FCC+Action stay in the piles
-    // (11 FCC + 9 Action). p1 then drew 2 fcc cards.
-    expect((players.p2?.deckCounts.fcc ?? 0) + (players.p2?.deckCounts.action ?? 0)).toBe(20);
+    // (12 FCC + 9 Action). p1 then drew 2 fcc cards.
+    expect((players.p2?.deckCounts.fcc ?? 0) + (players.p2?.deckCounts.action ?? 0)).toBe(21);
     expect(players.p2?.deckCounts.number).toBe(2);
-    expect((players.p1?.deckCounts.fcc ?? 0) + (players.p1?.deckCounts.action ?? 0)).toBe(18);
+    expect((players.p1?.deckCounts.fcc ?? 0) + (players.p1?.deckCounts.action ?? 0)).toBe(19);
     expect(players.p1?.deckCounts.number).toBe(2);
   });
 

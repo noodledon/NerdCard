@@ -294,6 +294,9 @@ var _target_card_type: String = ""
 var _target_outer: Dictionary = {}
 var _target_inner: Dictionary = {}
 var _target_pick_sig: String = ""
+## Bounded Flux: number-card ids picked as lower/upper bounds (never spent).
+var _bound_lower_id: String = ""
+var _bound_upper_id: String = ""
 
 ## Deck whose second click just asked for cards. New hand faces fly from it.
 var _fly_deck: String = ""
@@ -1621,6 +1624,8 @@ func _cancel_target_flow() -> void:
 	_target_outer = {}
 	_target_inner = {}
 	_target_pick_sig = ""
+	_bound_lower_id = ""
+	_bound_upper_id = ""
 	if _target_bar != null:
 		_target_bar.visible = false
 	if _pick_cancel != null:
@@ -1883,6 +1888,11 @@ func _on_letter_picked(_board_id: String, letter: String) -> void:
 ## straight to the variable step; composition takes two picks — outer,
 ## then inner — before the variable step (over the OUTER board's vars).
 func _on_board_picked(candidate: Dictionary) -> void:
+	if _target_flow == "definite_integral":
+		_target_outer = candidate
+		_toast("Pick lower bound from hand, then upper. Numbers stay in hand.")
+		_mark_hand_pick()
+		return
 	if _target_flow == "board_target":
 		_target_outer = candidate
 		_send_targeted_play("")
@@ -1952,6 +1962,9 @@ func _send_targeted_play(variable: String) -> void:
 ## static; the picked board's expression was frozen by the pick).
 func _pending_board_candidates() -> Variant:
 	match _target_flow:
+		"definite_integral":
+			if _target_outer.is_empty():
+				return _own_board_candidates()
 		"board_target":
 			if _target_outer.is_empty():
 				return _board_target_candidates(_target_card_type)
@@ -2523,7 +2536,7 @@ func _inspector_type_label(card_type: String, subtype: String) -> String:
 		return "Action · evaluation"
 	if card_type == "forceEval":
 		return "Action · showdown"
-	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
 		return "FCC · board edit"
 	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
 
@@ -2567,10 +2580,6 @@ func _card_playability(card_type: String, subtype: String, can_play: bool, defen
 ## client does no rule validation, it only picks the intent shape the server
 ## contract expects (server/src/shared/messages.ts).
 func _on_card_clicked(card_id: String) -> void:
-	## A different card drops the previous board pick. The same card keeps
-	## a pick that is already glowing.
-	if _target_card_id != "" and _target_card_id != card_id:
-		_cancel_target_flow()
 	var local_player: Dictionary = GameModel.local_player()
 	var hand: Array = local_player.get("hand", [])
 	var clicked_card: Dictionary = {}
@@ -2580,6 +2589,15 @@ func _on_card_clicked(card_id: String) -> void:
 			break
 	if clicked_card.is_empty():
 		return
+	## Bounded Flux: number-card clicks fill lower then upper bound instead
+	## of cancelling the play or arming an attack factor.
+	if _target_flow == "definite_integral" and _is_number_card(clicked_card) and card_id != _target_card_id:
+		_on_definite_bound_picked(card_id)
+		return
+	## A different card drops the previous board pick. The same card keeps
+	## a pick that is already glowing.
+	if _target_card_id != "" and _target_card_id != card_id:
+		_cancel_target_flow()
 
 	var state: Dictionary = GameModel.state
 	var card_type: String = String(clicked_card.get("cardType", ""))
@@ -2652,6 +2670,10 @@ func _on_card_clicked(card_id: String) -> void:
 
 	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable"]:
 		_stage_board_target(clicked_card)
+		return
+
+	if card_type == "definiteIntegral":
+		_stage_definite_integral(clicked_card)
 		return
 
 	if card_type == "composition":
@@ -3334,6 +3356,8 @@ func _mark_hand_pick() -> void:
 			String(card_id) == _staged_card_id
 			or String(card_id) == GameModel.selected_factor_card_id
 			or String(card_id) == _target_card_id
+			or String(card_id) == _bound_lower_id
+			or String(card_id) == _bound_upper_id
 		)
 
 
@@ -3402,6 +3426,76 @@ func _confirm_none_play(card_id: String) -> void:
 		"cardId": card_id,
 		"target": {"kind": "none"},
 	})
+
+
+func _hand_bound_number_ids(hand: Array, exclude_id: String) -> Array:
+	var ids: Array = []
+	for card in hand:
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		var cid := String(card.get("id", ""))
+		if cid == "" or cid == exclude_id:
+			continue
+		if _is_number_card(card):
+			ids.append(cid)
+	return ids
+
+
+func _stage_definite_integral(card: Dictionary) -> void:
+	var card_id := String(card.get("id", ""))
+	var card_type := String(card.get("cardType", ""))
+	var hand: Array = GameModel.local_player().get("hand", [])
+	if _hand_bound_number_ids(hand, card_id).size() < 2:
+		_toast("Need two number cards in hand as bounds.")
+		return
+	var boards: Array = _own_board_candidates()
+	_target_flow = "definite_integral"
+	_target_card_id = card_id
+	_target_card_type = card_type
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	_bound_lower_id = ""
+	_bound_upper_id = ""
+	_pick_cancel.visible = true
+	if boards.size() > 1:
+		_show_board_pick(boards)
+		_stage(card, "staged play", "Click your board, then lower and upper number cards. Bounds stay in hand.", "Play", false, Callable())
+		return
+	if boards.size() == 1:
+		_target_outer = boards[0]
+	_stage(card, "staged play", "Click lower bound, then upper bound. Numbers stay in hand.", "Play", false, Callable())
+	_mark_hand_pick()
+
+
+func _on_definite_bound_picked(card_id: String) -> void:
+	if _bound_lower_id == "":
+		_bound_lower_id = card_id
+		_toast("Lower bound set. Pick a different number card as the upper bound.")
+		_mark_hand_pick()
+		return
+	if card_id == _bound_lower_id:
+		_toast("Bounds must be two different cards.")
+		return
+	_bound_upper_id = card_id
+	_send_definite_integral_play()
+
+
+func _send_definite_integral_play() -> void:
+	if _bound_lower_id == "" or _bound_upper_id == "":
+		return
+	var board_id := String(_target_outer.get("id", ""))
+	if board_id == "":
+		board_id = _first_active_board_id(GameModel.local_player())
+	var target: Dictionary = {"kind": "self_board", "id": board_id} if board_id != "" else {"kind": "none"}
+	ConnectionManager.send_intent("play_card", {
+		"cardId": _target_card_id,
+		"target": target,
+		"lowerCardId": _bound_lower_id,
+		"upperCardId": _bound_upper_id,
+	})
+	_close_stage(false)
+	_cancel_target_flow()
 
 
 func _confirm_self_play(card_id: String) -> void:
@@ -3819,6 +3913,8 @@ func _play_glyph(card_id: String) -> String:
 		return "d/dx"
 	if "integrable" in card_id:
 		return "∫?"
+	if "definite" in card_id:
+		return "∫ab"
 	if "integral" in card_id:
 		return "∫"
 	if "limit" in card_id:
