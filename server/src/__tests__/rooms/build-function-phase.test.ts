@@ -75,6 +75,50 @@ describe('build_function → construction → draw', () => {
   });
 });
 
+describe('official rational opening — §5.2 degree cap', () => {
+  function rationalHarness(): NerdiClashGame {
+    const game = new NerdiClashGame('nerdiclash', () => 0);
+    game.addPlayer('p1', 'PlayerOne');
+    game.addPlayer('p2', 'PlayerTwo');
+    (game as NerdiClashGame & { keepOpeningDomain?: boolean }).keepOpeningDomain = true;
+    game.startGame();
+    return game;
+  }
+
+  it('deals a rational main board when the opening domain is not pinned', () => {
+    const game = rationalHarness();
+    expect(game.getPlayer('p1')?.boards[0]?.domain).toBe('rational');
+  });
+
+  it('rejects a degree-6 opening on that rational board', async () => {
+    const game = rationalHarness();
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: boardIdFor(game, 'p1'),
+      expression: 'x^6 + y',
+    }));
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/degree 6 exceeds max 5/);
+    expect(game.getPlayer('p1')?.boards[0]?.expression).toBe('');
+    expect(game.state.phase).toBe(Phase.construction);
+  });
+
+  it('accepts a legal rational (degree ≤5 num and den) and a polynomial subset', async () => {
+    const game = rationalHarness();
+    const b1 = boardIdFor(game, 'p1');
+    const b2 = boardIdFor(game, 'p2');
+    const first = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: b1, expression: '(x^2 + 1) / (y + 1)',
+    }));
+    const second = await Promise.resolve(game.dispatchIntent('p2', 'build_function', {
+      boardId: b2, expression: 'x^5 + y',
+    }));
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect(game.state.phase).toBe(Phase.draw);
+    expect(game.getPlayer('p1')?.boards[0]?.expression).toBe('(x^2 + 1) / (y + 1)');
+  });
+});
+
 /**
  * Wave-10 T1: build_function is the largest authority hole — without a phase
  * or owner check, any player could rewrite their board off-turn, mid-defense,
