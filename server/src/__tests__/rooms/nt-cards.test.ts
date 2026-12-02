@@ -213,4 +213,147 @@ describe('Fermat Echo (ntTheorem)', () => {
     expect(result.ok).toBe(false);
     expect(handIds(game, 'p1')).toContain('fcc-nt-theorem-001');
   });
+
+  it('rejects targeting the player’s own board', async () => {
+    const game = gameInPlay();
+    giveCard(game, 'p1', 'fcc-nt-theorem-001');
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p1') },
+    });
+    expect(result).toEqual({ ok: false, reason: 'cannot target self' });
+    expect(handIds(game, 'p1')).toContain('fcc-nt-theorem-001');
+  });
+});
+
+describe('Euler Echo (ntTheorem)', () => {
+  it('reduces coprime constant powers modulo φ(10)=4', async () => {
+    const game = gameInPlay();
+    const target = firstBoard(game, 'p2');
+    target.expression = '3^9';
+    const hp10 = requirePlayer(game, 'p2').hp10;
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: target.boardId },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(target.expression).toBe('3 ^ 1');
+    expect(target.isSingular).toBe(false);
+    expect(requirePlayer(game, 'p2').hp10).toBe(hp10);
+    expect(requirePlayer(game, 'p1').aggressiveActionUsedThisTurn).toBe(true);
+    expect(graveyardIds(game, 'p1')).toContain('fcc-nt-theorem-euler-001');
+  });
+
+  it('leaves a non-coprime constant power unchanged and still spends', async () => {
+    const game = gameInPlay();
+    firstBoard(game, 'p2').expression = '5^7';
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p2') },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(firstBoard(game, 'p2').expression).toBe('5 ^ 7');
+    expect(requirePlayer(game, 'p1').aggressiveActionUsedThisTurn).toBe(true);
+    expect(graveyardIds(game, 'p1')).toContain('fcc-nt-theorem-euler-001');
+  });
+
+  it('reduces only coprime constant powers on a mixed board', async () => {
+    const game = gameInPlay();
+    firstBoard(game, 'p2').expression = '3^5 + x';
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p2') },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(firstBoard(game, 'p2').expression).toBe('3 ^ 1 + x');
+  });
+
+  it('does not apply Fermat’s constant-mod-n rewrite', async () => {
+    const game = gameInPlay();
+    firstBoard(game, 'p2').expression = 'x^2 + 8*x + 7';
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p2') },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(firstBoard(game, 'p2').expression).toBe('x ^ 2 + 8 * x + 7');
+  });
+
+  it('blocks a second aggressive play in the same turn', async () => {
+    const game = gameInPlay();
+    firstBoard(game, 'p2').expression = '3^9';
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+    giveCard(game, 'p1', 'act-offensive-001');
+
+    const first = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p2') },
+    });
+    expect(first.ok).toBe(true);
+
+    const second = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'act-offensive-001',
+      target: { kind: 'opp', id: 'p2' },
+    });
+    expect(second).toEqual({ ok: false, reason: 'aggressive action already used this turn' });
+    expect(handIds(game, 'p1')).toContain('act-offensive-001');
+  });
+
+  it('fizzles on a dead opponent board without spending the aggressive slot', async () => {
+    const game = gameInPlay();
+    const target = firstBoard(game, 'p2');
+    target.expression = '3^9';
+    target.isActive = false;
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: target.boardId },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.fizzled).toBe(true);
+    expect(target.expression).toBe('3^9');
+    expect(requirePlayer(game, 'p1').aggressiveActionUsedThisTurn).toBe(false);
+    expect(graveyardIds(game, 'p1')).toContain('fcc-nt-theorem-euler-001');
+  });
+
+  it('is rejected outside the play phase', async () => {
+    const game = new NerdiClashGame();
+    game.addPlayer('p1', 'Player One');
+    game.addPlayer('p2', 'Player Two');
+    game.startGame();
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p2') },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(handIds(game, 'p1')).toContain('fcc-nt-theorem-euler-001');
+  });
+
+  it('rejects targeting the player’s own board', async () => {
+    const game = gameInPlay();
+    giveCard(game, 'p1', 'fcc-nt-theorem-euler-001');
+    const result = await dispatch(game, 'p1', 'play_card', {
+      cardId: 'fcc-nt-theorem-euler-001',
+      target: { kind: 'opp_board', id: boardIdFor(game, 'p1') },
+    });
+    expect(result).toEqual({ ok: false, reason: 'cannot target self' });
+    expect(handIds(game, 'p1')).toContain('fcc-nt-theorem-euler-001');
+  });
 });

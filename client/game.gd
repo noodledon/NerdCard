@@ -3980,6 +3980,8 @@ func _play_glyph(card_id: String) -> String:
 		return "+x"
 	if "modular" in card_id:
 		return "mod"
+	if "euler" in card_id and "nt-theorem" in card_id:
+		return "a^φ"
 	if "nt-theorem" in card_id or "fermat" in card_id:
 		return "a^p"
 	if "vector" in card_id:

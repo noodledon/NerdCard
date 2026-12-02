@@ -43,7 +43,7 @@ const RARITY_COLOR: Dictionary = {
 	"legendary": Color(0.92, 0.76, 0.28),
 }
 
-## Display names for the frozen 40-card catalog. Hand snapshots carry `name`.
+## Display names for the frozen 41-card catalog. Hand snapshots carry `name`.
 ## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
@@ -55,6 +55,7 @@ const CARD_NAMES: Dictionary = {
 	"fcc-calc-integrable-001": "Integrable?",
 	"fcc-nt-modular-001": "Mod Cage",
 	"fcc-nt-theorem-001": "Fermat Echo",
+	"fcc-nt-theorem-euler-001": "Euler Echo",
 	"fcc-la-vector-001": "Vector Shift",
 	"fcc-la-matrix-001": "Matrix Weave",
 	"fcc-la-transform-001": "Transform Lens",
@@ -104,6 +105,7 @@ const CARD_EFFECTS: Dictionary = {
 	"fcc-calc-integrable-001": "Challenge an enemy board.",
 	"fcc-nt-modular-001": "Rewrite a board modulo p.",
 	"fcc-nt-theorem-001": "Strike an enemy board.",
+	"fcc-nt-theorem-euler-001": "Strike an enemy board.",
 	"fcc-la-vector-001": "Open a vector board.",
 	"fcc-la-matrix-001": "Open a matrix board.",
 	"fcc-la-transform-001": "Factor a matrix board.",
@@ -152,6 +154,7 @@ const CARD_SIGILS: Dictionary = {
 	"fcc-calc-integrable-001": "∫?",
 	"fcc-nt-modular-001": "mod 7",
 	"fcc-nt-theorem-001": "a^p",
+	"fcc-nt-theorem-euler-001": "a^φ",
 	"fcc-la-vector-001": "→v",
 	"fcc-la-matrix-001": "[ ]",
 	"fcc-la-transform-001": "L·U",
@@ -200,6 +203,7 @@ const CARD_KINDS: Dictionary = {
 	"fcc-calc-integrable-001": "integrable",
 	"fcc-nt-modular-001": "modular",
 	"fcc-nt-theorem-001": "theorem",
+	"fcc-nt-theorem-euler-001": "theorem",
 	"fcc-la-vector-001": "vector",
 	"fcc-la-matrix-001": "matrix",
 	"fcc-la-transform-001": "transform",
@@ -254,6 +258,7 @@ const CARD_RARITY: Dictionary = {
 	"fcc-calc-integrable-001": "rare",
 	"fcc-nt-modular-001": "common",
 	"fcc-nt-theorem-001": "rare",
+	"fcc-nt-theorem-euler-001": "rare",
 	"fcc-la-vector-001": "epic",
 	"fcc-la-matrix-001": "legendary",
 	"fcc-la-transform-001": "epic",
