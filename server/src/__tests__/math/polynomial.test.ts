@@ -165,4 +165,10 @@ describe('degreeOf (shared helper, moved from validation)', () => {
     expect(degreeOf(parseExpression('x^2 + 3*x'), 'x')).toBe(2);
     expect(degreeOf(parseExpression('x^2 + y'), 'y')).toBe(1);
   });
+
+  it('does not drop degree under unary minus or plus', () => {
+    expect(degreeOf(parseExpression('-x^6'), 'x')).toBe(6);
+    expect(degreeOf(parseExpression('+x^5'), 'x')).toBe(5);
+    expect(degreeOf(parseExpression('-(x^6 + y)'), 'x')).toBe(6);
+  });
 });
