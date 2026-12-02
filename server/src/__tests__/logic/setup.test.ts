@@ -66,7 +66,7 @@ describe('official match setup', () => {
     expect([...player.hand].some((card) => card?.subtype === 'Anchor')).toBe(false);
     expect([...player.deckNumber].every((card) => card?.subtype === 'Anchor')).toBe(true);
     expect(player.deckNumber.length).toBe(5);
-    expect(player.deckFCC.length + player.deckAction.length).toBe(29 - SETUP_STARTER_COUNT);
+    expect(player.deckFCC.length + player.deckAction.length).toBe(30 - SETUP_STARTER_COUNT);
   });
 
   it('allocates ten labeled variable cards and ten number cards', () => {

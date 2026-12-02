@@ -7,8 +7,23 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 40 cards", () => {
-    expect(loadCatalog().length).toBe(40);
+  it("loads exactly 41 cards", () => {
+    expect(loadCatalog().length).toBe(41);
+  });
+
+  it("lists Fermat Echo and Euler Echo as the nt_theorem FCCs", () => {
+    const cards = getCardsByArchetype("nt_theorem" as EffectType);
+    expect(cards.map((card) => card.id)).toEqual([
+      "fcc-nt-theorem-001",
+      "fcc-nt-theorem-euler-001",
+    ]);
+    expect(cards.map((card) => card.effectParams.theorem)).toEqual([
+      "fermat_little",
+      "euler",
+    ]);
+    expect(cards[1]?.name).toBe("Euler Echo");
+    expect(cards[1]?.subtype).toBe("Theorem");
+    expect(cards[1]?.rarity).toBe("rare");
   });
 
   it("resolves a card by id", () => {

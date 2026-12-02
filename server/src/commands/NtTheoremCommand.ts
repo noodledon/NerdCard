@@ -28,12 +28,18 @@ export interface NtTheoremPayload {
 }
 
 /**
- * The prime each catalog theorem reduces by. The catalog names the theorem
- * (`effectParams.theorem`) but carries no modulus — the modulus is part of the
- * theorem's pinned v1 semantics, not a tunable parameter.
+ * The modulus each catalog theorem reduces by. The catalog names the theorem
+ * (`effectParams.theorem`) but carries no modulus — the modulus (and Euler's
+ * totient) are pinned v1 semantics, not tunable catalog parameters.
  */
 const THEOREM_MODULUS: Record<string, number> = {
   fermat_little: 7,
+  euler: 10,
+};
+
+/** φ(n) for Euler-style theorems. Fermat Echo does not use totient. */
+const THEOREM_TOTIENT: Record<string, number> = {
+  euler: 4, // φ(10), pinned with n = 10
 };
 
 /** Numeric literal a ConstantNode encodes; folds unaryMinus(ConstantNode). */
@@ -52,10 +58,54 @@ function constantValue(node: MathNode): number | undefined {
   return undefined;
 }
 
+function gcdAbs(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const next = x % y;
+    x = y;
+    y = next;
+  }
+  return x;
+}
+
+function reducedExponent(k: number, totient: number): number {
+  return ((k % totient) + totient) % totient;
+}
+
+function isPowerOperator(node: MathNode): boolean {
+  if (node.type !== 'OperatorNode') return false;
+  const op = node as unknown as { op?: string; fn?: string };
+  return op.op === '^' || op.op === '**' || op.fn === 'pow';
+}
+
+/**
+ * Euler Echo: rewrite constant integer powers a^k → a^(k mod φ(n)) when
+ * gcd(|a|, n) = 1. Non-coprime bases and non-constant operands are left
+ * untouched. Does not evaluate the board.
+ */
+function applyEulerTheorem(root: MathNode, modulus: number, totient: number): MathNode {
+  return root.transform((node) => {
+    if (!isPowerOperator(node)) return node;
+    const args = (node as unknown as { args?: MathNode[] }).args;
+    if (!args || args.length !== 2) return node;
+    const base = constantValue(args[0]!);
+    const exponent = constantValue(args[1]!);
+    if (base === undefined || exponent === undefined) return node;
+    if (!Number.isSafeInteger(base) || !Number.isSafeInteger(exponent)) return node;
+    if (gcdAbs(base, modulus) !== 1) return node;
+    const k = reducedExponent(exponent, totient);
+    const baseSrc = base < 0 ? `(${base})` : String(base);
+    return parseExpression(`${baseSrc} ^ ${k}`);
+  });
+}
+
 /**
  * Fermat Echo (fcc-nt-theorem-001): rewrites an opponent board's expression,
  * reducing every numeric constant modulo the theorem's prime (e.g.
  * 'x^2 + 8*x + 7' → 'x ^ 2 + 1 * x + 0' for fermat_little mod 7).
+ * Euler Echo (fcc-nt-theorem-euler-001): reduces coprime constant powers
+ * a^k → a^(k mod φ(n)) for pinned n = 10, φ(10) = 4.
  * Aggressive — counts against the one-aggressive-action-per-turn rule.
  */
 export class NtTheoremCommand extends GameCommand<NtTheoremPayload> {
@@ -73,6 +123,7 @@ export class NtTheoremCommand extends GameCommand<NtTheoremPayload> {
 
     const modulus = THEOREM_MODULUS[payload.theorem];
     if (modulus === undefined) return failure(`unknown theorem ${payload.theorem}`);
+    const totient = THEOREM_TOTIENT[payload.theorem];
 
     const target = getOpponent(state, payload.playerId, payload.targetPlayerId);
     if (!target) return failure('target player not found');
@@ -90,12 +141,21 @@ export class NtTheoremCommand extends GameCommand<NtTheoremPayload> {
     }
 
     try {
-      const reduced = parseExpression(targetBoard.expression).transform((node) => {
-        const value = constantValue(node);
-        return value === undefined
-          ? node
-          : parseExpression(String(mathEngine.mod(value, modulus)));
-      });
+      const tree = parseExpression(targetBoard.expression);
+      let reduced: MathNode;
+      if (payload.theorem === 'euler') {
+        if (totient === undefined || totient <= 0) {
+          return failure('nt theorem transform failed');
+        }
+        reduced = applyEulerTheorem(tree, modulus, totient);
+      } else {
+        reduced = tree.transform((node) => {
+          const value = constantValue(node);
+          return value === undefined
+            ? node
+            : parseExpression(String(mathEngine.mod(value, modulus)));
+        });
+      }
       targetBoard.expression = serialize(reduced);
     } catch (error) {
       return failure(error instanceof Error ? error.message : 'nt theorem transform failed');

@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 card count (40). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Seam Lens is the official §6.1 continuity FCC (no §7.1 paragraph). Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC. Transform Lens is LUP; Rotation/Reflection/Projection/Scale Lens are the official §7.3 linear transformations.",
+  "_comment": "FROZEN for v1 card count (41). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3). Integrable? is the official §7.1 calculus challenge. Bounded Flux is the official §7.1 definite integral. Seam Lens is the official §6.1 continuity FCC (no §7.1 paragraph). Nullity Lance is the official §7.3 rank-and-nullity FCC. Inverse Lance is the official §7.3 determinant/inverse FCC. Cramer's Lance is the official §7.3 linear-systems FCC. Transform Lens is LUP; Rotation/Reflection/Projection/Scale Lens are the official §7.3 linear transformations. Euler Echo is the official §7.2 number-theory theorem FCC beside Fermat Echo.",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -98,6 +98,17 @@
       "rarity": "rare",
       "effectType": "nt_theorem",
       "effectParams": { "op": "nt_theorem", "theorem": "fermat_little" },
+      "targetRules": {}
+    },
+    {
+      "id": "fcc-nt-theorem-euler-001",
+      "name": "Euler Echo",
+      "type": "fcc",
+      "deck": "fcc",
+      "subtype": "Theorem",
+      "rarity": "rare",
+      "effectType": "nt_theorem",
+      "effectParams": { "op": "nt_theorem", "theorem": "euler" },
       "targetRules": {}
     },
     {
