@@ -36,6 +36,10 @@ export const PlayCardSchema = z.object({
   // Add Term: the summand to append. Optional — the server falls back to
   // the card's catalog costExpression (`t`) when omitted or blank.
   term: z.string().max(500).optional(),
+  // Bounded Flux: two distinct number cards still in hand. They are never
+  // spent — the command re-validates presence, deck, and value.
+  lowerCardId: z.string().optional(),
+  upperCardId: z.string().optional(),
 });
 
 export const DrawCardsDeckChoiceSchema = z.object({

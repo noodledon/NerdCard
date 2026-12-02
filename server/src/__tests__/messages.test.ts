@@ -88,6 +88,21 @@ describe('messages', () => {
     }
   });
 
+  it('play_card keeps definite-integral bound card ids through the schema', () => {
+    const result = parseClientMessage({
+      type: 'play_card',
+      cardId: 'fcc-calc-definite-001',
+      target: { kind: 'self_board', id: 'board-1' },
+      lowerCardId: 'num-prime-2',
+      upperCardId: 'num-irrational-pi',
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok && result.message.type === 'play_card') {
+      expect(result.message.lowerCardId).toBe('num-prime-2');
+      expect(result.message.upperCardId).toBe('num-irrational-pi');
+    }
+  });
+
   it('play_card keeps an Add Term summand through the schema', () => {
     const result = parseClientMessage({
       type: 'play_card',

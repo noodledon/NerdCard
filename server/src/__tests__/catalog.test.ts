@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 31 cards", () => {
-    expect(loadCatalog().length).toBe(31);
+  it("loads exactly 32 cards", () => {
+    expect(loadCatalog().length).toBe(32);
   });
 
   it("resolves a card by id", () => {
@@ -19,6 +19,13 @@ describe("card catalog", () => {
     const cards = getCardsByArchetype("integral" as EffectType);
     expect(cards.length).toBe(1);
     expect(cards[0].effectType).toBe("integral");
+  });
+
+  it("lists Bounded Flux as the definite-integral FCC", () => {
+    const cards = getCardsByArchetype("definite_integral" as EffectType);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].id).toBe("fcc-calc-definite-001");
+    expect(cards[0].name).toBe("Bounded Flux");
   });
 
   it("contains the FROZEN marker in root comment", async () => {
@@ -32,6 +39,7 @@ describe("card catalog", () => {
       "add_term",
       "derivative",
       "integral",
+      "definite_integral",
       "limit",
       "integrable",
       "modular",

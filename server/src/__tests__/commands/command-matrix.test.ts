@@ -10,6 +10,7 @@ import { EigenvalueCommand } from '../../commands/EigenvalueCommand.js';
 import { EvalCommand } from '../../commands/EvalCommand.js';
 import { ForceEvalCommand } from '../../commands/ForceEvalCommand.js';
 import { IntegralCommand } from '../../commands/IntegralCommand.js';
+import { DefiniteIntegralCommand } from '../../commands/DefiniteIntegralCommand.js';
 import { IntegrableCommand } from '../../commands/IntegrableCommand.js';
 import { LimitCommand } from '../../commands/LimitCommand.js';
 import { MatrixCommand } from '../../commands/MatrixCommand.js';
@@ -92,6 +93,7 @@ describe('command matrix — card-not-in-hand', () => {
     ['composition', () => new CompositionCommand(), { playerId: 'p1', cardId: 'missing', outerBoardId: 'p1-board', innerBoardId: 'b2' }],
     ['force-eval', () => new ForceEvalCommand(), { playerId: 'p1', cardId: 'missing', vvcCardId: 'vvc-1' }],
     ['integral', () => new IntegralCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board' }],
+    ['definite-integral', () => new DefiniteIntegralCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board', lowerCardId: 'num-prime-2', upperCardId: 'num-prime-3' }],
     ['integrable', () => new IntegrableCommand(), { playerId: 'p1', cardId: 'missing', targetBoardId: 'p2-board' }],
     ['limit', () => new LimitCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board' }],
     ['modular', () => new ModularCommand(), { playerId: 'p1', cardId: 'missing', boardId: 'p1-board', modulus: 7 }],
@@ -142,6 +144,7 @@ describe('command matrix — wrong phase', () => {
     ['add-board', () => new AddBoardCommand(), 'add board only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1_board_2', expression: '' }, { id: 'c1', cardType: 'addBoard' }],
     ['composition', () => new CompositionCommand(), 'composition only in play', { playerId: 'p1', cardId: 'c1', outerBoardId: 'p1-board', innerBoardId: 'b2' }, { id: 'c1', cardType: 'composition' }],
     ['integral', () => new IntegralCommand(), 'integral only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board' }, { id: 'c1', cardType: 'integral' }],
+    ['definite-integral', () => new DefiniteIntegralCommand(), 'definite integral only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board', lowerCardId: 'n1', upperCardId: 'n2' }, { id: 'c1', cardType: 'definiteIntegral' }],
     ['integrable', () => new IntegrableCommand(), 'integrable only in play', { playerId: 'p1', cardId: 'c1', targetBoardId: 'p2-board' }, { id: 'c1', cardType: 'integrable' }],
     ['limit', () => new LimitCommand(), 'limit only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board' }, { id: 'c1', cardType: 'limit' }],
     ['modular', () => new ModularCommand(), 'modular only in play', { playerId: 'p1', cardId: 'c1', boardId: 'p1-board', modulus: 7 }, { id: 'c1', cardType: 'modular' }],

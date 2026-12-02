@@ -12,7 +12,7 @@ import type { GameRoomState } from '../state/schema.js';
 /** play_card cardTypes that toCommandIntent already routes to a command. */
 const ROUTED_PLAY_CARD_TYPES = new Set([
   'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
-  'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'limit',
+  'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'definiteIntegral', 'limit',
   'integrable',
   'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue',
 ]);
@@ -222,6 +222,22 @@ export function toCommandIntent(
         }
         case 'integral':
           return { intent: 'integral', payload: { playerId, cardId, boardId } };
+        case 'definiteIntegral': {
+          const variable = typeof payload.variable === 'string' && payload.variable !== ''
+            ? payload.variable
+            : undefined;
+          return {
+            intent: 'definite-integral',
+            payload: {
+              playerId,
+              cardId,
+              boardId,
+              lowerCardId: typeof payload.lowerCardId === 'string' ? payload.lowerCardId : undefined,
+              upperCardId: typeof payload.upperCardId === 'string' ? payload.upperCardId : undefined,
+              variable,
+            },
+          };
+        }
         case 'integrable': {
           const ownerId = target.kind === 'opp_board' && targetId
             ? boardOwnerId(state, targetId)

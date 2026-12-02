@@ -43,12 +43,13 @@ const RARITY_COLOR: Dictionary = {
 	"legendary": Color(0.92, 0.76, 0.28),
 }
 
-## Display names for the frozen 30-card catalog. Hand snapshots carry `name`.
+## Display names for the frozen 32-card catalog. Hand snapshots carry `name`.
 ## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
 	"fcc-calc-derivative-001": "Flux Delta",
 	"fcc-calc-integral-001": "Anti-Flux",
+	"fcc-calc-definite-001": "Bounded Flux",
 	"fcc-calc-limit-001": "Limit Break",
 	"fcc-calc-integrable-001": "Integrable?",
 	"fcc-nt-modular-001": "Mod Cage",
@@ -89,6 +90,7 @@ const CARD_EFFECTS: Dictionary = {
 	"fcc-add-term-001": "Add a term to a board.",
 	"fcc-calc-derivative-001": "Keep one variable.",
 	"fcc-calc-integral-001": "Integrate a board.",
+	"fcc-calc-definite-001": "Definite integral using two number cards as bounds. The numbers stay in hand.",
 	"fcc-calc-limit-001": "Strip one variable.",
 	"fcc-calc-integrable-001": "Challenge an enemy board.",
 	"fcc-nt-modular-001": "Rewrite a board modulo p.",
@@ -128,6 +130,7 @@ const CARD_SIGILS: Dictionary = {
 	"fcc-add-term-001": "+t",
 	"fcc-calc-derivative-001": "d/dx",
 	"fcc-calc-integral-001": "∫",
+	"fcc-calc-definite-001": "∫ab",
 	"fcc-calc-limit-001": "lim",
 	"fcc-calc-integrable-001": "∫?",
 	"fcc-nt-modular-001": "mod 7",
@@ -167,6 +170,7 @@ const CARD_KINDS: Dictionary = {
 	"fcc-add-term-001": "add term",
 	"fcc-calc-derivative-001": "derivative",
 	"fcc-calc-integral-001": "integral",
+	"fcc-calc-definite-001": "definite",
 	"fcc-calc-limit-001": "limit",
 	"fcc-calc-integrable-001": "integrable",
 	"fcc-nt-modular-001": "modular",
@@ -212,6 +216,7 @@ const CARD_RARITY: Dictionary = {
 	"fcc-add-term-001": "common",
 	"fcc-calc-derivative-001": "common",
 	"fcc-calc-integral-001": "epic",
+	"fcc-calc-definite-001": "epic",
 	"fcc-calc-limit-001": "rare",
 	"fcc-calc-integrable-001": "rare",
 	"fcc-nt-modular-001": "common",
