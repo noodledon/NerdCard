@@ -43,6 +43,9 @@ const FUNCTION_SLOT_COUNT: int = 3
 const SLOT_TILT := [-0.6, 0.55, -0.35]
 var _thinking := false
 var _think_t := 0.0
+var _tgt_t := 0.0
+var _targetable_ids: Array = []
+var _chosen_board_id := ""
 ## Display HP the ruler treats as full. The printed number is never clamped.
 ## The HTML mock fills against S.max 420, which is 42.0 on screen, so a hit
 ## of 5 is a visible chunk of the track.
@@ -450,8 +453,15 @@ func _on_slot_draw(slot: Control) -> void:
 		if not slot.visible:
 			return
 	var glow := 0.0
+	var board_id := ""
+	if idx >= 0 and idx < FUNCTION_SLOT_COUNT:
+		board_id = _slot_board_id[idx]
+	var targeting := board_id != "" and _targetable_ids.has(board_id)
+	var chosen := board_id != "" and board_id == _chosen_board_id
 	if _drop_glow and not dead:
 		glow = 0.85
+	elif targeting or chosen:
+		glow = 0.72 if targeting else 0.55
 	else:
 		glow = float(slot.get_meta("think", 0.0))
 	ReadingRoom.tint_paper(slot, 1.0 if dead else 0.0, glow)
@@ -459,9 +469,21 @@ func _on_slot_draw(slot: Control) -> void:
 	if mat != null:
 		mat.set_shader_parameter("dead", 1.0 if dead else 0.0)
 		mat.set_shader_parameter("glow_amt", glow)
-	if _drop_glow and not dead:
-		var brass := Color(ReadingRoom.BRASS.r, ReadingRoom.BRASS.g, ReadingRoom.BRASS.b, 0.75)
-		_draw_dashed_rect(slot, Rect2(Vector2(-7, -7), slot.size + Vector2(14, 14)), brass)
+	if (_drop_glow or targeting or chosen) and not dead:
+		var pulse := 0.5 + 0.5 * sin(_tgt_t * TAU / 1.5)
+		var pad := 7.0 + 4.0 * pulse if targeting else 7.0
+		var col := ReadingRoom.BRASS
+		var alpha := 0.75
+		if targeting:
+			alpha = lerpf(0.30, 0.75, pulse)
+		elif chosen:
+			col = ReadingRoom.PLUM
+			alpha = 0.70
+		_draw_dashed_rect(
+			slot,
+			Rect2(Vector2(-pad, -pad), slot.size + Vector2(pad * 2.0, pad * 2.0)),
+			Color(col.r, col.g, col.b, alpha)
+		)
 
 
 func _draw_dashed_rect(ci: Control, rect: Rect2, color: Color) -> void:
@@ -982,9 +1004,13 @@ func set_frame_color(color: Color) -> void:
 
 
 ## Brass dashed rim on the paper boards while a dragged card can land.
+func _wants_process() -> bool:
+	return _thinking or _drop_glow or not _targetable_ids.is_empty() or _chosen_board_id != ""
+
+
 func set_thinking(on: bool) -> void:
 	_thinking = on
-	set_process(on or _drop_glow)
+	set_process(_wants_process())
 	if not on:
 		for index in range(FUNCTION_SLOT_COUNT):
 			var slot := _slot_node(index)
@@ -994,9 +1020,15 @@ func set_thinking(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _thinking and not _drop_glow:
+	if not _wants_process():
 		return
 	_think_t += delta
+	_tgt_t += delta
+	if not _targetable_ids.is_empty() or _chosen_board_id != "":
+		for index in range(FUNCTION_SLOT_COUNT):
+			var marked := _slot_node(index)
+			if marked != null:
+				marked.queue_redraw()
 	if _thinking:
 		var pulse := 0.5 + 0.5 * sin(_think_t * TAU / 3.2)
 		for index in range(FUNCTION_SLOT_COUNT):
@@ -1095,6 +1127,9 @@ func _on_slot_hover(slot: Control, on: bool) -> void:
 	if slot == null or not slot.visible or _drop_glow:
 		return
 	var idx := int(slot.get_meta("slot_index", 0))
+	var board_id := _slot_board_id[idx] if idx >= 0 and idx < FUNCTION_SLOT_COUNT else ""
+	if board_id != "" and (_targetable_ids.has(board_id) or board_id == _chosen_board_id):
+		return
 	# HTML: rotate(0) translateY(-3px). Lift inside the wrap so the row stays put.
 	ReadingRoom.lift_y(slot, -3.0 if on else 0.0, 0.24)
 	if slot.has_meta("rot_tw"):
@@ -1131,7 +1166,7 @@ func _hurt_pop() -> void:
 
 func set_drop_glow(on: bool) -> void:
 	_drop_glow = on
-	set_process(on or _thinking)
+	set_process(_wants_process())
 	for index in range(FUNCTION_SLOT_COUNT):
 		var slot := _slot_node(index)
 		if slot == null:
@@ -1244,17 +1279,85 @@ func set_plate_editor(enabled: bool, pending: Dictionary, allow_destroyed: bool 
 		submit.disabled = pending.has(_slot_board_id[index])
 
 
-func arm_board_picks(board_ids: Array) -> void:
+func arm_board_picks(board_ids: Array, chosen_id := "") -> void:
+	_targetable_ids = board_ids.duplicate()
+	_chosen_board_id = chosen_id
+	set_process(_wants_process())
 	for index in range(FUNCTION_SLOT_COUNT):
+		var slot := _slot_node(index)
 		var pick := _pick_button(index)
-		if pick == null:
+		if pick == null or slot == null:
 			continue
 		var board_id := _slot_board_id[index]
 		var armed := board_id != "" and board_ids.has(board_id)
+		var chosen := board_id != "" and board_id == chosen_id
 		pick.visible = armed
-		if armed:
-			var expression := _slot_expr[index]
-			pick.text = expression if expression != "" else "Choose"
+		pick.text = ""
+		pick.tooltip_text = _slot_expr[index] if armed else ""
+		pick.mouse_default_cursor_shape = Control.CURSOR_CROSS if armed else Control.CURSOR_ARROW
+		_arm_pick_overlay(pick, armed)
+		_show_target_tag(slot, armed, chosen)
+		if armed or chosen:
+			ReadingRoom.lift_y(slot, -4.0, 0.18)
+			if slot.has_meta("rot_tw"):
+				var old: Tween = slot.get_meta("rot_tw")
+				if old != null and old.is_valid():
+					old.kill()
+			var tw := slot.create_tween()
+			tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_property(slot, "rotation", 0.0, 0.18)
+			slot.set_meta("rot_tw", tw)
+		else:
+			ReadingRoom.lift_y(slot, 0.0, 0.18)
+			var rest := deg_to_rad(SLOT_TILT[index])
+			if slot.has_meta("rot_tw"):
+				var old_rest: Tween = slot.get_meta("rot_tw")
+				if old_rest != null and old_rest.is_valid():
+					old_rest.kill()
+			var rest_tw := slot.create_tween()
+			rest_tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			rest_tw.tween_property(slot, "rotation", rest, 0.18)
+			slot.set_meta("rot_tw", rest_tw)
+		slot.queue_redraw()
+
+
+func _arm_pick_overlay(pick: Button, armed: bool) -> void:
+	pick.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pick.offset_left = 0
+	pick.offset_top = 0
+	pick.offset_right = 0
+	pick.offset_bottom = 0
+	pick.z_index = 6 if armed else 0
+	var clear := StyleBoxEmpty.new()
+	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		pick.add_theme_stylebox_override(state_name, clear)
+
+
+func _show_target_tag(slot: Control, armed: bool, chosen: bool) -> void:
+	var tag := slot.get_node_or_null("TargetTag") as Label
+	if tag == null:
+		tag = Label.new()
+		tag.name = "TargetTag"
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag.z_index = 8
+		slot.add_child(tag)
+	tag.visible = armed or chosen
+	if not tag.visible:
+		return
+	tag.text = "chosen" if chosen and not armed else "target"
+	ReadingRoom.apply_label(
+		tag,
+		ReadingRoom.mono(),
+		9,
+		ReadingRoom.PLUM if chosen and not armed else ReadingRoom.BRASS
+	)
+	tag.add_theme_constant_override("letter_spacing", 2)
+	tag.reset_size()
+	var w := maxf(tag.get_minimum_size().x, 48.0)
+	tag.size = Vector2(w, 14)
+	tag.position = Vector2((slot.size.x - w) * 0.5, -22.0)
 
 
 func show_letters(board_id: String, letters: Array) -> void:
@@ -1287,6 +1390,9 @@ func show_letters(board_id: String, letters: Array) -> void:
 
 
 func clear_picks() -> void:
+	_targetable_ids = []
+	_chosen_board_id = ""
+	set_process(_wants_process())
 	for index in range(FUNCTION_SLOT_COUNT):
 		var pick := _pick_button(index)
 		if pick != null:
@@ -1294,6 +1400,11 @@ func clear_picks() -> void:
 		var row := _letter_row(index)
 		if row != null:
 			row.visible = false
+		var slot := _slot_node(index)
+		if slot != null:
+			_show_target_tag(slot, false, false)
+			ReadingRoom.lift_y(slot, 0.0, 0.16)
+			slot.queue_redraw()
 
 
 func _install_plate_controls() -> void:
