@@ -48,6 +48,12 @@ export function unroutedPlayCardReason(
   return `card type '${card.cardType}' is a resource — it is never played directly`;
 }
 
+/** Differentiation §7.1 — optional 0-based term from the play_card payload. */
+function derivativeTermIndex(payload: Record<string, unknown>): { termIndex?: unknown } {
+  if (!Object.prototype.hasOwnProperty.call(payload, 'termIndex')) return {};
+  return { termIndex: payload.termIndex };
+}
+
 /** Limit Break §7.1 — specified approach point from the play_card payload. */
 function limitApproachFields(payload: Record<string, unknown>): {
   approach?: number | string;
@@ -166,6 +172,7 @@ export function toCommandIntent(
           const variable = typeof payload.variable === 'string' && payload.variable !== ''
             ? payload.variable
             : undefined;
+          const termFields = derivativeTermIndex(payload);
           // Doc §3.2 mode overlay: opp_board scope only where the profile
           // grants it — target resolution mirrors ntTheorem/eigenvalue.
           if (target.kind === 'opp_board' && profile.offensiveTargeting.derivative === 'opp_board') {
@@ -177,10 +184,11 @@ export function toCommandIntent(
                 targetPlayerId: attackPayload.targetPlayerId,
                 targetBoardId: attackPayload.targetBoardId,
                 variable,
+                ...termFields,
               },
             };
           }
-          return { intent: 'derivative', payload: { playerId, cardId, boardId, variable } };
+          return { intent: 'derivative', payload: { playerId, cardId, boardId, variable, ...termFields } };
         }
         case 'offensive':
           return { intent: 'attack-hp', payload: attackPayload };
