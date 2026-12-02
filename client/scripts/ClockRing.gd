@@ -27,13 +27,28 @@ func _ready() -> void:
 
 
 func set_seconds(left: float, total: float) -> void:
+	var next_total := maxf(0.001, total)
+	var budget_changed := absf(next_total - _total) > 0.5 and _total > 0.05
 	_left = maxf(0.0, left)
-	_total = maxf(0.001, total)
+	_total = next_total
 	_paint_label()
 	queue_redraw()
 	set_process(_left <= 6.0 and _left > 0.0)
-	if _left > 6.0:
+	if budget_changed:
+		_bump()
+	elif _left > 6.0:
 		scale = Vector2.ONE
+
+
+func _bump() -> void:
+	pivot_offset = size * 0.5
+	if pivot_offset == Vector2.ZERO:
+		pivot_offset = Vector2(20, 20)
+	scale = Vector2(0.82, 0.82)
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "scale", Vector2(1.12, 1.12), 0.14)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.12)
 
 
 func _process(delta: float) -> void:

@@ -55,6 +55,7 @@ var _danger_t := 0.0
 var _deck_breathe_t := 0.0
 var _last_flag := ""
 var _last_pip := -1
+var _last_phase_text := ""
 var _last_headline := ""
 var _prompt_sweep: ColorRect
 var fx: TableFx
@@ -435,6 +436,10 @@ func set_table_state(phase: String, is_local_turn: bool, danger_on: bool, stall:
 	_paint_pips(phase)
 	_paint_fuse(stall)
 	pr_phase.text = phase
+	if phase != _last_phase_text:
+		if _last_phase_text != "":
+			_phase_pop()
+		_last_phase_text = phase
 	var who := "your move" if is_local_turn else "their move"
 	# The clock holds the live seconds. This line is the phase budget.
 	if seconds_total > 0:
@@ -597,6 +602,19 @@ func _prompt_changed() -> void:
 		if is_instance_valid(_prompt_sweep):
 			_prompt_sweep.visible = false
 	)
+
+
+func _phase_pop() -> void:
+	if pr_phase == null:
+		return
+	pr_phase.pivot_offset = pr_phase.size * 0.5
+	if pr_phase.pivot_offset == Vector2.ZERO:
+		pr_phase.pivot_offset = Vector2(24, 8)
+	pr_phase.scale = Vector2(0.86, 0.86)
+	var tw := pr_phase.create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pr_phase, "scale", Vector2(1.08, 1.08), 0.14)
+	tw.tween_property(pr_phase, "scale", Vector2.ONE, 0.12)
 
 
 func _flag_pop() -> void:
