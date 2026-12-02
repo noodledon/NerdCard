@@ -132,6 +132,18 @@ describe('AddTermCommand domain re-validation (§6.1 / §5.2)', () => {
     expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
   });
 
+  it('rejects adding an eleventh exp/log factor onto a ten-factor product', async () => {
+    const expr = 'ln(x)*ln(y)*ln(z)*ln(a)*ln(b)*ln(c)*ln(d)*ln(f)*ln(g)*ln(h)';
+    const p1 = player('p1', [{
+      boardId: 'p1-board', expression: expr, domain: 'exp', isActive: true, destroyed: false,
+    }]);
+    const result = await run(p1, 'ln(w)');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/too many terms/);
+    expect(p1.boards[0]!.expression).toBe(expr);
+    expect(p1.hand.map((card) => card.id)).toEqual(['c1']);
+  });
+
   it('rejects an unparseable term without spending the card', async () => {
     const p1 = player('p1');
     const result = await run(p1, 'x +');

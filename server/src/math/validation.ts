@@ -181,7 +181,11 @@ export function validateExpLog(node: MathNode, opts: { maxTerms: number }): Vali
   if (badFn) return { ok: false, reason: `disallowed exp/log function: ${badFn}` };
   if (nestedPower) return { ok: false, reason: 'nested power not allowed (e.g. e^(x^x))' };
 
-  const terms = countTopLevelAddExpLog(node);
+  // Rulebook §5.2: up to ten combined log and exponential terms via addition,
+  // multiplication, or division. Counting only top-level `+` let `*`, `/`, and
+  // `^` hide extra exp/log atoms as a single term (the same cap-bypass class
+  // as the trig walk before it counted FunctionNodes under those wrappers).
+  const terms = countExpLogDomainTerms(node);
   if (terms > opts.maxTerms) {
     return { ok: false, reason: `too many terms: ${terms} > ${opts.maxTerms}` };
   }
@@ -299,21 +303,64 @@ function countTrigDomainTerms(node: MathNode): number {
   return 1;
 }
 
-/**
- * Exp/log term budget. A power applied to a function (e.g. ln(x)^2) counts as
- * 2 terms, per rulebook.
- */
-function countTopLevelAddExpLog(node: MathNode): number {
+const LOG_FNS = new Set(['log2', 'log10', 'ln', 'log']);
+
+function explogFnName(node: MathNode): string | null {
+  if (node.type !== 'FunctionNode') return null;
+  return String((node as unknown as { fn: unknown }).fn);
+}
+
+/** Bases 2, 10, or e — the exponential forms listed in rulebook §5.2. */
+function isAllowedExponentialBase(node: MathNode): boolean {
   const inner = unwrapParens(node);
-  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '+') {
-    return (inner as unknown as { args: MathNode[] }).args.reduce(
-      (s, a) => s + countTopLevelAddExpLog(a),
-      0,
-    );
+  if (inner.type === 'ConstantNode') {
+    const value = (inner as unknown as { value: unknown }).value;
+    return value === 2 || value === 10;
   }
-  if (inner.type === 'OperatorNode' && (inner as unknown as { op: string }).op === '^') {
-    const base = unwrapParens((inner as unknown as { args: MathNode[] }).args[0]);
-    if (base.type === 'FunctionNode') return 2;
+  return inner.type === 'SymbolNode' && (inner as unknown as { name: string }).name === 'e';
+}
+
+/**
+ * Exp/log atoms anywhere under `node`. Each allowed FunctionNode is one term.
+ * `2^x` / `10^x` / `e^x` is one exponential term (the `^`, not algebraic
+ * powers like `x^2` or `3^x`). A logarithm as the base of `^` adds the extra
+ * term from §5.2 (`ln(x)^2` is two; `exp(x)^2` stays one; `ln(x^2)` stays one
+ * because the power is inside the log).
+ */
+function countExpLogAtoms(node: MathNode): number {
+  let count = 0;
+  node.traverse((n: MathNode) => {
+    const fn = explogFnName(n);
+    if (fn && ALLOWED_EXPLOG.has(fn)) count += 1;
+    const opNode = operatorArgs(n);
+    if (!opNode || opNode.op !== '^' || !opNode.args[0]) return;
+    const base = unwrapParens(opNode.args[0]);
+    if (isAllowedExponentialBase(base)) count += 1;
+    const baseFn = explogFnName(base);
+    if (baseFn && LOG_FNS.has(baseFn)) count += 1;
+  });
+  return count;
+}
+
+/**
+ * §5.2 exp/log term budget. Sums (`+` / binary `-`) add their operands, so
+ * algebraic addends still count. Any other operator (`*`, `/`, `^`, …) counts
+ * exp/log atoms under the node — `2*ln(x)` and `2^x` are one term,
+ * `ln(x)*ln(y)` and `ln(x)/ln(y)` are two, `ln(x)^2` is two. A tree with no
+ * exp/log atoms is one algebraic term, matching the old addend walk.
+ */
+function countExpLogDomainTerms(node: MathNode): number {
+  const inner = unwrapParens(node);
+  const opNode = operatorArgs(inner);
+  if (opNode) {
+    const { op, args } = opNode;
+    if (isUnaryPlusMinus(op, args) && args[0]) {
+      return countExpLogDomainTerms(args[0]);
+    }
+    if (op === '+' || op === '-') {
+      return args.reduce((s, a) => s + countExpLogDomainTerms(a), 0);
+    }
   }
-  return 1;
+  const atoms = countExpLogAtoms(inner);
+  return atoms > 0 ? atoms : 1;
 }

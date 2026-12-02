@@ -221,6 +221,100 @@ describe('validation — valid inputs accepted', () => {
     );
   });
 
+  it('counts a product of ten exp/log factors as the ten-term cap, not one term', () => {
+    const tenLogs =
+      'ln(x)*ln(y)*ln(z)*ln(a)*ln(b)*ln(c)*ln(d)*ln(f)*ln(g)*ln(h)';
+    expect(validateExpLog(parseExpression(tenLogs), { maxTerms: 10 }).ok).toBe(true);
+    const over = validateExpLog(parseExpression(`${tenLogs}*ln(w)`), { maxTerms: 10 });
+    expect(over.ok).toBe(false);
+    expect(over.reason).toMatch(/too many terms: 11 > 10/);
+  });
+
+  it('does not treat an algebraic factor as an extra exp/log term', () => {
+    expect(validateExpLog(parseExpression('2*ln(x)'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('a*b*c*d*e*f*g*h*i*j*k'), { maxTerms: 10 }).ok).toBe(
+      true,
+    );
+    const tenExp = '2^x * 2^y * 2^z * 2^a * 2^b * 2^c * 2^d * 2^f * 2^g * 2^h';
+    expect(validateExpLog(parseExpression(tenExp), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression(`3 * ${tenExp}`), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression(`${tenExp} * 2^w`), { maxTerms: 10 }).ok).toBe(false);
+    expect(validateExpLog(parseExpression('x^2 * x^3 * x^4'), { maxTerms: 10 }).ok).toBe(true);
+  });
+
+  it('counts mixed sums and products of exp/log terms toward the cap', () => {
+    expect(
+      validateExpLog(
+        parseExpression('ln(x)*ln(y)+ln(z)+ln(a)+ln(b)+ln(c)+ln(d)+ln(f)+ln(g)+ln(h)'),
+        { maxTerms: 10 },
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateExpLog(
+        parseExpression('(ln(x)+ln(y))*(ln(z)+ln(a))*(ln(b)+ln(c))*(ln(d)+ln(f)+ln(g)+ln(h)+ln(w))'),
+        { maxTerms: 10 },
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('does not let / or ^ hide extra exp/log terms past the ten-term cap', () => {
+    expect(validateExpLog(parseExpression('ln(x)/ln(y)'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('2^x / 10^y'), { maxTerms: 10 }).ok).toBe(true);
+    const tenLogs =
+      'ln(x)*ln(y)*ln(z)*ln(a)*ln(b)*ln(c)*ln(d)*ln(f)*ln(g)*ln(h)';
+    expect(validateExpLog(parseExpression(`${tenLogs}/2`), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression(`(${tenLogs})^2`), { maxTerms: 10 }).ok).toBe(true);
+    const mixedDiv = validateExpLog(parseExpression(`${tenLogs}/ln(w)`), { maxTerms: 10 });
+    expect(mixedDiv.ok).toBe(false);
+    expect(mixedDiv.reason).toMatch(/too many terms: 11 > 10/);
+    const divChain = validateExpLog(
+      parseExpression('ln(x)/ln(y)/ln(z)/ln(a)/ln(b)/ln(c)/ln(d)/ln(f)/ln(g)/ln(h)/ln(w)'),
+      { maxTerms: 10 },
+    );
+    expect(divChain.ok).toBe(false);
+    expect(divChain.reason).toMatch(/too many terms: 11 > 10/);
+    const powered = validateExpLog(parseExpression(`(${tenLogs}*ln(w))^2`), { maxTerms: 10 });
+    expect(powered.ok).toBe(false);
+    expect(powered.reason).toMatch(/too many terms: 11 > 10/);
+  });
+
+  it('counts a logarithm raised to a power as two terms, not an exponential power', () => {
+    expect(validateExpLog(parseExpression('ln(x)^2'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('(ln(x))^2'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('log10(x)^3'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('exp(x)^2'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('ln(x^2)'), { maxTerms: 10 }).ok).toBe(true);
+    // Five (log^power) factors = 10 terms; a sixth is 12.
+    const fivePow = 'ln(x)^2 * ln(y)^2 * ln(z)^2 * ln(a)^2 * ln(b)^2';
+    expect(validateExpLog(parseExpression(fivePow), { maxTerms: 10 }).ok).toBe(true);
+    const overPow = validateExpLog(parseExpression(`${fivePow} * ln(c)^2`), { maxTerms: 10 });
+    expect(overPow.ok).toBe(false);
+    expect(overPow.reason).toMatch(/too many terms: 12 > 10/);
+  });
+
+  it('counts nested exp/log FunctionNodes instead of treating the outer call as one term', () => {
+    expect(validateExpLog(parseExpression('ln(ln(x))'), { maxTerms: 10 }).ok).toBe(true);
+    const nested = 'ln(ln(ln(ln(ln(ln(ln(ln(ln(ln(ln(x)))))))))))';
+    const r = validateExpLog(parseExpression(nested), { maxTerms: 10 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/too many terms: 11 > 10/);
+  });
+
+  it('counts binary minus and unary minus without inflating algebraic factors', () => {
+    const tenDiff =
+      'ln(x)-ln(y)-ln(z)-ln(a)-ln(b)-ln(c)-ln(d)-ln(f)-ln(g)-ln(h)';
+    expect(validateExpLog(parseExpression(tenDiff), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression(`${tenDiff}-ln(w)`), { maxTerms: 10 }).ok).toBe(false);
+    expect(
+      validateExpLog(parseExpression('-ln(x)*ln(y)*ln(z)*ln(a)*ln(b)*ln(c)*ln(d)*ln(f)*ln(g)*ln(h)'), {
+        maxTerms: 10,
+      }).ok,
+    ).toBe(true);
+    expect(validateExpLog(parseExpression('(-(ln(x)))'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('e^x'), { maxTerms: 10 }).ok).toBe(true);
+    expect(validateExpLog(parseExpression('(e)^(x)'), { maxTerms: 10 }).ok).toBe(true);
+  });
+
   it('rational expression accepted', () => {
     expect(validateRational(parseExpression('x^2 + 1')).ok).toBe(true);
     expect(validateByDomain('rational', parseExpression('(x^2 + 1) / (x - 1)')).ok).toBe(true);
