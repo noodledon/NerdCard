@@ -1788,6 +1788,15 @@ func _matrix_candidates(candidates: Array) -> Array:
 	return matrices
 
 
+func _la_board_candidates() -> Array:
+	var boards: Array = []
+	for candidate in _all_board_candidates():
+		var domain := String(candidate.get("domain", ""))
+		if domain == "vector" or domain == "matrix":
+			boards.append(candidate)
+	return boards
+
+
 func _board_target_candidates(card_type: String) -> Array:
 	match card_type:
 		"modular":
@@ -1800,6 +1809,8 @@ func _board_target_candidates(card_type: String) -> Array:
 			return _matrix_candidates(_own_board_candidates())
 		"eigenvalue":
 			return _matrix_candidates(_opponent_board_candidates())
+		"rank":
+			return _la_board_candidates()
 	return []
 
 
@@ -2536,7 +2547,7 @@ func _inspector_type_label(card_type: String, subtype: String) -> String:
 		return "Action · evaluation"
 	if card_type == "forceEval":
 		return "Action · showdown"
-	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "definiteIntegral", "limit", "integrable", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue", "rank"]:
 		return "FCC · board edit"
 	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
 
@@ -2668,7 +2679,7 @@ func _on_card_clicked(card_id: String) -> void:
 		_stage(clicked_card, "staged play", "This play needs no board.", "Play", true, _confirm_none_play.bind(card_id))
 		return
 
-	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable"]:
+	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue", "integrable", "rank"]:
 		_stage_board_target(clicked_card)
 		return
 
@@ -3224,6 +3235,8 @@ func _zones_for_button(button: CardButton) -> Array:
 		return ["opp"]
 	if type_name in ["offensive", "martialTheorem", "ntTheorem", "eigenvalue", "integrable"]:
 		return ["opp"]
+	if type_name == "rank":
+		return ["self", "opp"]
 	if (type_name == "derivative" or type_name == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
 		return ["self", "opp"]
 	return ["self"]
@@ -3933,6 +3946,8 @@ func _play_glyph(card_id: String) -> String:
 		return "L·U"
 	if "eigenvalue" in card_id:
 		return "λ"
+	if "rank" in card_id or "nullity" in card_id:
+		return "rk"
 	if "composition" in card_id:
 		return "∘"
 	if "add-board" in card_id:

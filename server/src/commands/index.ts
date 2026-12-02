@@ -16,6 +16,7 @@ export * from './LimitCommand.js';
 export * from './MatrixCommand.js';
 export * from './ModularCommand.js';
 export * from './NtTheoremCommand.js';
+export * from './RankCommand.js';
 export * from './PlayDefenseCommand.js';
 export * from './TheoremArtifactCommand.js';
 export * from './TheoremMartialCommand.js';

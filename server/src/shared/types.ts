@@ -30,6 +30,7 @@ export const EffectType = [
   'matrix',
   'transform',
   'eigenvalue',
+  'rank',
   'offensive',
   'shield',
   'trap',

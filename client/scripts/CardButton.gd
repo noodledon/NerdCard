@@ -43,7 +43,7 @@ const RARITY_COLOR: Dictionary = {
 	"legendary": Color(0.92, 0.76, 0.28),
 }
 
-## Display names for the frozen 32-card catalog. Hand snapshots carry `name`.
+## Display names for the frozen 33-card catalog. Hand snapshots carry `name`.
 ## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
@@ -58,6 +58,7 @@ const CARD_NAMES: Dictionary = {
 	"fcc-la-matrix-001": "Matrix Weave",
 	"fcc-la-transform-001": "Transform Lens",
 	"fcc-la-eigenvalue-001": "Eigen Lance",
+	"fcc-la-rank-001": "Nullity Lance",
 	"act-offensive-001": "Power Spike",
 	"act-shield-001": "Aegis Guard",
 	"act-trap-001": "Snarecoded",
@@ -99,6 +100,7 @@ const CARD_EFFECTS: Dictionary = {
 	"fcc-la-matrix-001": "Open a matrix board.",
 	"fcc-la-transform-001": "Factor a matrix board.",
 	"fcc-la-eigenvalue-001": "Strike a matrix board.",
+	"fcc-la-rank-001": "Write a live board's rank onto its dimension.",
 	"act-offensive-001": "Deal 5 HP. They may block.",
 	"act-shield-001": "Absorb 10 HP in defense.",
 	"act-trap-001": "Arm a trap; usable in defense.",
@@ -139,6 +141,7 @@ const CARD_SIGILS: Dictionary = {
 	"fcc-la-matrix-001": "[ ]",
 	"fcc-la-transform-001": "L·U",
 	"fcc-la-eigenvalue-001": "λ",
+	"fcc-la-rank-001": "rk",
 	"act-offensive-001": "⚔",
 	"act-shield-001": "⛨",
 	"act-trap-001": "◇",
@@ -179,6 +182,7 @@ const CARD_KINDS: Dictionary = {
 	"fcc-la-matrix-001": "matrix",
 	"fcc-la-transform-001": "transform",
 	"fcc-la-eigenvalue-001": "eigenvalue",
+	"fcc-la-rank-001": "rank",
 	"act-offensive-001": "offensive",
 	"act-shield-001": "shield",
 	"act-trap-001": "trap",
@@ -225,6 +229,7 @@ const CARD_RARITY: Dictionary = {
 	"fcc-la-matrix-001": "legendary",
 	"fcc-la-transform-001": "epic",
 	"fcc-la-eigenvalue-001": "legendary",
+	"fcc-la-rank-001": "legendary",
 	"act-offensive-001": "common",
 	"act-shield-001": "common",
 	"act-trap-001": "epic",

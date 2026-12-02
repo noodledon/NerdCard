@@ -7,8 +7,8 @@ describe("card catalog", () => {
     resetCatalogCache();
   });
 
-  it("loads exactly 32 cards", () => {
-    expect(loadCatalog().length).toBe(32);
+  it("loads exactly 33 cards", () => {
+    expect(loadCatalog().length).toBe(33);
   });
 
   it("resolves a card by id", () => {
@@ -26,6 +26,13 @@ describe("card catalog", () => {
     expect(cards).toHaveLength(1);
     expect(cards[0].id).toBe("fcc-calc-definite-001");
     expect(cards[0].name).toBe("Bounded Flux");
+  });
+
+  it("lists Nullity Lance as the rank FCC", () => {
+    const cards = getCardsByArchetype("rank" as EffectType);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].id).toBe("fcc-la-rank-001");
+    expect(cards[0].name).toBe("Nullity Lance");
   });
 
   it("contains the FROZEN marker in root comment", async () => {
@@ -49,6 +56,7 @@ describe("card catalog", () => {
       "matrix",
       "transform",
       "eigenvalue",
+      "rank",
       "offensive",
       "shield",
       "trap",
