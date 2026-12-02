@@ -8,9 +8,9 @@ describe('Wave 4 edge cases', () => {
     const result = forceEval({ players: [a, b] }, { nominatorId: 'A' });
     expect(result.winner).toBeUndefined();
     expect(result.nominatorBoardDestroyed).toBe(true);
-    expect(a.hp10).toBe(50);
-    expect(b.hp10).toBe(100);
-    expect(result.redistributions).toEqual([]);
+    expect(a.hp10).toBe(75);
+    expect(b.hp10).toBe(125);
+    expect(result.redistributions).toEqual([{ from: 'A', to: 'B', hp10Transferred: 25 }]);
   });
 
   it('(g) a value beyond epsilon dominates', () => {

@@ -47,8 +47,6 @@ export class VectorCommand extends GameCommand<VectorPayload> {
     board.boardId = boardId;
     board.ownerSessionId = playerId;
     board.expression = expression;
-    // BaseDomain has no linear-algebra member — LA boards carry their shape
-    // ('vector'/'matrix') as the domain string so clients can route on it.
     board.domain = 'vector';
     board.dimension = dimension;
     board.isActive = true;

@@ -7,6 +7,10 @@ import {
   parseExpression, serialize, substituteVariable, type MathNode,
 } from '../math/expressions.js';
 import { listVariables } from '../math/counters.js';
+import {
+  canIncreaseCompositionDepth,
+  compositionDomainsCompatible,
+} from '../logic/composition.js';
 
 export interface CompositionPayload { playerId: string; cardId: string; outerBoardId: string; innerBoardId: string; variable?: string; }
 
@@ -33,7 +37,12 @@ export class CompositionCommand extends GameCommand<CompositionPayload> {
       return success({ fizzled: true });
     }
     if (outer === inner) return failure('composition requires two distinct boards');
-    if ((outer.compositionDepth ?? 0) >= 2) return failure('maximum composition depth reached');
+    if (!compositionDomainsCompatible(outer.domain, inner.domain)) {
+      return failure('composition requires different base domains');
+    }
+    if (!canIncreaseCompositionDepth(outer.compositionDepth ?? 0)) {
+      return failure('maximum composition depth reached');
+    }
     let outerNode: MathNode;
     let innerNode: MathNode;
     try {

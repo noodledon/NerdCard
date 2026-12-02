@@ -1,11 +1,15 @@
-// Pure composition-depth tracker — T7.
+// Composition rules — depth cap and cross-domain check (rulebook §5.3).
 //
 // CRITICAL: ZERO imports from @colyseus/schema or colyseus.js.
 //
-// Rulebook cap: cross-domain composition depth <= 2. The tracker throws on any
-// push that would exceed depth 2 (assertComposition enforces the same invariant).
+// Live boards store compositionDepth on the board itself. CompositionDepthTracker
+// is the pure per-session helper used by unit tests; commands must use the board
+// field plus the domain helpers below.
+
+import { normalizeBoardDomain } from './boards.js';
 
 export const MAX_COMPOSITION_DEPTH = 2;
+
 
 export class CompositionDepthTracker {
   private depths = new Map<string, number>();
@@ -50,4 +54,16 @@ export class CompositionDepthTracker {
       );
     }
   }
+}
+
+/** Rulebook §5.3: composition is legal only across different base domains. */
+export function compositionDomainsCompatible(
+  outerDomain: string | undefined,
+  innerDomain: string | undefined,
+): boolean {
+  return normalizeBoardDomain(outerDomain) !== normalizeBoardDomain(innerDomain);
+}
+
+export function canIncreaseCompositionDepth(currentDepth: number): boolean {
+  return currentDepth < MAX_COMPOSITION_DEPTH;
 }

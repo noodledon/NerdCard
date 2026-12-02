@@ -1,5 +1,5 @@
 {
-  "_comment": "FROZEN for v1 — no additions during implementation. See drafts/nerdicard-backend.md:104-105.",
+  "_comment": "FROZEN for v1 card count (30). Add Board grantDomains lists legal spaces (rulebook §5.3 / §7.3).",
   "cards": [
     {
       "id": "fcc-add-term-001",
@@ -174,7 +174,10 @@
       "subtype": "Add Board",
       "rarity": "epic",
       "effectType": "add_board",
-      "effectParams": { "grantBoard": true },
+      "effectParams": {
+        "grantBoard": true,
+        "grantDomains": ["vector", "matrix", "trig", "exp", "log", "rational", "poly"]
+      },
       "targetRules": {}
     },
     {

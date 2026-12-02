@@ -7,7 +7,7 @@ export type CardType = (typeof CardType)[number];
 export const DeckType = ['fcc', 'number', 'action'] as const;
 export type DeckType = (typeof DeckType)[number];
 
-export const BaseDomain = ['rational', 'poly', 'trig', 'exp', 'log'] as const;
+export const BaseDomain = ['rational', 'poly', 'trig', 'exp', 'log', 'vector', 'matrix'] as const;
 export type BaseDomain = (typeof BaseDomain)[number];
 
 export const Phase = ['waiting', 'construction', 'draw', 'play', 'defense', 'resolution', 'gameOver'] as const;

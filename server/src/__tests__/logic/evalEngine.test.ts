@@ -24,20 +24,23 @@ describe('evaluation engine', () => {
     const result = forceEval({ players: [a, b] }, { nominatorId: 'A' });
     expect(result.winner).toBeUndefined();
     expect(result.nominatorBoardDestroyed).toBe(true);
-    expect(a.hp10).toBe(50);
-    expect(b.hp10).toBe(300);
-    expect(result.redistributions).toEqual([]);
+    // §8.4: first half (50) even among all (25/25); nobody beat A so A keeps
+    // the remaining 50. A=75, B=325.
+    expect(a.hp10).toBe(75);
+    expect(b.hp10).toBe(325);
+    expect(result.redistributions).toEqual([{ from: 'A', to: 'B', hp10Transferred: 25 }]);
   });
 
-  it('redistributes the nominator half to an opponent that beats its value', () => {
+  it('splits the first half among all and the rest among those who beat the initiator', () => {
     const a = { id: 'A', hp10: 101, lastForceValue: 60, boards: [{}] };
     const b = { id: 'B', hp10: 200, lastForceValue: 80, boards: [{}] };
     const result = forceEval({ players: [a, b] }, { nominatorId: 'A' });
     expect(result.winner).toBeUndefined();
     expect(result.nominatorBoardDestroyed).toBe(true);
-    expect(a.hp10).toBe(51);
-    expect(b.hp10).toBe(250);
-    expect(result.redistributions).toEqual([{ from: 'A', to: 'B', hp10Transferred: 50 }]);
+    // first half 50 → 25/25; remaining 51 to B (the only beater). A=25, B=276.
+    expect(a.hp10).toBe(25);
+    expect(b.hp10).toBe(276);
+    expect(result.redistributions).toEqual([{ from: 'A', to: 'B', hp10Transferred: 76 }]);
   });
 
   it('pins the domination threshold at strictly more than 2x', () => {
@@ -100,7 +103,10 @@ describe('evaluation engine — guard mutants', () => {
     expect(result.nominatorBoardDestroyed).toBe(true);
     expect(b.boards![0].destroyed).toBe(true);
     expect(a.boards![0].destroyed).toBeUndefined();
-    expect(b.hp10).toBe(100);
+    // B nominated with 200; first half 100 split 50/50, remaining 100 stays
+    // with B (A did not exceed). B=150, A would be 150.
+    expect(b.hp10).toBe(150);
+    expect(a.hp10).toBe(150);
   });
 
   it('no-ops on an unknown nominator id', () => {
@@ -131,6 +137,48 @@ describe('evaluation engine — guard mutants', () => {
     const b = { id: 'B', hp10: 300, lastForceValue: 30, boards: [{} as ForceEvalBoard] };
     const result = forceEval({ players: [a, b] }, { nominatorId: 'A' });
     expect(result.nominatorBoardDestroyed).toBe(true);
-    expect(a.hp10).toBe(50);
+    expect(a.hp10).toBe(75);
+  });
+});
+
+describe('evaluation engine — multiplayer force eval (§8.4)', () => {
+  it('splits the first half among three and the rest among both beaters', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 10, boards: [{}] };
+    const b = { id: 'B', hp10: 0, lastForceValue: 20, boards: [{}] };
+    const c = { id: 'C', hp10: 0, lastForceValue: 30, boards: [{}] };
+    const result = forceEval({ players: [a, b, c] }, { nominatorId: 'A' });
+    expect(result.winner).toBeUndefined();
+    expect(result.nominatorBoardDestroyed).toBe(true);
+    // first 50 among A,B,C → 17, 17, 16 (remainder to earliest ids);
+    // remaining 50 among B,C → 25 each. A=17, B=42, C=41.
+    expect(a.hp10).toBe(17);
+    expect(b.hp10).toBe(42);
+    expect(c.hp10).toBe(41);
+    expect(result.redistributions).toEqual([
+      { from: 'A', to: 'B', hp10Transferred: 42 },
+      { from: 'A', to: 'C', hp10Transferred: 41 },
+    ]);
+  });
+
+  it('gives the remaining half only to the player who beat the initiator', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 40, boards: [{}] };
+    const b = { id: 'B', hp10: 10, lastForceValue: 50, boards: [{}] };
+    const c = { id: 'C', hp10: 10, lastForceValue: 10, boards: [{}] };
+    forceEval({ players: [a, b, c] }, { nominatorId: 'A' });
+    // first 50 → 17, 17, 16; remaining 50 to B only.
+    expect(a.hp10).toBe(17);
+    expect(b.hp10).toBe(10 + 17 + 50);
+    expect(c.hp10).toBe(10 + 16);
+  });
+
+  it('returns the remaining half to the initiator when nobody beats them', () => {
+    const a = { id: 'A', hp10: 100, lastForceValue: 80, boards: [{}] };
+    const b = { id: 'B', hp10: 0, lastForceValue: 50, boards: [{}] };
+    const c = { id: 'C', hp10: 0, lastForceValue: 40, boards: [{}] };
+    forceEval({ players: [a, b, c] }, { nominatorId: 'A' });
+    // first 50 → 17, 17, 16; remaining 50 stays with A. 80 is not > 2×50.
+    expect(a.hp10).toBe(67);
+    expect(b.hp10).toBe(17);
+    expect(c.hp10).toBe(16);
   });
 });

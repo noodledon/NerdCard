@@ -88,7 +88,32 @@ export function evaluate(
   }
 }
 
-/** Resolve a two-player force evaluation using strict domination with epsilon. */
+/**
+ * Split `amount` as evenly as possible across `ids`, giving leftover units to
+ * the earliest ids so the distribution is deterministic and lossless.
+ */
+export function splitEvenly(amount: number, ids: readonly string[]): Record<string, number> {
+  const shares: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+  if (ids.length === 0 || amount <= 0) return shares;
+  const base = Math.floor(amount / ids.length);
+  let remainder = amount - base * ids.length;
+  for (const id of ids) {
+    shares[id] = base + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder -= 1;
+  }
+  return shares;
+}
+
+/**
+ * Resolve a force evaluation for any number of players (rulebook §8.4).
+ * Domination: initiator value strictly greater than twice every other player
+ * wins immediately, with no HP movement and no board destroyed.
+ * Otherwise the initiator's function is destroyed and their HP is split:
+ * half even among all players, the remaining half among those whose values
+ * exceed the initiator's. If nobody beat them, that remaining half stays
+ * with the initiator — the rulebook names no sink, and vanishing HP on a
+ * failed-but-leading showdown is a worse game than the text requires.
+ */
 export function forceEval(
   state: ForceEvalState,
   { nominatorId }: ForceEvalOptions,
@@ -106,7 +131,7 @@ export function forceEval(
 
   if (dominates) {
     // Domination ends the game outright — no HP changes hands and no boards
-    // are destroyed (docs/gameplay-flow.md).
+    // are destroyed.
     state.consecutive_no_eval_turns = 0;
     return { winner: nominator.id, nominatorBoardDestroyed: false, redistributions: [] };
   }
@@ -116,16 +141,33 @@ export function forceEval(
     mainBoard.destroyed = true;
     mainBoard.isActive = false;
   }
-  const halfA = Math.floor(nominator.hp10 / 2);
-  nominator.hp10 -= halfA;
-  const redistributions: ForceEvalResult['redistributions'] = [];
-  const beneficiary = opponents.find(
+
+  const total = Math.max(0, nominator.hp10);
+  const firstHalf = Math.floor(total / 2);
+  const secondHalf = total - firstHalf;
+  nominator.hp10 = 0;
+
+  const firstShares = splitEvenly(firstHalf, players.map((player) => player.id));
+  const beaters = opponents.filter(
     (opponent) => opponent.lastForceValue > nominator.lastForceValue,
   );
-  if (beneficiary) {
-    beneficiary.hp10 += halfA;
-    redistributions.push({ from: nominator.id, to: beneficiary.id, hp10Transferred: halfA });
+  const secondShares = beaters.length > 0
+    ? splitEvenly(secondHalf, beaters.map((player) => player.id))
+    : { [nominator.id]: secondHalf };
+
+  const redistributions: ForceEvalResult['redistributions'] = [];
+  for (const player of players) {
+    const gain = (firstShares[player.id] ?? 0) + (secondShares[player.id] ?? 0);
+    player.hp10 += gain;
+    if (player.id !== nominator.id && gain > 0) {
+      redistributions.push({
+        from: nominator.id,
+        to: player.id,
+        hp10Transferred: gain,
+      });
+    }
   }
+
   state.consecutive_no_eval_turns = 0;
   return { nominatorBoardDestroyed: true, redistributions };
 }

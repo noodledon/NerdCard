@@ -1,6 +1,11 @@
 import type { CommandIntent } from '../commands/CommandDispatcher.js';
 import type { CommandResult } from '../commands/base.js';
 import { catalogEffectParams } from '../data/load-catalog.js';
+import {
+  ADD_BOARD_DOMAIN_PREFERENCE,
+  parseGrantDomains,
+  pickAddBoardDomain,
+} from '../logic/boards.js';
 import type { ModeProfile } from '../logic/modes.js';
 import type { GameRoomState } from '../state/schema.js';
 
@@ -168,7 +173,18 @@ export function toCommandIntent(
           // Empty vvcCardId fails in ForceEvalCommand with the proper reason.
           return { intent: 'force-eval', payload: { playerId, cardId, vvcCardId: '' } };
         case 'addBoard': {
-          const firstBoard = [...player.boards][0];
+          const requested = typeof payload.domain === 'string' && payload.domain !== ''
+            ? payload.domain
+            : undefined;
+          const existing = [...player.boards]
+            .filter((board): board is NonNullable<typeof board> => board !== undefined)
+            .map((board) => board.domain);
+          const picked = pickAddBoardDomain(
+            existing,
+            requested,
+            parseGrantDomains(catalogEffectParams(cardId)) ?? ADD_BOARD_DOMAIN_PREFERENCE,
+          );
+          if (!picked.ok) return picked;
           const nextBoardId = `${playerId}_board_${player.boards.length + 1}`;
           return {
             intent: 'add-board',
@@ -177,7 +193,7 @@ export function toCommandIntent(
               cardId,
               boardId: nextBoardId,
               expression: '',
-              domain: firstBoard?.domain ?? '',
+              domain: picked.domain,
             },
           };
         }

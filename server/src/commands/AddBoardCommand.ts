@@ -4,6 +4,7 @@ import {
   requiredCard, success, type CommandResult, GameCommand,
 } from './base.js';
 import { FunctionBoardSchema } from '../state/schema.js';
+import { defaultDimensionForDomain, normalizeBoardDomain } from '../logic/boards.js';
 
 export interface AddBoardPayload { playerId: string; cardId: string; boardId: string; expression: string; domain?: string; }
 
@@ -22,7 +23,8 @@ export class AddBoardCommand extends GameCommand<AddBoardPayload> {
     board.boardId = boardId;
     board.ownerSessionId = playerId;
     board.expression = expression;
-    board.domain = domain;
+    board.domain = normalizeBoardDomain(domain);
+    board.dimension = defaultDimensionForDomain(board.domain);
     board.isActive = true;
     player.boards.push(board);
     player.boardCount = player.boards.length;

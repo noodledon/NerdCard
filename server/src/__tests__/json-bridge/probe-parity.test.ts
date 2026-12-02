@@ -203,7 +203,7 @@ describe('JsonBridgeServer', () => {
       expect(after.phase).toBe('draw');
       expect(after.currentTurnPlayerId).toBe(offId);
       const nom = after.players?.[turnId];
-      expect(nom?.hp10).toBe(50);
+      expect(nom?.hp10).toBe(75);
       expect(nom?.boards?.[0]?.isActive).toBe(false);
       expect(nom?.boards?.[1]?.isActive).toBe(true);
     });

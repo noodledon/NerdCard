@@ -92,10 +92,11 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
       actorId: 'p1',
       details: expect.objectContaining({ trigger: 'stalling', counter: 'consecutive' }),
     }));
-    // Failed nomination: the staller's main board is destroyed, hp10 halved.
+    // Failed nomination (tie): board destroyed; first half split 25/25,
+    // remaining 50 stays with p1 because p2 did not exceed. p1=75, p2=125.
     expect(firstBoard(game, 'p1').isActive).toBe(false);
-    expect(p1.hp10).toBe(50);
-    expect(p2.hp10).toBe(100);
+    expect(p1.hp10).toBe(75);
+    expect(p2.hp10).toBe(125);
     // No card was consumed — the showdown is a phase event, not a card play.
     expect([...p1.hand].map((card) => card?.id)).toContain('act-special-force-eval-001');
     // consecutive restarts (a forced eval is an eval); global keeps counting.
@@ -178,7 +179,8 @@ describe('stalling force-eval (§8.5 auto-showdown)', () => {
     }));
     expect(events.filter((event) => event.event === 'game_over')).toHaveLength(0);
     expect(firstBoard(game, 'p1').isActive).toBe(false);
-    expect(p1.hp10).toBe(50);
+    expect(p1.hp10).toBe(75);
+    expect(p2.hp10).toBe(125);
     expect(game.state.phase).toBe(Phase.draw);
     expect(game.state.global_no_eval_turns).toBe(19);
 

@@ -143,6 +143,20 @@ export function validateExpLog(node: MathNode, opts: { maxTerms: number }): Vali
 
 // ─── Matrix (rectangular check) ───────────────────────────────────────────────
 
+export function validateVector(node: MathNode): ValidationResult {
+  if (node.type !== 'ArrayNode') {
+    return { ok: false, reason: 'not a vector literal' };
+  }
+  const items = (node as unknown as { items: MathNode[] }).items;
+  if (items.length === 0) return { ok: false, reason: 'empty vector' };
+  for (const item of items) {
+    if (item.type === 'ArrayNode') {
+      return { ok: false, reason: 'nested vector; use a matrix domain' };
+    }
+  }
+  return OK;
+}
+
 export function validateMatrix(node: MathNode): ValidationResult {
   if (node.type !== 'ArrayNode') {
     // Not a matrix literal — let caller decide; here we just validate shape if it is one.
@@ -173,6 +187,10 @@ export function validateByDomain(domain: BaseDomain, node: MathNode): Validation
     case 'exp':
     case 'log':
       return validateExpLog(node, { maxTerms: 10 });
+    case 'vector':
+      return validateVector(node);
+    case 'matrix':
+      return validateMatrix(node);
     default:
       return { ok: false, reason: `unknown domain: ${domain}` };
   }

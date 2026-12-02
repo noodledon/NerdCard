@@ -405,11 +405,12 @@ describe('AddBoardCommand', () => {
     expect(result).toEqual({ ok: false, reason: 'player not found' });
   });
 
-  it('defaults the new board domain to an empty string', async () => {
+  it('defaults a missing domain to poly with no linear-algebra rank', async () => {
     const p1 = player('p1', [{ id: 'c1' }]);
     const result = await exec([p1, player('p2')]);
     expect(result).toEqual({ ok: true });
-    expect(p1.boards[1]?.domain).toBe('');
+    expect(p1.boards[1]?.domain).toBe('poly');
+    expect(p1.boards[1]?.dimension).toBe(0);
   });
 
   it('emits play_card with the minted board id', async () => {
@@ -690,8 +691,8 @@ describe('CompositionCommand', () => {
   };
 
   const twoBoards = (outerExpr = 'x^2', innerExpr = 'y + 1'): TestBoard[] => [
-    { boardId: 'outer', expression: outerExpr, isActive: true, destroyed: false },
-    { boardId: 'inner', expression: innerExpr, isActive: true, destroyed: false },
+    { boardId: 'outer', expression: outerExpr, domain: 'poly', isActive: true, destroyed: false },
+    { boardId: 'inner', expression: innerExpr, domain: 'exp', isActive: true, destroyed: false },
   ];
 
   it('rejects a missing player', async () => {

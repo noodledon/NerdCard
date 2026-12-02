@@ -518,8 +518,8 @@ describe('force_eval orchestration', () => {
     const result = await dispatch(game, 'p1', 'force_eval', { variableValueCardId: 'vvc-4' });
     expect(result.ok).toBe(true);
     expect(firstBoard(game, 'p1').isActive).toBe(false);
-    expect(p1.hp10).toBe(50);
-    expect(p2.hp10).toBe(100);
+    expect(p1.hp10).toBe(75);
+    expect(p2.hp10).toBe(125);
     // A destroyed last board is itself a loss condition.
     expect(game.state.winner).toBe('p2');
     expect(game.state.winReason).toBe('singular_board');

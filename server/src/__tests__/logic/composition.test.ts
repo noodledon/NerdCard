@@ -87,6 +87,7 @@ interface TestCard { id: string; cardType?: string; }
 interface TestBoard {
   boardId: string;
   expression: string;
+  domain?: string;
   isActive?: boolean;
   destroyed?: boolean;
   compositionDepth?: number;
@@ -97,7 +98,13 @@ function composePlayer(id: string, boards: TestBoard[], hand: TestCard[] = [{ id
     sessionId: id,
     hp10: 100,
     hand,
-    boards,
+    // Default to different domains so AST tests exercise legal §5.3 composition.
+    // Callers that need a same-domain rejection set domain explicitly.
+    boards: boards.map((board, index) => ({
+      isActive: true,
+      domain: index === 0 ? 'exp' : 'poly',
+      ...board,
+    })),
     discardGraveyard: [] as TestCard[],
     boundFactor: null as { numberCardId: string; spellId: string } | null,
   };
@@ -243,6 +250,20 @@ describe('CompositionCommand AST substitution', () => {
     expect(p1.hand.map((card) => card.id)).toEqual(['comp-1']);
   });
 
+  it('rejects composing two boards that share a base domain', () => {
+    const p1 = composePlayer('p1', [
+      { boardId: 'outer', expression: 'x^2', domain: 'poly' },
+      { boardId: 'inner', expression: 'x + 1', domain: 'poly' },
+    ]);
+    const result = runCompose(composeState([p1]), {
+      playerId: 'p1', cardId: 'comp-1', outerBoardId: 'outer', innerBoardId: 'inner', variable: 'x',
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'composition requires different base domains' });
+    expect(p1.boards[0].expression).toBe('x^2');
+    expect(p1.hand.map((card) => card.id)).toEqual(['comp-1']);
+  });
+
   it('rejects composing a board into itself', () => {
     const p1 = composePlayer('p1', [
       { boardId: 'outer', expression: 'x^2' },
@@ -302,14 +323,20 @@ function giveCompositionCard(game: NerdiClashGame, playerId: string): void {
   player.handCount = player.hand.length;
 }
 
-function addBoard(game: NerdiClashGame, playerId: string, boardId: string, expression: string): FunctionBoardSchema {
+function addBoard(
+  game: NerdiClashGame,
+  playerId: string,
+  boardId: string,
+  expression: string,
+  domain = 'poly',
+): FunctionBoardSchema {
   const player = game.getPlayer(playerId);
   if (!player) throw new Error(`missing player ${playerId}`);
   const board = new FunctionBoardSchema();
   board.boardId = boardId;
   board.ownerSessionId = playerId;
   board.expression = expression;
-  board.domain = 'poly';
+  board.domain = domain;
   board.isActive = true;
   player.boards.push(board);
   player.boardCount = player.boards.length;
@@ -319,8 +346,8 @@ function addBoard(game: NerdiClashGame, playerId: string, boardId: string, expre
 describe('composition play_card routing', () => {
   it('composes exp(x) ∘ (x+1) end-to-end with explicit variable + secondaryBoardId', async () => {
     const game = gameInPlay();
-    const outer = addBoard(game, 'p1', 'p1_board_outer', 'exp(x)');
-    addBoard(game, 'p1', 'p1_board_inner', 'x + 1');
+    const outer = addBoard(game, 'p1', 'p1_board_outer', 'exp(x)', 'exp');
+    addBoard(game, 'p1', 'p1_board_inner', 'x + 1', 'poly');
     giveCompositionCard(game, 'p1');
 
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
@@ -339,7 +366,7 @@ describe('composition play_card routing', () => {
     const game = gameInPlay();
     const seeded = game.getPlayer('p1')!.boards[0]!;
     seeded.expression = 'x^2';
-    addBoard(game, 'p1', 'p1_board_inner', 'x + 1');
+    addBoard(game, 'p1', 'p1_board_inner', 'x + 1', 'exp');
     giveCompositionCard(game, 'p1');
 
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
@@ -355,8 +382,8 @@ describe('composition play_card routing', () => {
     const game = gameInPlay();
     const seeded = game.getPlayer('p1')!.boards[0]!;
     seeded.expression = 'x^2';
-    addBoard(game, 'p1', 'p1_board_b', 'x + 1');
-    addBoard(game, 'p1', 'p1_board_c', '2 * x');
+    addBoard(game, 'p1', 'p1_board_b', 'x + 1', 'exp');
+    addBoard(game, 'p1', 'p1_board_c', '2 * x', 'trig');
     giveCompositionCard(game, 'p1');
 
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
@@ -373,7 +400,7 @@ describe('composition play_card routing', () => {
     const game = gameInPlay();
     const seeded = game.getPlayer('p1')!.boards[0]!;
     seeded.expression = 'x + y';
-    addBoard(game, 'p1', 'p1_board_inner', 'x + 1');
+    addBoard(game, 'p1', 'p1_board_inner', 'x + 1', 'exp');
     giveCompositionCard(game, 'p1');
 
     const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {

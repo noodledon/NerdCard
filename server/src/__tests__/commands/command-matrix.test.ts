@@ -328,7 +328,7 @@ function handIds(game: NerdiClashGame, sessionId: string): string[] {
 }
 
 describe('Add Board (act-special-add-board-001)', () => {
-  it('creates a second board cloning the first board’s domain and graveyards the card', async () => {
+  it('creates a second board in an unused domain and graveyards the card', async () => {
     const game = gameInPlay();
     requirePlayer(game, 'p1').boards[0]!.expression = 'x^2';
     giveCard(game, 'p1', 'act-special-add-board-001');
@@ -344,12 +344,44 @@ describe('Add Board (act-special-add-board-001)', () => {
     const added = p1.boards[1]!;
     expect(added.boardId).toBe('p1_board_2');
     expect(added.ownerSessionId).toBe('p1');
-    expect(added.domain).toBe('poly'); // cloned from the seeded board
+    expect(added.domain).toBe('vector'); // first unused official Add Board space
+    expect(added.dimension).toBe(2);
     expect(added.expression).toBe('');
     expect(added.isActive).toBe(true);
     expect(p1.boardCount).toBe(2);
     expect(handIds(game, 'p1')).not.toContain('act-special-add-board-001');
     expect([...p1.discardGraveyard].map((c) => c?.id)).toContain('act-special-add-board-001');
+  });
+
+  it('honors an explicit legal domain on the play_card payload', async () => {
+    const game = gameInPlay();
+    giveCard(game, 'p1', 'act-special-add-board-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'act-special-add-board-001',
+      target: { kind: 'none' },
+      domain: 'trig',
+    }));
+
+    expect(result).toEqual({ ok: true });
+    const added = requirePlayer(game, 'p1').boards[1]!;
+    expect(added.domain).toBe('trig');
+    expect(added.dimension).toBe(0);
+  });
+
+  it('rejects an unsupported Add Board domain and keeps the card', async () => {
+    const game = gameInPlay();
+    giveCard(game, 'p1', 'act-special-add-board-001');
+
+    const result = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'act-special-add-board-001',
+      target: { kind: 'none' },
+      domain: 'banana',
+    }));
+
+    expect(result).toEqual({ ok: false, reason: 'unsupported board domain: banana' });
+    expect(requirePlayer(game, 'p1').boards.length).toBe(1);
+    expect(handIds(game, 'p1')).toContain('act-special-add-board-001');
   });
 
   it('rejects at the 3-board cap and keeps the card', async () => {

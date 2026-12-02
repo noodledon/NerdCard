@@ -102,13 +102,18 @@ function seedPendingAttack(game: NerdiClashGame, damage10 = 50, targetId = 'p2')
 }
 
 /** Add a second live board to a player's board list. */
-function addBoard(game: NerdiClashGame, sessionId: string, expression: string): FunctionBoardSchema {
+function addBoard(
+  game: NerdiClashGame,
+  sessionId: string,
+  expression: string,
+  domain = 'exp',
+): FunctionBoardSchema {
   const player = requirePlayer(game, sessionId);
   const board = new FunctionBoardSchema();
   board.boardId = `${sessionId}_board_${player.boards.length + 1}`;
   board.ownerSessionId = sessionId;
   board.expression = expression;
-  board.domain = 'poly';
+  board.domain = domain;
   board.isActive = true;
   player.boards.push(board);
   player.boardCount = player.boards.length;

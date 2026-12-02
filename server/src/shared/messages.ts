@@ -30,6 +30,9 @@ export const PlayCardSchema = z.object({
   // board when omitted.
   variable: z.string().optional(),
   secondaryBoardId: z.string().optional(),
+  // Add Board: the space to grant (vector, matrix, trig, ...). Optional —
+  // the server auto-picks an unused legal domain when omitted.
+  domain: z.string().min(1).max(32).optional(),
 });
 
 export const DrawCardsDeckChoiceSchema = z.object({
