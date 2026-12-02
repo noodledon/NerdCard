@@ -91,8 +91,8 @@ def _dispatch(operation: Operation, request: object) -> EngineResult:
         return _ok(value, operation.value)
     except ParseError as exc:
         return _err(exc.message, operation.value)
-    except UnsupportedExpressionError:
-        return _err("unsupported expression", operation.value)
+    except UnsupportedExpressionError as exc:
+        return _err(exc.message, operation.value)
     except ComputationError as exc:
         return _err(exc.message, operation.value)
     except Exception as exc:  # noqa: BROAD_EXCEPT_OK
