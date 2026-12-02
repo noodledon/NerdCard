@@ -234,9 +234,8 @@ export class MatchStore {
     return this.db.prepare(
       `SELECT m.mode AS mode, m.win_reason AS winReason, m.turns AS turns,
               m.ended_at AS endedAt, p.result AS result,
-              (SELECT p2.display_name FROM match_players p2
-                WHERE p2.match_id = m.id AND p2.session_id != p.session_id
-                LIMIT 1) AS opponent
+              (SELECT GROUP_CONCAT(p2.display_name, ', ') FROM match_players p2
+                WHERE p2.match_id = m.id AND p2.session_id != p.session_id) AS opponent
        FROM match_players p JOIN matches m ON m.id = p.match_id
        WHERE p.${column} = ? ORDER BY m.id DESC LIMIT ?`,
     ).all(value, limit) as unknown as RecentMatch[];
