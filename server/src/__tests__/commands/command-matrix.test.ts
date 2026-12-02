@@ -425,3 +425,109 @@ describe('Add Board (act-special-add-board-001)', () => {
     expect(handIds(game, 'p1')).toContain('act-special-add-board-001');
   });
 });
+
+describe('building on a newly opened board', () => {
+  async function openBoard(domain: string) {
+    const game = gameInPlay();
+    giveCard(game, 'p1', 'act-special-add-board-001');
+    const opened = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'act-special-add-board-001',
+      target: { kind: 'none' },
+      domain,
+    }));
+    expect(opened).toEqual({ ok: true });
+    const board = requirePlayer(game, 'p1').boards[1]!;
+    return { game, board };
+  }
+
+  it('records the built vector length instead of the placeholder rank', async () => {
+    const { game, board } = await openBoard('vector');
+    expect(board.dimension).toBe(2);
+
+    const built = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: board.boardId,
+      expression: '[x, y, z]',
+    }));
+
+    expect(built).toEqual({ ok: true });
+    expect(board.expression).toBe('[x, y, z]');
+    expect(board.dimension).toBe(3);
+  });
+
+  it('rejects a scalar expression on a vector board and leaves the rank', async () => {
+    const { game, board } = await openBoard('vector');
+
+    const built = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: board.boardId,
+      expression: 'x + y',
+    }));
+
+    expect(built).toEqual({ ok: false, reason: 'not a vector literal' });
+    expect(board.expression).toBe('');
+    expect(board.dimension).toBe(2);
+  });
+
+  it('flags a numeric singular matrix and accepts the matrix() literal', async () => {
+    const singular = await openBoard('matrix');
+    const killed = await Promise.resolve(singular.game.dispatchIntent('p1', 'build_function', {
+      boardId: singular.board.boardId,
+      expression: '[[1, 0], [0, 0]]',
+    }));
+    expect(killed).toEqual({ ok: true });
+    expect(singular.board.dimension).toBe(2);
+    expect(singular.board.isSingular).toBe(true);
+
+    const identity = await openBoard('matrix');
+    const built = await Promise.resolve(identity.game.dispatchIntent('p1', 'build_function', {
+      boardId: identity.board.boardId,
+      expression: 'matrix([2, 0], [0, 3])',
+    }));
+    expect(built).toEqual({ ok: true });
+    expect(identity.board.dimension).toBe(2);
+    expect(identity.board.isSingular).toBe(false);
+  });
+
+  it('lets a trig board compose into the polynomial board', async () => {
+    const { game, board } = await openBoard('trig');
+    const poly = requirePlayer(game, 'p1').boards[0]!;
+    poly.expression = 'x^2';
+    const built = await Promise.resolve(game.dispatchIntent('p1', 'build_function', {
+      boardId: board.boardId,
+      expression: 'sin(x)',
+    }));
+    expect(built).toEqual({ ok: true });
+    expect(board.dimension).toBe(0);
+
+    giveCard(game, 'p1', 'act-special-composition-001');
+    const composed = await Promise.resolve(game.dispatchIntent('p1', 'play_card', {
+      cardId: 'act-special-composition-001',
+      target: { kind: 'self_board', id: board.boardId },
+      secondaryBoardId: poly.boardId,
+      variable: 'x',
+    }));
+    expect(composed).toEqual({ ok: true });
+    expect(board.compositionDepth).toBe(1);
+    expect(board.expression).toContain('sin');
+    expect(board.expression).not.toBe('sin(x)');
+  });
+
+  it('does not mark a symbolic or non-square matrix singular', async () => {
+    const symbolic = await openBoard('matrix');
+    const built = await Promise.resolve(symbolic.game.dispatchIntent('p1', 'build_function', {
+      boardId: symbolic.board.boardId,
+      expression: '[[x, 0], [0, y]]',
+    }));
+    expect(built).toEqual({ ok: true });
+    expect(symbolic.board.isSingular).toBe(false);
+    expect(symbolic.board.dimension).toBe(2);
+
+    const wide = await openBoard('matrix');
+    const nonSquare = await Promise.resolve(wide.game.dispatchIntent('p1', 'build_function', {
+      boardId: wide.board.boardId,
+      expression: '[[1, 2, 3], [4, 5, 6]]',
+    }));
+    expect(nonSquare).toEqual({ ok: true });
+    expect(wide.board.dimension).toBe(2);
+    expect(wide.board.isSingular).toBe(false);
+  });
+});

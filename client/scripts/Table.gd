@@ -1117,6 +1117,17 @@ func close_tray() -> void:
 		stage.call("close_tray")
 
 
+func set_tray_choices(ids: Array, labels: Array) -> void:
+	if stage != null and stage.has_method("set_tray_choices"):
+		stage.call("set_tray_choices", ids, labels)
+
+
+func tray_choice() -> String:
+	if stage != null and stage.has_method("tray_choice"):
+		return String(stage.call("tray_choice"))
+	return ""
+
+
 func open_anchors(cards: Array, subtitle: String, confirm := "Evaluate") -> void:
 	if stage != null and stage.has_method("open_anchors"):
 		stage.call("open_anchors", cards, subtitle, confirm)

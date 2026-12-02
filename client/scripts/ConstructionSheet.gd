@@ -7,6 +7,8 @@ signal submitted(board_id: String, expression: String)
 const TOKENS: PackedStringArray = ["x", "y", "+", "\u2212", "\u00d7", "^2", "^3", "2", "3", "5", "(", ")", "⌫"]
 
 var board_id: String = ""
+var _domain := "poly"
+var _token_sig := ""
 var _scrim: ColorRect
 var _sheet: PanelContainer
 var _col: VBoxContainer
@@ -136,23 +138,7 @@ func _build() -> void:
 	_tokens.add_theme_constant_override("h_separation", 7)
 	_tokens.add_theme_constant_override("v_separation", 7)
 	_col.add_child(_tokens)
-	for t in TOKENS:
-		var tok := _token_button(t)
-		# Default Button flags are SIZE_FILL. FlowContainer then stretches the
-		# last chip (⌫) across the leftover row, which is the empty middle band.
-		tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		tok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_tokens.add_child(tok)
-		var wrap := ReadingRoom.wrap_for_lift(tok)
-		var need := tok.get_combined_minimum_size()
-		need.x = maxf(40.0, need.x)
-		need.y = maxf(34.0, need.y)
-		if wrap != null:
-			wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			wrap.custom_minimum_size = need
-		tok.custom_minimum_size = need
-		tok.size = need
+	_fill_tokens(TOKENS)
 	_gap(12)
 
 	_msg = _lab("", ReadingRoom.mono(), 12, ReadingRoom.INK_2, false)
@@ -184,18 +170,110 @@ func _build() -> void:
 		_col.move_child(bot, _col.get_child_count() - 1)
 
 
-func show_sheet(id: String, rebuild: bool, seconds: int) -> void:
+func _domain_spec(domain: String) -> Dictionary:
+	match domain:
+		"vector":
+			return {
+				"name": "vector",
+				"build": "Vector board — a flat list such as [x, y]. Nested lists belong on a matrix board. Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "This board is a vector. Rebuild a flat list such as [x, y].",
+				"placeholder": "[x, y]",
+				"tokens": PackedStringArray(["[", "x", ",", "y", ",", "z", "]", "1", "0", "⌫"]),
+			}
+		"matrix":
+			return {
+				"name": "matrix",
+				"build": "Matrix board — a rectangular list of lists, such as [[x, 0], [0, y]], or matrix([1, 0], [0, 1]). A numeric singular matrix can lose the game once it is your last board.",
+				"rebuild": "This board is a matrix. Rebuild a rectangular list of lists, such as [[x, 0], [0, y]].",
+				"placeholder": "[[x, 0], [0, y]]",
+				"tokens": PackedStringArray(["[", "]", ",", "x", "y", "0", "1", "⌫"]),
+			}
+		"trig":
+			return {
+				"name": "trigonometric",
+				"build": "Trigonometric domain — up to six sine, cosine, or tangent terms, added or multiplied. No sin(cos(x)). Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "This board is trigonometric. Rebuild with sin, cos, or tan — no nested trig.",
+				"placeholder": "sin(x) + cos(y)",
+				"tokens": PackedStringArray(["sin(", "cos(", "tan(", "x", "y", "+", "*", "(", ")", "⌫"]),
+			}
+		"exp":
+			return {
+				"name": "exponential",
+				"build": "Exponential domain — exp, ln, log, combined by + * or /. A log raised to a power counts as two terms. Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "This board is exponential. Rebuild with exp, ln, or log.",
+				"placeholder": "exp(x) + ln(y)",
+				"tokens": PackedStringArray(["exp(", "ln(", "log(", "x", "y", "+", "*", "(", ")", "⌫"]),
+			}
+		"log":
+			return {
+				"name": "logarithmic",
+				"build": "Logarithmic domain — ln, log, and exp, up to ten terms. A log raised to a power counts as two terms. Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "This board is logarithmic. Rebuild with ln, log, or exp.",
+				"placeholder": "ln(x) + log(y)",
+				"tokens": PackedStringArray(["ln(", "log(", "exp(", "x", "y", "+", "/", "(", ")", "⌫"]),
+			}
+		"rational":
+			return {
+				"name": "rational",
+				"build": "Rational domain — a fraction of polynomials, each of degree ≤ 5. Example: (x + 1) / (y + 2). Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "This board is rational. Rebuild a fraction of polynomials, degree ≤ 5.",
+				"placeholder": "(x + 1) / (y + 2)",
+				"tokens": PackedStringArray(["x", "y", "+", "\u2212", "/", "^2", "(", ")", "1", "2", "⌫"]),
+			}
+		_:
+			return {
+				"name": "polynomial",
+				"build": "Polynomial domain — degree ≤ 5, integer coefficients −5…5. Two or more distinct variables, or an evaluation pays nothing.",
+				"rebuild": "The evaluation left this board blank. Polynomial again — degree ≤ 5, integer coefficients −5…5.",
+				"placeholder": "x^2 + 3*y",
+				"tokens": TOKENS,
+			}
+
+
+func _fill_tokens(tokens: PackedStringArray) -> void:
+	var sig := "|".join(tokens)
+	if sig == _token_sig:
+		return
+	_token_sig = sig
+	for child in _tokens.get_children():
+		_tokens.remove_child(child)
+		child.queue_free()
+	for t in tokens:
+		var tok := _token_button(t)
+		# Default Button flags are SIZE_FILL. FlowContainer then stretches the
+		# last chip (⌫) across the leftover row, which is the empty middle band.
+		tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_tokens.add_child(tok)
+		var wrap := ReadingRoom.wrap_for_lift(tok)
+		var need := tok.get_combined_minimum_size()
+		need.x = maxf(40.0, need.x)
+		need.y = maxf(34.0, need.y)
+		if wrap != null:
+			wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			wrap.custom_minimum_size = need
+		tok.custom_minimum_size = need
+		tok.size = need
+
+
+func show_sheet(id: String, rebuild: bool, seconds: int, domain: String = "poly") -> void:
+	var next_domain := domain.to_lower() if domain != "" else "poly"
+	var switched := id != board_id or next_domain != _domain
 	board_id = id
+	_domain = next_domain
+	var spec := _domain_spec(next_domain)
 	_tag.text = "construction phase · %ds" % maxi(0, seconds)
-	_title.text = "Rebuild board A" if rebuild else "Build your main function"
-	_sub.text = (
-		"The evaluation left this board blank. Polynomial again — degree ≤ 5, integer coefficients −5…5."
-		if rebuild
-		else "Polynomial domain — degree ≤ 5, integer coefficients −5…5. Two or more distinct variables, or an evaluation pays nothing."
-	)
+	if next_domain == "poly":
+		_title.text = "Rebuild board A" if rebuild else "Build your main function"
+	else:
+		_title.text = "%s the %s board" % ["Rebuild" if rebuild else "Build", String(spec["name"])]
+	_sub.text = String(spec["rebuild"] if rebuild else spec["build"])
+	_expr.placeholder_text = String(spec["placeholder"])
+	_fill_tokens(spec["tokens"] as PackedStringArray)
 	var opening := not visible
 	visible = true
-	if opening or not _shown:
+	if opening or not _shown or switched:
 		_expr.text = ""
 		_on_expr_changed("")
 		ReadingRoom.sheet_in(_sheet)
@@ -244,7 +322,9 @@ func _apply_token(t: String) -> void:
 	if t == "⌫":
 		var s := _expr.text
 		_expr.text = s.substr(0, maxi(0, s.length() - 1))
-	elif t in ["+", "\u2212", "\u00d7"]:
+	elif t == ",":
+		_expr.text += ", "
+	elif t in ["+", "\u2212", "\u00d7", "/"]:
 		var mapped := t
 		if t == "\u2212":
 			mapped = "-"
@@ -275,7 +355,10 @@ func _on_expr_changed(raw: String) -> void:
 		var keys: Array = vars.keys()
 		keys.sort()
 		_msg.add_theme_color_override("font_color", Color(0.239, 0.420, 0.263))
-		_msg.text = "valid polynomial · %d variables (%s) · evaluation-ready" % [n, ", ".join(keys)]
+		if _domain == "poly" or _domain == "rational":
+			_msg.text = "valid polynomial · %d variables (%s) · evaluation-ready" % [n, ", ".join(keys)]
+		else:
+			_msg.text = "valid %s · %d variables (%s) · evaluation-ready" % [String(_domain_spec(_domain)["name"]), n, ", ".join(keys)]
 
 
 func _emit_submit() -> void:

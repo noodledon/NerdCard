@@ -117,6 +117,11 @@ const PHASE_LABELS: Dictionary = {
 ## Max expression length accepted by the server (BuildFunctionSchema).
 const MAX_EXPRESSION_LEN: int = 500
 
+## Same order as server logic/boards.ts ADD_BOARD_DOMAIN_PREFERENCE.
+## Chips only offer a space the player does not already have; the server
+## still rejects anything the card does not grant.
+const ADD_BOARD_DOMAINS: PackedStringArray = ["vector", "matrix", "trig", "exp", "log", "rational", "poly"]
+
 ## Dark-chalkboard accent per phase — tints the phase banner so the current
 ## phase is legible at a glance (see nerdcard-ui-theme memory). Keys match the
 ## server FSM phase strings exactly.
@@ -1085,12 +1090,23 @@ func _render_construction_panel(phase: String, _local_player: Dictionary) -> voi
 	var board_id := _construction_board_id(_local_player, phase, allow_destroyed)
 	var rebuild := phase == "play"
 	if sheet != null and sheet.has_method("show_sheet") and board_id != "":
-		sheet.show_sheet(board_id, rebuild, _deadline_seconds_left())
+		sheet.show_sheet(board_id, rebuild, _deadline_seconds_left(), _board_domain(_local_player, board_id))
 		local_panel.set_plate_editor(false, _pending_build_board_ids, allow_destroyed)
 	else:
 		if sheet != null and sheet.has_method("hide_sheet"):
 			sheet.hide_sheet()
 		local_panel.set_plate_editor(false, _pending_build_board_ids, allow_destroyed)
+
+
+func _board_domain(player: Dictionary, board_id: String) -> String:
+	for board in player.get("boards", []):
+		if typeof(board) != TYPE_DICTIONARY:
+			continue
+		if String(board.get("boardId", "")) != board_id:
+			continue
+		var domain := String(board.get("domain", "poly"))
+		return domain if domain != "" else "poly"
+	return "poly"
 
 
 func _construction_board_id(local_player: Dictionary, phase: String, allow_destroyed: bool) -> String:
@@ -1367,7 +1383,7 @@ func _on_defense_pass_pressed() -> void:
 ## variable step) and an explicit Cancel button. Parked just above
 ## HandVBox, next to the cards being played.
 func _begin_target_flow(flow: String, card_id: String, card_type: String) -> void:
-	var candidates: Array = _own_board_candidates() if flow == "composition" else _all_board_candidates()
+	var candidates: Array = _composition_outers() if flow == "composition" else _all_board_candidates()
 	var needed: int = 2 if flow == "composition" else 1
 	if candidates.size() < needed:
 		_append_feed(_flow_empty_hint(flow))
@@ -1410,7 +1426,11 @@ func _cancel_target_flow() -> void:
 ## up front (the click guard in _begin_target_flow) or mid-pick when a
 ## snapshot shrinks the set (_show_board_pick's empty branch).
 func _flow_empty_hint(flow: String) -> String:
-	return "Needs two active boards to compose" if flow == "composition" else "No active boards to strike"
+	if flow != "composition":
+		return "No active boards to strike"
+	if not _target_outer.is_empty():
+		return "Composition needs a live board in a different domain"
+	return "Composition needs two live boards in different domains"
 
 
 ## Every active board on the table as a pick candidate {kind, id, owner,
@@ -1429,6 +1449,68 @@ func _all_board_candidates() -> Array:
 				"domain": String(board.get("domain", "")),
 			})
 	return candidates
+
+
+func _unused_add_board_domains(player: Dictionary) -> Array:
+	var used := {}
+	for board in player.get("boards", []):
+		if typeof(board) != TYPE_DICTIONARY:
+			continue
+		var domain := String(board.get("domain", ""))
+		if domain != "":
+			used[domain] = true
+	var open: Array = []
+	for domain in ADD_BOARD_DOMAINS:
+		if not used.has(String(domain)):
+			open.append(String(domain))
+	return open
+
+
+func _stage_add_board(card: Dictionary, player: Dictionary) -> void:
+	var open: Array = _unused_add_board_domains(player)
+	if open.is_empty():
+		_toast("Every board space is already open.")
+		return
+	_stage(card, "staged play", "Opens a board in a space you do not already have, so Composition can cross domains.", "Open board", true, _confirm_add_board.bind(String(card.get("id", ""))))
+	if table != null and table.has_method("set_tray_choices"):
+		table.call("set_tray_choices", open, open)
+
+
+func _confirm_add_board(card_id: String) -> void:
+	var payload := {
+		"cardId": card_id,
+		"target": {"kind": "none"},
+	}
+	if table != null and table.has_method("tray_choice"):
+		var domain := String(table.call("tray_choice"))
+		if domain != "":
+			payload["domain"] = domain
+	ConnectionManager.send_intent("play_card", payload)
+
+
+## Live own boards that can take part in a composition. An empty expression
+## has nothing to substitute. outer_domain, when set, drops boards in that
+## same space — the server rejects same-domain composition.
+func _composition_candidates(exclude_id: String = "", outer_domain: String = "") -> Array:
+	var candidates: Array = []
+	for candidate in _own_board_candidates(exclude_id):
+		if String(candidate.get("expression", "")).strip_edges() == "":
+			continue
+		var domain := String(candidate.get("domain", ""))
+		if outer_domain != "" and domain == outer_domain:
+			continue
+		candidates.append(candidate)
+	return candidates
+
+
+## Outers that still have at least one different-domain partner.
+func _composition_outers() -> Array:
+	var outers: Array = []
+	for candidate in _composition_candidates():
+		var domain := String(candidate.get("domain", ""))
+		if _composition_candidates(String(candidate["id"]), domain).size() > 0:
+			outers.append(candidate)
+	return outers
 
 
 ## Own active boards as pick candidates — the only legal composition
@@ -1458,10 +1540,11 @@ func _own_board_candidates(exclude_id: String = "") -> Array:
 func _candidates_sig(candidates: Array) -> String:
 	var parts: Array = []
 	for candidate in candidates:
-		parts.append("%s|%s|%s" % [
+		parts.append("%s|%s|%s|%s" % [
 			String(candidate["kind"]),
 			String(candidate["id"]),
 			String(candidate["expression"]),
+			String(candidate.get("domain", "")),
 		])
 	return ";".join(parts)
 
@@ -1533,7 +1616,9 @@ func _play_or_pick_board_target(card_id: String, card_type: String) -> void:
 ## The prompt for whichever board step the flow is on.
 func _board_pick_prompt() -> String:
 	if _target_flow == "composition":
-		return "Composition — pick the %s board:" % ("outer" if _target_outer.is_empty() else "inner")
+		if _target_outer.is_empty():
+			return "Composition — pick the outer board:"
+		return "Composition — pick an inner board in a different domain:"
 	return "%s — pick a board:" % _target_card_type.capitalize()
 
 
@@ -1588,7 +1673,7 @@ func _on_board_picked(candidate: Dictionary) -> void:
 	if _target_flow == "composition":
 		if _target_outer.is_empty():
 			_target_outer = candidate
-			_show_board_pick(_own_board_candidates(String(candidate["id"])))
+			_show_board_pick(_composition_candidates(String(candidate["id"]), String(candidate.get("domain", ""))))
 			return
 		_target_inner = candidate
 		_offer_variable_pick(_target_outer)
@@ -1649,9 +1734,9 @@ func _pending_board_candidates() -> Variant:
 				return _board_target_candidates(_target_card_type)
 		"composition":
 			if _target_outer.is_empty():
-				return _own_board_candidates()
+				return _composition_outers()
 			if _target_inner.is_empty():
-				return _own_board_candidates(String(_target_outer["id"]))
+				return _composition_candidates(String(_target_outer["id"]), String(_target_outer.get("domain", "")))
 		"vi_strike":
 			if _target_outer.is_empty():
 				return _all_board_candidates()
@@ -2326,7 +2411,11 @@ func _on_card_clicked(card_id: String) -> void:
 		return
 
 	if card_type == "composition":
-		_stage_board_flow("composition", clicked_card, "Click a glowing board — outer first, then the inner.")
+		_stage_board_flow("composition", clicked_card, "Outer board first, then a live board in a different domain.")
+		return
+
+	if card_type == "addBoard":
+		_stage_add_board(clicked_card, local_player)
 		return
 
 	if (card_type == "derivative" or card_type == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
@@ -3051,7 +3140,7 @@ func _stage_board_target(card: Dictionary) -> void:
 func _stage_board_flow(flow: String, card: Dictionary, note: String) -> void:
 	var card_id := String(card.get("id", ""))
 	var card_type := String(card.get("cardType", ""))
-	var candidates: Array = _own_board_candidates() if flow == "composition" else _all_board_candidates()
+	var candidates: Array = _composition_outers() if flow == "composition" else _all_board_candidates()
 	var needed := 2 if flow == "composition" else 1
 	if candidates.size() < needed:
 		_toast(_flow_empty_hint(flow))

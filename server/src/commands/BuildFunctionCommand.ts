@@ -1,5 +1,7 @@
 import { distinctVariablesInExpression, parseExpression } from '../math/expressions.js';
+import { shapeForDomain } from '../math/linalg.js';
 import { validateByDomain } from '../math/validation.js';
+import type { MathNode } from '../math/expressions.js';
 import { DEFAULT_MODE, MODE_PROFILES } from '../logic/modes.js';
 import type { BaseDomain } from '../shared/types.js';
 import {
@@ -38,8 +40,10 @@ export class BuildFunctionCommand extends GameCommand<BuildFunctionCommandPayloa
     }
     const domain = board.domain as BaseDomain;
     let validation: ReturnType<typeof validateByDomain>;
+    let node: MathNode;
     try {
-      validation = validateByDomain(domain, parseExpression(payload.expression));
+      node = parseExpression(payload.expression);
+      validation = validateByDomain(domain, node);
     } catch (error) {
       return failure(error instanceof Error ? error.message : 'invalid expression');
     }
@@ -64,6 +68,12 @@ export class BuildFunctionCommand extends GameCommand<BuildFunctionCommandPayloa
       board.isSingular = false;
       board.destroyed = false;
     }
+    // A vector or matrix board opened by Add Board starts at a placeholder
+    // rank. The expression the player actually builds is the rank (and, for
+    // a numeric matrix, the singularity flag the win engine reads).
+    const shape = shapeForDomain(domain, node);
+    if (shape.dimension !== undefined) board.dimension = shape.dimension;
+    if (shape.isSingular !== undefined) board.isSingular = shape.isSingular;
     board.expression = payload.expression;
     this.context()?.emitGameEvent?.('build_function', payload.playerId, { boardId: payload.boardId });
     return success();
