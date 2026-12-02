@@ -1,0 +1,5 @@
+{"tool":"launch_client","args":{"client_id":"ui1","background":true}}
+{"tool":"connect_game","args":{"client_id":"ui1"}}
+{"tool":"wait_state","args":{"client_id":"ui1","expr":"gm.local_session_id != ''","timeout_ms":8000}}
+{"tool":"scenario","args":{"client_id":"ui1","steps":[{"do":"eval","code":"root._show_card_inspector(\"vvc-2\")\nreturn {\"inspector\": root.get(\"_card_inspector\").visible}"},{"do":"screenshot","path":"/Users/noodledon/Projects/NerdCard/client/tools/shots/uiux-live-inspector.png"},{"do":"expect","expr":"root.get(\"_card_inspector\").visible == true"}]}}
+{"tool":"stop_client","args":{"client_id":"ui1"}}

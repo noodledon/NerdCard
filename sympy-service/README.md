@@ -9,7 +9,6 @@ A small Python/FastAPI microservice that provides symbolic math operations backe
 | GET | `/health` | — |
 | POST | `/integrate` | `{ "expr": "x^2", "variable": "x" }` |
 | POST | `/limit` | `{ "expr": "1/x", "variable": "x", "point": 0, "direction": "+" }` |
-| POST | `/continuity` | `{ "expr": "1/x", "variable": "x", "point": 0 }` |
 | POST | `/rref` | `{ "matrix": "[[1,2],[2,4]]" }` |
 | POST | `/rank` | `{ "matrix": "[[1,2],[2,4]]" }` |
 
@@ -39,7 +38,7 @@ Failure:
 }
 ```
 
-`value` is always a string. `/continuity` returns `"true"`/`"false"`; `/rank` returns the integer as a string; `/rref` returns a JSON object string with `rref` and `pivot_columns`.
+`value` is always a string. `/rank` returns the integer as a string; `/rref` returns a JSON object string with `rref` and `pivot_columns`. `/continuity` was removed in wave-17 (no continuity card exists).
 
 ## Local run
 

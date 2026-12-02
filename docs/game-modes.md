@@ -1,13 +1,19 @@
-# Game Modes 2–3 — Design Doc
+# Game Modes 2–3 — Design Doc (shipped)
 
-> Design pass for the two post-MVP game modes, per wave-12 T4. **No code is
-> specified for immediate implementation** — this doc is the contract a future
-> modes wave executes against.
+> **Status: SHIPPED** in waves 13–14 (profiles, join/`MODE_MISMATCH`, Classic
+> Clash, Variable Isolation rules + targeting). Later pins: §10.1
+> `undefined_integral_loss` (wave-14, off in VI), `'stalled'` draw at the
+> global cap in **all** modes (wave-19), VI `soft_wipe` spares boards already
+> at ≤ `isolationMaxVars` (wave-22).
 >
-> Sources: `docs/NerdiCard.txt` (rulebook v1.0), `docs/gameplay-flow.md`,
-> `report.md` (pinned v1 semantics), `server/src/logic/fsm.ts`,
-> `server/src/state/schema.ts`, `server/src/shared/messages.ts`,
-> `server/src/data/card-catalog.json`, `.sisyphus/docs/nerdicard-overview.md`.
+> Live source of truth is `server/src/logic/modes.ts` (`ModeProfile` data, not
+> a subclass). This file is the **OQ/design rationale archive** — do not
+> implement from it as if modes were still unbuilt. House rules that differ
+> from this design pass are recorded in `docs/gameplay-flow.md` §12 and §21.
+>
+> Original wave-12 T4 framing kept below for archaeology. Sources at the time:
+> `docs/NerdiCard.txt`, `docs/gameplay-flow.md`, `report.md`, `fsm.ts`,
+> `schema.ts`, `messages.ts`, `card-catalog.json`.
 
 ---
 
@@ -22,7 +28,7 @@ written as one game. Everything known about modes 2–3:
 |------|-------------|--------|
 | **NerdiClash** (mode 1) | "Official — Win by Variable Isolation OR reducing opponent HP to 0" | **Shipped** — this is v1 |
 | **Variable Isolation** (mode 2) | "Win only by isolating opponent's variables" | One sentence |
-| **Classic Clash** (mode 3) | "Pure HP attack mode" | One sentence, marked **WIP** in the source |
+| **Classic Clash** (mode 3) | "Pure HP attack mode" | **Shipped.** The old source sentence was marked WIP. The live profile is in `modes.ts`. |
 
 Consequences for this design:
 
@@ -224,20 +230,16 @@ cleanly. (OQ-4.)
   destroyed-board rebuild branch; `ForceEvalCommand`/`dispatchIntent` gain a
   mode-gated rejection for the Showdown card. `runStallingForceEval` gains the
   `soft_wipe` branch.
-- **One shared bug to fix:** `tickIsolationTimers()` is only called from
-  `requestEndTurn` — the deadline auto-pass path in `tick()` skips it, so an
-  isolated player's countdown never advances while turns time out. Cosmetic
-  exploit in v1; **mode-breaking in VI.** Fix on the shared path (both modes
-  benefit), not behind the profile.
-- **Client:** mode picker (shared), an isolation-countdown surface —
-  `variable_isolation_timers` is already public in snapshots but the client
-  doesn't render it; VI needs a per-player "isolated: N turns left" badge.
+- **Shared timer bug: fixed.** `tickIsolationTimers()` now also runs from the
+  deadline path, so a quiet timeout still advances an isolation countdown.
+- **Client: shipped.** The mode picker and the per-player "isolated: N turns
+  left" badge both render `variable_isolation_timers`.
 
 ---
 
 ## 4. Mode 3 — Classic Clash
 
-**Spec:** "Pure HP attack mode" (WIP). Recommended profile:
+**Spec:** "Pure HP attack mode". Shipped. The profile below is the live one, not a proposal:
 
 ```ts
 {
@@ -361,10 +363,11 @@ too, that's a product call (OQ-3).
   pressure.
 - **OQ-12.** Undefined eval in VI (rulebook §10.1 "immediate loss if integral
   to survival"): board destroys as usual — and a destroyed board is *outside*
-  the isolation net. **Recommended: unchanged** (an eval-mishap is a dodge,
-  which is fine texture), but note `undefined_integral_loss` is a declared-but-
-  never-emitted winReason — available if a mode wants the literal rulebook
-  reading.
+  the isolation net. **Shipped (wave-14 T1):** `undefined_integral_loss` **is
+  emitted** in NerdiClash and Classic Clash when an undefined/infinite eval
+  destroys the player's last live board. Profile-gated **off** in Variable
+  Isolation (isolation is the only win path; an eval-mishap board is dead, not
+  fatal). The "declared-but-never-emitted" note below is historical.
 
 **Cross-cutting**
 
@@ -442,8 +445,6 @@ modes work:
    `==1 var` on `boards[0]` lands the kill (`tickIsolationTimers` vs
    `checkWin`+`isIsolatedExpression`). Constant-only boards stall the win
    forever in v1; VI's `isolationMaxVars` profile absorbs it.
-4. **`undefined_integral_loss` is a dead winReason** — declared in
-   `shared/types.ts` + `GameOverSchema`, never emitted. Rulebook §10.1's
-   "immediate loss" is currently only reachable indirectly via
-   all-boards-destroyed. Available vocabulary if a mode (or a v1 fidelity
-   pass) wants the literal rule.
+4. **`undefined_integral_loss` is a dead winReason** — **fixed wave-14 T1.**
+   Emitted when an undefined/infinite eval destroys the last live board, gated
+   by `profile.win.undefinedIntegralLoss` (on for v1/CC, off for VI).

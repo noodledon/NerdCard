@@ -1,0 +1,1290 @@
+[gd_scene load_steps=18 format=3 uid="uid://btablefelt01"]
+
+[ext_resource type="PackedScene" uid="uid://dh8k2q1p3m4tn" path="res://scenes/PlayerPanel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://scripts/Table.gd" id="2_table"]
+[ext_resource type="Script" path="res://scripts/ClockRing.gd" id="3_clock"]
+[ext_resource type="Script" path="res://scripts/HandFan.gd" id="4_fan"]
+
+[sub_resource type="StyleBoxFlat" id="sb_panel"]
+bg_color = Color(0.106, 0.094, 0.075, 1)
+border_width_bottom = 1
+border_color = Color(0, 0, 0, 0.55)
+
+[sub_resource type="StyleBoxFlat" id="sb_chip"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.937, 0.902, 0.831, 0.1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 9.0
+content_margin_top = 5.0
+content_margin_right = 9.0
+content_margin_bottom = 5.0
+
+[sub_resource type="StyleBoxFlat" id="sb_prompt"]
+bg_color = Color(0.133, 0.118, 0.094, 1)
+border_width_left = 2
+border_color = Color(0.827, 0.627, 0.29, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_paper"]
+bg_color = Color(0.961, 0.929, 0.867, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.133, 0.114, 0.086, 0.22)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_size = 12
+shadow_offset = Vector2(0, 8)
+
+[sub_resource type="StyleBoxFlat" id="sb_brass"]
+bg_color = Color(0.827, 0.627, 0.29, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_brass_hover"]
+bg_color = Color(0.89, 0.7, 0.36, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_line"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.247, 0.22, 0.173, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_disabled"]
+bg_color = Color(0.149, 0.129, 0.098, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_fuse"]
+bg_color = Color(0.169, 0.102, 0.086, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.333, 0.141, 0.114, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 13.0
+content_margin_top = 12.0
+content_margin_right = 13.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_defense"]
+bg_color = Color(0.961, 0.929, 0.867, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.651, 0.208, 0.165, 0.55)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+shadow_color = Color(0, 0, 0, 0.7)
+shadow_size = 24
+
+[sub_resource type="StyleBoxFlat" id="sb_error"]
+bg_color = Color(0.169, 0.102, 0.086, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.651, 0.208, 0.165, 0.65)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="sb_anchor"]
+bg_color = Color(0.925, 0.886, 0.804, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.329, 0.251, 0.435, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="sb_red"]
+bg_color = Color(0.651, 0.208, 0.165, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 11.0
+content_margin_right = 16.0
+content_margin_bottom = 11.0
+
+[node name="Table" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_table")
+
+[node name="Danger" type="ColorRect" parent="."]
+visible = false
+z_index = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.651, 0.208, 0.165, 0.22)
+
+[node name="ChromeTop" type="ColorRect" parent="."]
+z_index = 5
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 56.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.106, 0.094, 0.075, 1)
+
+[node name="ChromeLeft" type="ColorRect" parent="."]
+z_index = 5
+layout_mode = 1
+anchor_bottom = 1.0
+offset_top = 56.0
+offset_right = 224.0
+offset_bottom = -208.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.106, 0.094, 0.075, 1)
+
+[node name="ChromeRight" type="ColorRect" parent="."]
+z_index = 5
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -252.0
+offset_top = 56.0
+offset_bottom = -208.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.106, 0.094, 0.075, 1)
+
+[node name="ChromeRail" type="ColorRect" parent="."]
+z_index = 5
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -208.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.133, 0.118, 0.094, 1)
+
+[node name="Shell" type="VBoxContainer" parent="."]
+z_index = 6
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBar" type="HBoxContainer" parent="Shell"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PadL" type="Control" parent="Shell/TopBar"]
+custom_minimum_size = Vector2(8, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Mark" type="Label" parent="Shell/TopBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_font_sizes/font_size = 18
+text = "Nerdicard"
+vertical_alignment = 1
+
+[node name="ModeBadge" type="Label" parent="Shell/TopBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("sb_chip")
+text = "NerdiClash"
+vertical_alignment = 1
+
+[node name="SeatChip" type="Label" parent="Shell/TopBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("sb_chip")
+text = "seat  1 / 2"
+vertical_alignment = 1
+
+[node name="TurnChip" type="Label" parent="Shell/TopBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("sb_chip")
+text = "turn  0"
+vertical_alignment = 1
+
+[node name="TurnPhaseLabel" type="Label" parent="Shell/TopBar"]
+visible = false
+layout_mode = 2
+text = "waiting"
+
+[node name="Spacer" type="Control" parent="Shell/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="PhaseRead" type="VBoxContainer" parent="Shell/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="PrPhase" type="Label" parent="Shell/TopBar/PhaseRead"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.827, 0.627, 0.29, 1)
+theme_override_font_sizes/font_size = 11
+text = "waiting"
+horizontal_alignment = 2
+
+[node name="PrSub" type="Label" parent="Shell/TopBar/PhaseRead"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 2
+
+[node name="TurnOwnerLabel" type="Label" parent="Shell/TopBar"]
+visible = false
+layout_mode = 2
+text = ""
+
+[node name="Clock" type="Control" parent="Shell/TopBar"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_clock")
+
+[node name="QuietClock" type="ProgressBar" parent="Shell/TopBar"]
+visible = false
+custom_minimum_size = Vector2(72, 14)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 5.0
+show_percentage = false
+
+[node name="QuietClockLabel" type="Label" parent="Shell/TopBar"]
+visible = false
+layout_mode = 2
+text = "0/5"
+
+[node name="PickCancel" type="Button" parent="Shell/TopBar"]
+visible = false
+custom_minimum_size = Vector2(76, 32)
+layout_mode = 2
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "Cancel"
+
+[node name="TableStatus" type="Label" parent="Shell/TopBar"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.827, 0.627, 0.29, 1)
+theme_override_font_sizes/font_size = 12
+text = ""
+vertical_alignment = 1
+
+[node name="WindowButton" type="Button" parent="Shell/TopBar"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Toggle fullscreen (F11)"
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "⛶"
+
+[node name="LeaveButton" type="Button" parent="Shell/TopBar"]
+visible = false
+custom_minimum_size = Vector2(72, 32)
+layout_mode = 2
+tooltip_text = "Leave the room — the connection stays open"
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "Leave"
+
+[node name="PadR" type="Control" parent="Shell/TopBar"]
+custom_minimum_size = Vector2(12, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Main" type="HBoxContainer" parent="Shell"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="ColOpp" type="VBoxContainer" parent="Shell/Main"]
+custom_minimum_size = Vector2(224, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 3
+clip_contents = true
+theme_override_constants/separation = 14
+
+[node name="OppPad" type="Control" parent="Shell/Main/ColOpp"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="OppLabel" type="Label" parent="Shell/Main/ColOpp"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = "OPPONENT"
+horizontal_alignment = 1
+
+[node name="OpponentPanel" parent="Shell/Main/ColOpp" instance=ExtResource("1_panel")]
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="HpDelta" type="Label" parent="Shell/Main/ColOpp/OpponentPanel/Card/CardInner/Hero/HPLabel"]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="Facts" type="VBoxContainer" parent="Shell/Main/ColOpp"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FactsLabel" type="Label" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = "TABLE READ"
+
+[node name="HandFact" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+
+[node name="K" type="Label" parent="Shell/Main/ColOpp/Facts/HandFact"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "hand"
+
+[node name="Value" type="Label" parent="Shell/Main/ColOpp/Facts/HandFact"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+text = "0"
+
+[node name="Mini" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="LiveFact" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+
+[node name="K" type="Label" parent="Shell/Main/ColOpp/Facts/LiveFact"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "boards live"
+
+[node name="Value" type="Label" parent="Shell/Main/ColOpp/Facts/LiveFact"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+text = "0 / 0"
+
+[node name="TrapFact" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+
+[node name="K" type="Label" parent="Shell/Main/ColOpp/Facts/TrapFact"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "trap"
+
+[node name="Value" type="Label" parent="Shell/Main/ColOpp/Facts/TrapFact"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+text = "none"
+
+[node name="IsoFact" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+
+[node name="K" type="Label" parent="Shell/Main/ColOpp/Facts/IsoFact"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "isolation"
+
+[node name="Value" type="Label" parent="Shell/Main/ColOpp/Facts/IsoFact"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+text = "—"
+
+[node name="EvalFact" type="HBoxContainer" parent="Shell/Main/ColOpp/Facts"]
+layout_mode = 2
+
+[node name="K" type="Label" parent="Shell/Main/ColOpp/Facts/EvalFact"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "last eval"
+
+[node name="Value" type="Label" parent="Shell/Main/ColOpp/Facts/EvalFact"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+text = "—"
+
+[node name="Center" type="VBoxContainer" parent="Shell/Main"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="OppBoards" type="HBoxContainer" parent="Shell/Main/Center"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Seam" type="HBoxContainer" parent="Shell/Main/Center"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Prompt" type="PanelContainer" parent="Shell/Main/Center/Seam"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("sb_prompt")
+
+[node name="PromptRow" type="HBoxContainer" parent="Shell/Main/Center/Seam/Prompt"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Pips" type="HBoxContainer" parent="Shell/Main/Center/Seam/Prompt/PromptRow"]
+layout_mode = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="P0" type="ColorRect" parent="Shell/Main/Center/Seam/Prompt/PromptRow/Pips"]
+custom_minimum_size = Vector2(6, 6)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="P1" type="ColorRect" parent="Shell/Main/Center/Seam/Prompt/PromptRow/Pips"]
+custom_minimum_size = Vector2(6, 6)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="P2" type="ColorRect" parent="Shell/Main/Center/Seam/Prompt/PromptRow/Pips"]
+custom_minimum_size = Vector2(6, 6)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="P3" type="ColorRect" parent="Shell/Main/Center/Seam/Prompt/PromptRow/Pips"]
+custom_minimum_size = Vector2(6, 6)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="P4" type="ColorRect" parent="Shell/Main/Center/Seam/Prompt/PromptRow/Pips"]
+custom_minimum_size = Vector2(6, 6)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="HeadlineBox" type="VBoxContainer" parent="Shell/Main/Center/Seam/Prompt/PromptRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="TurnHint" type="RichTextLabel" parent="Shell/Main/Center/Seam/Prompt/PromptRow/HeadlineBox"]
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+shortcut_keys_enabled = false
+selection_enabled = false
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_font_sizes/normal_font_size = 19
+text = "Build your function"
+
+[node name="Hint" type="Label" parent="Shell/Main/Center/Seam/Prompt/PromptRow/HeadlineBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = ""
+clip_text = true
+
+[node name="TurnFlag" type="Label" parent="Shell/Main/Center/Seam/Prompt/PromptRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.827, 0.627, 0.29, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("sb_chip")
+text = "your move"
+vertical_alignment = 1
+
+[node name="Discard" type="HBoxContainer" parent="Shell/Main/Center/Seam"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Pile" type="ColorRect" parent="Shell/Main/Center/Seam/Discard"]
+custom_minimum_size = Vector2(26, 34)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.149, 0.129, 0.098, 1)
+
+[node name="DiscardCol" type="VBoxContainer" parent="Shell/Main/Center/Seam/Discard"]
+layout_mode = 2
+alignment = 1
+
+[node name="DiscardN" type="Label" parent="Shell/Main/Center/Seam/Discard/DiscardCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 13
+text = "0"
+
+[node name="DiscardL" type="Label" parent="Shell/Main/Center/Seam/Discard/DiscardCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 9
+text = "DISCARD"
+
+[node name="MyBoards" type="HBoxContainer" parent="Shell/Main/Center"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="TargetBar" type="PanelContainer" parent="Shell/Main/Center"]
+visible = false
+z_index = 8
+layout_mode = 2
+theme_override_styles/panel = SubResource("sb_paper")
+
+[node name="TargetRow" type="HBoxContainer" parent="Shell/Main/Center/TargetBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TargetLabel" type="Label" parent="Shell/Main/Center/TargetBar/TargetRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.133, 0.114, 0.086, 1)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+vertical_alignment = 1
+
+[node name="TargetOptions" type="HBoxContainer" parent="Shell/Main/Center/TargetBar/TargetRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="TargetCancel" type="Button" parent="Shell/Main/Center/TargetBar/TargetRow"]
+custom_minimum_size = Vector2(88, 36)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "Cancel"
+
+[node name="ConstructionPanel" type="PanelContainer" parent="Shell/Main/Center"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_paper")
+
+[node name="ConstructionInner" type="VBoxContainer" parent="Shell/Main/Center/ConstructionPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ConstructionHeader" type="Label" parent="Shell/Main/Center/ConstructionPanel/ConstructionInner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.133, 0.114, 0.086, 1)
+theme_override_font_sizes/font_size = 20
+text = "Construction Phase — build your function (60s)"
+
+[node name="ConstructionCountdown" type="Label" parent="Shell/Main/Center/ConstructionPanel/ConstructionInner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.651, 0.208, 0.165, 1)
+theme_override_font_sizes/font_size = 16
+text = "60s"
+
+[node name="ConstructionEmpty" type="Label" parent="Shell/Main/Center/ConstructionPanel/ConstructionInner"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+text = "Waiting for boards..."
+
+[node name="BoardListVBox" type="VBoxContainer" parent="Shell/Main/Center/ConstructionPanel/ConstructionInner"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MatchStatus" type="Label" parent="Shell/Main/Center"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+autowrap_mode = 3
+clip_text = true
+text = ""
+
+[node name="ErrorModal" type="Panel" parent="Shell/Main/Center"]
+visible = false
+z_index = 20
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_styles/panel = SubResource("sb_error")
+
+[node name="ErrorLabel" type="Label" parent="Shell/Main/Center/ErrorModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 8.0
+offset_right = -12.0
+offset_bottom = -8.0
+theme_override_colors/font_color = Color(0.91, 0.69, 0.655, 1)
+autowrap_mode = 3
+
+[node name="ErrorDismissTimer" type="Timer" parent="Shell/Main/Center/ErrorModal"]
+wait_time = 3.0
+one_shot = true
+
+[node name="ColAct" type="VBoxContainer" parent="Shell/Main"]
+custom_minimum_size = Vector2(252, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 3
+clip_contents = true
+theme_override_constants/separation = 12
+
+[node name="ActPad" type="Control" parent="Shell/Main/ColAct"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FeedTitle" type="Label" parent="Shell/Main/ColAct"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = "TABLE LOG"
+horizontal_alignment = 1
+
+[node name="EventFeed" type="PanelContainer" parent="Shell/Main/ColAct"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_panel")
+
+[node name="EventFeedLabel" type="Label" parent="Shell/Main/ColAct/EventFeed"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[node name="Fuse" type="PanelContainer" parent="Shell/Main/ColAct"]
+layout_mode = 2
+size_flags_vertical = 10
+theme_override_styles/panel = SubResource("sb_fuse")
+
+[node name="FuseCol" type="VBoxContainer" parent="Shell/Main/ColAct/Fuse"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FuseLabel" type="Label" parent="Shell/Main/ColAct/Fuse/FuseCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.851, 0.459, 0.416, 1)
+theme_override_font_sizes/font_size = 9
+text = "SHOWDOWN FUSE"
+
+[node name="FuseText" type="Label" parent="Shell/Main/ColAct/Fuse/FuseCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.655, 0.62, 1)
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+text = "0 turns without an evaluation. At 5, everyone evaluates at once."
+
+[node name="Bars" type="HBoxContainer" parent="Shell/Main/ColAct/Fuse/FuseCol"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="B0" type="ColorRect" parent="Shell/Main/ColAct/Fuse/FuseCol/Bars"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="B1" type="ColorRect" parent="Shell/Main/ColAct/Fuse/FuseCol/Bars"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="B2" type="ColorRect" parent="Shell/Main/ColAct/Fuse/FuseCol/Bars"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="B3" type="ColorRect" parent="Shell/Main/ColAct/Fuse/FuseCol/Bars"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="B4" type="ColorRect" parent="Shell/Main/ColAct/Fuse/FuseCol/Bars"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.216, 0.192, 0.165, 1)
+
+[node name="RailBar" type="Control" parent="Shell"]
+custom_minimum_size = Vector2(0, 208)
+clip_contents = false
+layout_mode = 2
+
+[node name="RailFill" type="Panel" parent="Shell/RailBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_panel")
+
+[node name="LocalPanel" parent="Shell/RailBar" instance=ExtResource("1_panel")]
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -188.0
+offset_right = 196.0
+offset_bottom = -16.0
+
+[node name="HpDelta" type="Label" parent="Shell/RailBar/LocalPanel/Card/CardInner/Hero/HPLabel"]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="DeckButtons" type="VBoxContainer" parent="Shell/RailBar"]
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 206.0
+offset_top = -176.0
+offset_right = 394.0
+offset_bottom = -16.0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="DrawButtonRow" type="HBoxContainer" parent="Shell/RailBar/DeckButtons"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="DrawFCCButton" type="Button" parent="Shell/RailBar/DeckButtons/DrawButtonRow"]
+custom_minimum_size = Vector2(58, 90)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.263, 0.388, 0.427, 1)
+theme_override_colors/font_disabled_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("sb_paper")
+theme_override_styles/hover = SubResource("sb_paper")
+theme_override_styles/pressed = SubResource("sb_paper")
+theme_override_styles/disabled = SubResource("sb_paper")
+theme_override_styles/focus = SubResource("sb_paper")
+text = "ƒ
+FCC"
+
+[node name="DrawNumberButton" type="Button" parent="Shell/RailBar/DeckButtons/DrawButtonRow"]
+custom_minimum_size = Vector2(58, 90)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541, 0.392, 0.157, 1)
+theme_override_colors/font_disabled_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("sb_paper")
+theme_override_styles/hover = SubResource("sb_paper")
+theme_override_styles/pressed = SubResource("sb_paper")
+theme_override_styles/disabled = SubResource("sb_paper")
+theme_override_styles/focus = SubResource("sb_paper")
+text = "n
+NUM"
+
+[node name="DrawActionButton" type="Button" parent="Shell/RailBar/DeckButtons/DrawButtonRow"]
+custom_minimum_size = Vector2(58, 90)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.651, 0.208, 0.165, 1)
+theme_override_colors/font_disabled_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("sb_paper")
+theme_override_styles/hover = SubResource("sb_paper")
+theme_override_styles/pressed = SubResource("sb_paper")
+theme_override_styles/disabled = SubResource("sb_paper")
+theme_override_styles/focus = SubResource("sb_paper")
+text = "§
+ACT"
+
+[node name="DrawMetaRow" type="HBoxContainer" parent="Shell/RailBar/DeckButtons"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="DeckCountLabel" type="Label" parent="Shell/RailBar/DeckButtons/DrawMetaRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+text = "0 · 0 · 0"
+vertical_alignment = 1
+
+[node name="DrawCountdown" type="Label" parent="Shell/RailBar/DeckButtons/DrawMetaRow"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.827, 0.627, 0.29, 1)
+theme_override_font_sizes/font_size = 11
+vertical_alignment = 1
+
+[node name="DrawHint" type="Label" parent="Shell/RailBar/DeckButtons/DrawMetaRow"]
+visible = false
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+autowrap_mode = 3
+clip_text = true
+vertical_alignment = 1
+
+[node name="HandVBox" type="Control" parent="Shell/RailBar"]
+z_index = 5
+clip_contents = false
+layout_mode = 1
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 400.0
+offset_top = -214.0
+offset_right = -228.0
+offset_bottom = -14.0
+grow_horizontal = 2
+script = ExtResource("4_fan")
+
+[node name="Cmds" type="VBoxContainer" parent="Shell/RailBar"]
+z_index = 6
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -216.0
+offset_top = -190.0
+offset_right = -16.0
+offset_bottom = -16.0
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Econ" type="HBoxContainer" parent="Shell/RailBar/Cmds"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 2
+
+[node name="Acts" type="HBoxContainer" parent="Shell/RailBar/Cmds/Econ"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="P1" type="ColorRect" parent="Shell/RailBar/Cmds/Econ/Acts"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.827, 0.627, 0.29, 1)
+
+[node name="P2" type="ColorRect" parent="Shell/RailBar/Cmds/Econ/Acts"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.827, 0.627, 0.29, 1)
+
+[node name="ActsL" type="Label" parent="Shell/RailBar/Cmds/Econ/Acts"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = "ACTS"
+
+[node name="Atk" type="HBoxContainer" parent="Shell/RailBar/Cmds/Econ"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PA" type="ColorRect" parent="Shell/RailBar/Cmds/Econ/Atk"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.761, 0.282, 0.227, 1)
+
+[node name="AtkL" type="Label" parent="Shell/RailBar/Cmds/Econ/Atk"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 10
+text = "ATK"
+
+[node name="ActionButtons" type="HBoxContainer" parent="Shell/RailBar/Cmds"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="ActionColumn" type="VBoxContainer" parent="Shell/RailBar/Cmds/ActionButtons"]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="EvaluateButton" type="Button" parent="Shell/RailBar/Cmds/ActionButtons/ActionColumn"]
+custom_minimum_size = Vector2(196, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.102, 0.071, 0.024, 1)
+theme_override_colors/font_disabled_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("sb_brass")
+theme_override_styles/hover = SubResource("sb_brass_hover")
+theme_override_styles/pressed = SubResource("sb_brass")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_brass")
+text = "EVALUATE"
+
+[node name="EndTurnButton" type="Button" parent="Shell/RailBar/Cmds/ActionButtons/ActionColumn"]
+custom_minimum_size = Vector2(196, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_colors/font_disabled_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "END TURN"
+
+[node name="PlayCountdown" type="Label" parent="Shell/RailBar/Cmds/ActionButtons/ActionColumn"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="AnchorSlot" type="PanelContainer" parent="Shell/RailBar/Cmds/ActionButtons"]
+visible = false
+custom_minimum_size = Vector2(96, 136)
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_styles/panel = SubResource("sb_anchor")
+
+[node name="AnchorSlotLabel" type="Label" parent="Shell/RailBar/Cmds/ActionButtons/AnchorSlot"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.329, 0.251, 0.435, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Pin"
+
+[node name="DefenseDim" type="ColorRect" parent="."]
+z_index = 18
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.047, 0.039, 0.027, 0)
+
+[node name="DefenseCenter" type="CenterContainer" parent="."]
+visible = false
+z_index = 90
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+
+[node name="DefenseBanner" type="PanelContainer" parent="DefenseCenter"]
+custom_minimum_size = Vector2(620, 180)
+layout_mode = 2
+theme_override_styles/panel = SubResource("sb_defense")
+
+[node name="DefenseCol" type="VBoxContainer" parent="DefenseCenter/DefenseBanner"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="DefTag" type="Label" parent="DefenseCenter/DefenseBanner/DefenseCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.651, 0.208, 0.165, 1)
+theme_override_font_sizes/font_size = 10
+text = "DEFENSE PHASE · 15S"
+horizontal_alignment = 1
+
+[node name="DefenseRow" type="HBoxContainer" parent="DefenseCenter/DefenseBanner/DefenseCol"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="DefenseLabel" type="Label" parent="DefenseCenter/DefenseBanner/DefenseCol/DefenseRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.133, 0.114, 0.086, 1)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+vertical_alignment = 1
+text = ""
+
+[node name="NegateButton" type="Button" parent="DefenseCenter/DefenseBanner/DefenseCol/DefenseRow"]
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.969, 0.937, 0.878, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("sb_red")
+theme_override_styles/hover = SubResource("sb_red")
+theme_override_styles/pressed = SubResource("sb_red")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_red")
+text = "BLOCK"
+
+[node name="DefensePassButton" type="Button" parent="DefenseCenter/DefenseBanner/DefenseCol/DefenseRow"]
+custom_minimum_size = Vector2(130, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("sb_line")
+theme_override_styles/hover = SubResource("sb_line")
+theme_override_styles/pressed = SubResource("sb_line")
+theme_override_styles/disabled = SubResource("sb_disabled")
+theme_override_styles/focus = SubResource("sb_line")
+text = "TAKE THE HIT"
+
+[node name="CardInspector" type="PanelContainer" parent="."]
+visible = false
+z_index = 16
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -190.0
+offset_top = -190.0
+offset_right = 190.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_paper")
+
+[node name="InspectorBox" type="VBoxContainer" parent="CardInspector"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="InspectorSigil" type="Label" parent="CardInspector/InspectorBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.651, 0.208, 0.165, 1)
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 1
+text = "?"
+
+[node name="InspectorName" type="Label" parent="CardInspector/InspectorBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.133, 0.114, 0.086, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+text = "Card"
+
+[node name="InspectorMeta" type="Label" parent="CardInspector/InspectorBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.502, 0.443, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+text = "type"
+
+[node name="InspectorEffect" type="Label" parent="CardInspector/InspectorBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+text = "effect"
+
+[node name="InspectorHint" type="Label" parent="CardInspector/InspectorBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.663, 0.478, 0.173, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "hint"
+
+[node name="WaitingCenter" type="CenterContainer" parent="."]
+visible = false
+z_index = 15
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WaitingPanel" type="PanelContainer" parent="WaitingCenter"]
+custom_minimum_size = Vector2(520, 280)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_paper")
+
+[node name="WaitingBox" type="VBoxContainer" parent="WaitingCenter/WaitingPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="WaitingTitle" type="Label" parent="WaitingCenter/WaitingPanel/WaitingBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.133, 0.114, 0.086, 1)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+text = "Waiting for opponent"
+
+[node name="WaitingSubtitle" type="Label" parent="WaitingCenter/WaitingPanel/WaitingBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "You are seated. The match table will appear when another player joins."
+
+[node name="WaitingRoom" type="Label" parent="WaitingCenter/WaitingPanel/WaitingBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.663, 0.478, 0.173, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text = "Room"
+
+[node name="WaitingPlayer" type="Label" parent="WaitingCenter/WaitingPanel/WaitingBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+text = "Seat"
+
+[node name="WaitingTip" type="Label" parent="WaitingCenter/WaitingPanel/WaitingBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.502, 0.443, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "First objective: build a function, draw Evaluate, pin an Anchor, then score the board."

@@ -1,10 +1,9 @@
-## Game — main scene controller (T18/T19/T20 wiring).
+## Game — host for the lobby screen and the match table.
 ##
-## Wires the EXISTING UI (game.tscn: two PlayerPanel instances, HandVBox,
-## DeckButtons, ActionButtons, PhaseTurnRow, ErrorModal) to the EXISTING
-## autoloads/scripts (ConnectionManager, GameModel, PlayerPanel.gd,
-## CardButton.gd). This script does not alter PlayerPanel.tscn structure,
-## rename any existing node, or introduce an alternate UI layout.
+## Wires Lobby.tscn and Table.tscn to the autoloads (ConnectionManager,
+## GameModel). Widgets live in those scenes. Clicks still leave through
+## ConnectionManager.send_intent. This script does not rename PlayerPanel
+## nodes or invent a second snapshot store.
 ##
 ## Render rule: every `.text` / `.visible` / `.disabled` value here is
 ## derived from GameModel.state (itself populated only by
@@ -13,55 +12,104 @@
 
 extends Node2D
 
-@onready var connect_row: HBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow
-@onready var ip_line_edit: LineEdit = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow/IpLineEdit
-@onready var connect_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow/ConnectButton
-@onready var status_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow/StatusLabel
+@onready var lobby: Control = $CanvasLayer/Lobby
+@onready var table: Control = $CanvasLayer/Table
+@onready var _playmat: ColorRect = $CanvasLayer/Background
 
-@onready var phase_turn_row: HBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/PhaseTurnRow
-@onready var turn_phase_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/PhaseTurnRow/TurnPhaseLabel
-@onready var turn_owner_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/PhaseTurnRow/TurnOwnerLabel
+@onready var ip_line_edit: LineEdit = $CanvasLayer/Lobby/Margin/Column/ServerRow/IpLineEdit
+@onready var connect_button: Button = $CanvasLayer/Lobby/Margin/Column/ButtonRow/ConnectButton
+@onready var status_label: Label = $CanvasLayer/Lobby/Margin/Column/StatusLabel
 
-@onready var construction_panel: PanelContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel
-@onready var construction_countdown: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner/ConstructionCountdown
-@onready var construction_empty: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner/ConstructionEmpty
-@onready var board_list_vbox: VBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner/BoardListVBox
+@onready var turn_phase_label: Label = $CanvasLayer/Table/Shell/TopBar/TurnPhaseLabel
+@onready var turn_owner_label: Label = $CanvasLayer/Table/Shell/TopBar/TurnOwnerLabel
+
+@onready var construction_panel: PanelContainer = $CanvasLayer/Table/Shell/Main/Center/ConstructionPanel
+@onready var construction_countdown: Label = $CanvasLayer/Table/Shell/Main/Center/ConstructionPanel/ConstructionInner/ConstructionCountdown
+@onready var construction_empty: Label = $CanvasLayer/Table/Shell/Main/Center/ConstructionPanel/ConstructionInner/ConstructionEmpty
+@onready var board_list_vbox: VBoxContainer = $CanvasLayer/Table/Shell/Main/Center/ConstructionPanel/ConstructionInner/BoardListVBox
 
 @onready var game_over_overlay: ColorRect = $CanvasLayer/GameOverOverlay
 @onready var game_over_result: Label = $CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox/GameOverResult
 @onready var game_over_detail: Label = $CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox/GameOverDetail
 @onready var game_over_vbox: VBoxContainer = $CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox
 
-@onready var opponent_panel: PlayerPanel = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/OpponentPanel
-@onready var local_panel: PlayerPanel = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/LocalPanel
+@onready var opponent_panel: PlayerPanel = $CanvasLayer/Table/Shell/Main/ColOpp/OpponentPanel
+@onready var local_panel: PlayerPanel = $CanvasLayer/Table/Shell/RailBar/LocalPanel
 
-@onready var hand_vbox: HBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/HandVBox
+@onready var hand_vbox: Control = $CanvasLayer/Table/Shell/RailBar/HandVBox
 
-@onready var draw_fcc_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawFCCButton
-@onready var draw_number_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawNumberButton
-@onready var draw_action_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawActionButton
-@onready var deck_count_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DeckCountLabel
-@onready var deck_buttons: HBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons
+@onready var draw_fcc_button: Button = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawButtonRow/DrawFCCButton
+@onready var draw_number_button: Button = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawButtonRow/DrawNumberButton
+@onready var draw_action_button: Button = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawButtonRow/DrawActionButton
+@onready var deck_count_label: Label = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawMetaRow/DeckCountLabel
+@onready var deck_buttons: VBoxContainer = $CanvasLayer/Table/Shell/RailBar/DeckButtons
 
-@onready var end_turn_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EndTurnButton
-@onready var evaluate_button: Button = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EvaluateButton
+@onready var action_buttons: HBoxContainer = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons
+@onready var end_turn_button: Button = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons/ActionColumn/EndTurnButton
+@onready var evaluate_button: Button = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons/ActionColumn/EvaluateButton
 
-@onready var error_modal: Panel = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal
-@onready var error_label: Label = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal/ErrorLabel
-@onready var error_dismiss_timer: Timer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal/ErrorDismissTimer
+@onready var error_modal: Panel = $CanvasLayer/Table/Shell/Main/Center/ErrorModal
+@onready var error_label: Label = $CanvasLayer/Table/Shell/Main/Center/ErrorModal/ErrorLabel
+@onready var error_dismiss_timer: Timer = $CanvasLayer/Table/Shell/Main/Center/ErrorModal/ErrorDismissTimer
 
-@onready var main_vbox: VBoxContainer = $CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer
+@onready var _room_line_edit: LineEdit = $CanvasLayer/Lobby/Margin/Column/IdentityRow/RoomLineEdit
+@onready var _name_line_edit: LineEdit = $CanvasLayer/Lobby/Margin/Column/IdentityRow/NameLineEdit
+@onready var _mode_option_button: OptionButton = $CanvasLayer/Lobby/Margin/Column/IdentityRow/ModeOption
+@onready var _refresh_rooms_button: Button = $CanvasLayer/Lobby/Margin/Column/ButtonRow/RefreshRoomsButton
+@onready var _leave_button: Button = $CanvasLayer/Table/Shell/TopBar/LeaveButton
+@onready var _rooms_vbox: VBoxContainer = $CanvasLayer/Lobby/Margin/Column/RoomsVBox
+@onready var _stats_label: Label = $CanvasLayer/Lobby/Margin/Column/StatsLabel
+@onready var _table_status: Label = $CanvasLayer/Table/Shell/TopBar/TableStatus
+@onready var _mode_badge_label: Label = $CanvasLayer/Table/Shell/TopBar/ModeBadge
+var _turn_hint_label: RichTextLabel
+@onready var _match_status_label: Label = $CanvasLayer/Table/Shell/Main/Center/MatchStatus
+@onready var _defense_center: CenterContainer = $CanvasLayer/Table/DefenseCenter
+@onready var _defense_dim: ColorRect = $CanvasLayer/Table/DefenseDim
+@onready var _defense_banner: PanelContainer = $CanvasLayer/Table/DefenseCenter/DefenseBanner
+@onready var _defense_label: Label = $CanvasLayer/Table/DefenseCenter/DefenseBanner/DefenseCol/DefenseRow/DefenseLabel
+@onready var _defense_pass_button: Button = $CanvasLayer/Table/DefenseCenter/DefenseBanner/DefenseCol/DefenseRow/DefensePassButton
+@onready var _negate_button: Button = $CanvasLayer/Table/DefenseCenter/DefenseBanner/DefenseCol/DefenseRow/NegateButton
+@onready var _event_feed: PanelContainer = $CanvasLayer/Table/Shell/Main/ColAct/EventFeed
+@onready var _event_feed_label: Label = $CanvasLayer/Table/Shell/Main/ColAct/EventFeed/EventFeedLabel
+@onready var _card_inspector: PanelContainer = $CanvasLayer/Table/CardInspector
+@onready var _inspector_sigil: Label = $CanvasLayer/Table/CardInspector/InspectorBox/InspectorSigil
+@onready var _inspector_name: Label = $CanvasLayer/Table/CardInspector/InspectorBox/InspectorName
+@onready var _inspector_meta: Label = $CanvasLayer/Table/CardInspector/InspectorBox/InspectorMeta
+@onready var _inspector_effect: Label = $CanvasLayer/Table/CardInspector/InspectorBox/InspectorEffect
+@onready var _inspector_hint: Label = $CanvasLayer/Table/CardInspector/InspectorBox/InspectorHint
+@onready var _hand_rail: ColorRect = $CanvasLayer/Table/ChromeRail
+@onready var _waiting_center: CenterContainer = $CanvasLayer/Table/WaitingCenter
+@onready var _waiting_room_label: Label = $CanvasLayer/Table/WaitingCenter/WaitingPanel/WaitingBox/WaitingRoom
+@onready var _waiting_player_label: Label = $CanvasLayer/Table/WaitingCenter/WaitingPanel/WaitingBox/WaitingPlayer
+@onready var _window_button: Button = $CanvasLayer/Table/Shell/TopBar/WindowButton
+@onready var _anchor_slot: PanelContainer = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons/AnchorSlot
+@onready var _anchor_slot_label: Label = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons/AnchorSlot/AnchorSlotLabel
+@onready var _quiet_clock: ProgressBar = $CanvasLayer/Table/Shell/TopBar/QuietClock
+@onready var _quiet_clock_label: Label = $CanvasLayer/Table/Shell/TopBar/QuietClockLabel
+@onready var _pick_cancel: Button = $CanvasLayer/Table/Shell/TopBar/PickCancel
+@onready var _target_bar: PanelContainer = $CanvasLayer/Table/Shell/Main/Center/TargetBar
+@onready var _target_label: Label = $CanvasLayer/Table/Shell/Main/Center/TargetBar/TargetRow/TargetLabel
+@onready var _target_options: HBoxContainer = $CanvasLayer/Table/Shell/Main/Center/TargetBar/TargetRow/TargetOptions
+@onready var _target_cancel: Button = $CanvasLayer/Table/Shell/Main/Center/TargetBar/TargetRow/TargetCancel
+@onready var _draw_countdown_label: Label = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawMetaRow/DrawCountdown
+@onready var _draw_hint_label: Label = $CanvasLayer/Table/Shell/RailBar/DeckButtons/DrawMetaRow/DrawHint
+@onready var _play_countdown_label: Label = $CanvasLayer/Table/Shell/RailBar/Cmds/ActionButtons/ActionColumn/PlayCountdown
+@onready var _isolation_badge_local: Label = $CanvasLayer/Table/Shell/RailBar/LocalPanel/Card/CardInner/Hero/IsolationBadge
+@onready var _isolation_badge_opponent: Label = $CanvasLayer/Table/Shell/Main/ColOpp/OpponentPanel/Card/CardInner/Hero/IsolationBadge
+var _hp_delta_local: Label
+var _hp_delta_opponent: Label
+@onready var _rematch_button: Button = $CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox/RematchButton
 
 const CardButtonScript = preload("res://scripts/CardButton.gd")
 
 ## Friendly display text for each server phase string. Keys are the exact
 ## lowercase phase strings emitted by the server FSM.
 const PHASE_LABELS: Dictionary = {
-	"waiting": "Waiting for opponent...",
-	"construction": "Construction (build your function)",
-	"draw": "Draw Phase",
-	"play": "Play Phase",
-	"defense": "Defense Phase",
+	"waiting": "Waiting",
+	"construction": "Construction",
+	"draw": "Draw",
+	"play": "Play",
+	"defense": "Defense",
 	"resolution": "Resolution",
 	"gameOver": "Game Over",
 }
@@ -92,6 +140,7 @@ const WIN_REASON_LABELS: Dictionary = {
 	"singular_board": "Board destroyed",
 	"undefined_integral_loss": "Undefined evaluation",
 	"abandoned": "Game abandoned",
+	"stalled": "Stalled draw",
 }
 
 ## Mode picker entries in OptionButton order — display label ↔ wire
@@ -110,13 +159,27 @@ const MODE_LABELS: Dictionary = {
 	"classic_clash": "Classic Clash",
 }
 
-## Base captions for the three draw buttons — the armed deck gets a " ·1"
-## suffix so a split-draw selection is visible before the second click.
+## Base captions for the three draw buttons. First click arms a deck; the
+## second click sends draw_cards totaling 2. Armed-state captions are
+## rebuilt in _update_draw_button_labels so the first click is not silent.
 const DECK_BUTTON_BASE_TEXT: Dictionary = {
-	"fcc": "Draw FCC",
-	"number": "Draw Number",
-	"action": "Draw Action",
+	"fcc": "ƒ\nFCC",
+	"number": "n\nNUM",
+	"action": "§\nACT",
 }
+
+const FEED_MAX_LINES: int = 5
+const DECK_DISPLAY_NAME: Dictionary = {
+	"fcc": "FCC",
+	"number": "Number",
+	"action": "Action",
+}
+
+## One line under the phase name before the match starts.
+const FIRST_MATCH_HINT: String = "Build x + y, draw Evaluate from the action deck, pin an Anchor, then press Evaluate. Drag cards onto the board."
+
+const SEAT_TEAL: Color = Color(0.18, 0.66, 0.6)
+const SEAT_RUST: Color = Color(0.78, 0.4, 0.26)
 
 ## Shared palette tokens reused by the dynamically-built construction rows.
 const MATH_GREEN: Color = Color(0, 1, 0.533)
@@ -151,78 +214,27 @@ var _local_role: String = ""
 ## draws 2 from it; a click on a different deck splits 1+1. Cleared after
 ## the draw_cards intent is sent and on every phase change.
 var _armed_deck: String = ""
+## Card staged in the paper tray. Confirm calls _stage_confirm. The server
+## still owns the rules — the tray only delays the existing intent.
+var _staged_card_id := ""
+var _stage_confirm := Callable()
+var _pending_force_eval := false
 
 ## Phase seen by the previous state_changed. Snapshots stream every 100ms,
 ## so _armed_deck must reset on phase changes only — not per snapshot.
 var _last_phase: String = ""
+var _waiting_shown := false
 
-## Defense banner nodes, built once in _ready (code-built like the
-## construction rows — keeps game.tscn untouched).
-var _defense_banner: PanelContainer
-var _defense_label: Label
-var _defense_pass_button: Button
-
-## Room-name field on the connect row, code-built in _ready like the defense
-## banner (keeps game.tscn untouched). The bridge routes join_room by it —
-## each name is an isolated 2P game, blank falls back to "nerdiclash".
-var _room_line_edit: LineEdit
-
-## Room directory UI, code-built in _ready (same convention): a Refresh
-## button on the connect row and a list directly under ConnectRow. The
-## bridge's list_rooms is pull-only, so Refresh re-asks; a row click fills
-## the room field — joining stays the Connect button's job.
-var _refresh_rooms_button: Button
-var _rooms_vbox: VBoxContainer
-
-## Display-name field + persistent-stats line (wave-20/22). The name rides
-## join_room.displayName as the display surface; the durable stats key is
-## the per-install identity (user://identity.cfg) that ConnectionManager
-## sends on every join + stats pull — a name edit no longer forfeits your
-## record. The stats label sits under the room list and is refreshed on
-## every lobby pull.
-var _name_line_edit: LineEdit
-var _stats_label: Label
-
-## Leave button on the connect row, code-built like the room browser.
-## Visible only while seated — leave_room unseats us but keeps the socket,
-## so leaving returns to this lobby row without a reconnect (wave-12 T2).
-var _leave_button: Button
-
-## Mode picker on the connect row and the HUD mode badge on the phase row —
-## both code-built in _ready (same convention as the room field; wave-13
-## M3). The picker's choice rides join_room.mode; the badge reads the
-## snapshot's root `mode`, so it always shows the room's actual mode.
-var _mode_option_button: OptionButton
-var _mode_badge_label: Label
-
-## Isolation countdown badges — one code-built Label per PlayerPanel's
-## CardInner (same overlay convention; PlayerPanel.tscn untouched). The
-## snapshot root's variable_isolation_timers is a {sessionId: turnsLeft}
-## map, public to both seats; a player appears in it only while their
-## countdown runs, and the server deletes the entry when the net breaks
-## (wave-13 M5 — the Variable Isolation kill window needs a visible
-## countdown on the affected player).
-var _isolation_badge_local: Label
-var _isolation_badge_opponent: Label
-
-## HP delta floaters — one code-built Label per panel, parented to the
-## panel's HPLabel itself so the CardInner VBox layout never shifts when a
-## "+1.0"/"-2.0" appears (same overlay convention as the isolation badges;
-## PlayerPanel.tscn untouched). _prev_hp10_* tracks the last rendered value
-## per panel — null until a populated player first renders, so the first
-## snapshot never flashes a delta.
-var _hp_delta_local: Label
-var _hp_delta_opponent: Label
+## Lobby, banners, feed, and badges live in game.tscn. _prev_hp10_* tracks
+## the last rendered HP per panel — null until a populated player first
+## renders, so the first snapshot never flashes a delta. Isolation timers
+## are {sessionId: turnsLeft} on the snapshot root.
 var _hp_delta_tweens: Dictionary = {}  # Label -> Tween (active fade)
 var _prev_hp10_local: Variant = null
 var _prev_hp10_opponent: Variant = null
 
-## Draw-step countdown on the DeckButtons row, code-built in _ready (same
-## convention as the defense banner — game.tscn untouched). Wave-15: the
-## server stamps a 15s turnDeadline on draw and auto-draws for an absent
-## player; the label shows only while that deadline is armed (it stays 0 on
-## a pre-deadline server, so this is invisible there).
-var _draw_countdown_label: Label
+## Last-N match events (plays, draws, evals). Errors stay on ErrorModal.
+var _feed_lines: Array[String] = []
 
 ## Active phase-flash tween on TurnPhaseLabel (see PHASE_FLASH_* above).
 var _phase_flash_tween: Tween = null
@@ -235,16 +247,18 @@ var _phase_flash_tween: Tween = null
 ## instead of a bare "Connected".
 var _reconnect_pending: bool = false
 
-## Rematch button, code-built into the scene's GameOverVBox in _ready (same
-## convention as the defense banner — game.tscn untouched). Rematch votes
-## ride the game_event stream, not snapshots, so the opponent's vote is
-## tracked as a flag set by ConnectionManager.rematch_offered; both flags
-## reset when the phase leaves gameOver (a completed vote resets the room).
-var _rematch_button: Button
+## Rematch votes ride the game_event stream, not snapshots, so the
+## opponent's vote is a flag set by ConnectionManager.rematch_offered.
+## Both flags reset when the phase leaves gameOver.
 var _rematch_voted: bool = false
 var _opponent_wants_rematch: bool = false
 ## Edge-gate for the game-over sting (the overlay re-renders every snapshot).
 var _game_over_stung: bool = false
+## Set when a stalling force-eval event arrives. The snapshot that follows
+## may already have reset the quiet counter, so the overlay cannot read the
+## cause from state. Cleared once a later turn starts, or on a new match.
+var _stalling_showdown: bool = false
+var _stalling_turn: int = -1
 
 ## boardIds whose Build button was pressed and is awaiting a server state
 ## update. Cleared on every state_changed (send_intent is fire-and-forget;
@@ -253,17 +267,13 @@ var _game_over_stung: bool = false
 var _pending_build_board_ids: Dictionary = {}
 
 ## Targeting bar — a mode-agnostic multi-step pick (board(s), then
-## variable) code-built just above HandVBox, same convention as the
-## defense banner. Two flows share it:
+## variable). The nodes live in game.tscn. Two flows share it:
 ##  * "vi_strike" (variable_isolation mode only): derivative/limit may
 ##    strike an OPPONENT board (server modes.ts offensiveTargeting
 ##    overlay) — one board pick over every active board on the table,
 ##    then `variable` picks the surviving variable.
 ##  * "composition" (any mode): two board picks over OUR OWN active
 ##    boards — outer first, then inner — then the outer board's variable.
-var _target_bar: PanelContainer
-var _target_label: Label
-var _target_options: HBoxContainer
 ## Pick-in-flight state: the flow ("", "vi_strike", or "composition"), the
 ## clicked card, its cardType (feeds the label's keep/strip wording), the
 ## picked board candidates (_target_outer is the VI strike target / the
@@ -277,6 +287,31 @@ var _target_outer: Dictionary = {}
 var _target_inner: Dictionary = {}
 var _target_pick_sig: String = ""
 
+## Deck whose second click just asked for cards. New hand faces fly from it.
+var _fly_deck: String = ""
+## card id -> deck name, filled from draw_cards so a split draw leaves each pile.
+var _fly_from: Dictionary = {}
+## Board an attack named, shaken when the hit actually lands.
+var _pending_hit_board := ""
+## Showdown opened on force_eval; settled when the next snapshot names the result.
+var _showdown: Dictionary = {}
+## VI stalling soft-wipe: erase papers whose expression the server just blanked.
+var _soft_wipe := false
+## "REBUILT" while the next play-phase snapshot should float that word.
+var _build_word := ""
+## Rising edge of artifactTheoremActive. The ward command emits no event.
+var _ward_seen_local := false
+var _ward_seen_opp := false
+var _ward_ready := false
+## True after the first hand render, so the opening Anchors do not fly in.
+var _hand_primed: bool = false
+var _defense_dim_on: bool = false
+var _dim_tween: Tween = null
+var _defense_pop: Tween = null
+var _inspector_card_id: String = ""
+## Last opponent play_card name, used as the defense sheet "Incoming: X".
+var _incoming_attack_name: String = ""
+
 
 func _ready() -> void:
 	ConnectionManager.connect("connected", Callable(self, "_on_connected"))
@@ -288,137 +323,116 @@ func _ready() -> void:
 	ConnectionManager.connect("room_left", Callable(self, "_on_room_left"))
 	ConnectionManager.connect("auto_drawn", Callable(self, "_on_auto_drawn"))
 	ConnectionManager.connect("match_event", Callable(self, "_on_match_event"))
-	_build_defense_banner()
-	_build_room_field()
-	_build_stats_row()
-	_build_room_browser()
-	_build_leave_button()
-	_build_mode_picker()
-	## Runs after the index-pinning builders (Refresh@3, Leave@4, Mode@2) —
-	## inserting the name field at index 1 shifts them all one right, which
-	## is exactly where it belongs (ip, name, room, mode, connect, …).
-	_build_name_field()
-	_build_mode_badge()
-	_build_isolation_badges()
-	_build_hp_delta_labels()
-	_build_rematch_button()
-	_build_draw_countdown()
-	_build_target_bar()
+	connect_button.pressed.connect(_on_connect_button_pressed)
+	_refresh_rooms_button.pressed.connect(_on_refresh_rooms_pressed)
+	_leave_button.pressed.connect(_on_leave_pressed)
+	_window_button.pressed.connect(_toggle_fullscreen)
+	_defense_pass_button.pressed.connect(_on_defense_pass_pressed)
+	_negate_button.pressed.connect(_on_defense_negate_pressed)
+	_target_cancel.pressed.connect(_cancel_target_flow)
+	_pick_cancel.pressed.connect(_cancel_target_flow)
+	local_panel.plate_submitted.connect(_on_plate_submitted)
+	if table.has_signal("construction_submitted"):
+		table.construction_submitted.connect(_on_plate_submitted)
+	if table.has_signal("defense_card_picked"):
+		table.defense_card_picked.connect(_on_defense_card_picked)
+	if table.has_signal("tray_confirmed"):
+		table.tray_confirmed.connect(_on_tray_confirmed)
+	if table.has_signal("tray_cancelled"):
+		table.tray_cancelled.connect(_on_tray_cancelled)
+	if table.has_signal("anchor_chosen"):
+		table.anchor_chosen.connect(_on_anchor_chosen)
+	if table.has_signal("anchors_closed"):
+		table.anchors_closed.connect(_on_anchors_closed)
+	if table.has_signal("cinema_closed"):
+		table.cinema_closed.connect(_on_cinema_closed)
+	_bind_moved_labels()
+	local_panel.plate_picked.connect(_on_plate_picked)
+	opponent_panel.plate_picked.connect(_on_plate_picked)
+	local_panel.letter_picked.connect(_on_letter_picked)
+	opponent_panel.letter_picked.connect(_on_letter_picked)
+	_style_quiet_clock()
+	_dress_chrome()
+	_arm_drop_pads()
+	local_panel.drop_zone = "self"
+	opponent_panel.drop_zone = "opp"
+	opponent_panel.set_hero_on_right(true)
+	draw_fcc_button.pressed.connect(_on_draw_fcc_pressed)
+	draw_number_button.pressed.connect(_on_draw_number_pressed)
+	draw_action_button.pressed.connect(_on_draw_action_pressed)
+	end_turn_button.pressed.connect(_on_end_turn_pressed)
+	evaluate_button.pressed.connect(_on_evaluate_pressed)
+	_rematch_button.pressed.connect(_on_rematch_pressed)
+	error_dismiss_timer.timeout.connect(_on_error_dismiss_timeout)
+	_ensure_mode_options()
+	_room_line_edit.text = ConnectionManager.room_name
 	_render_from_model()
 
 
-## Room LineEdit between IpLineEdit and ConnectButton — a second named input
-## on the same row, matching the row's spacing conventions.
-func _build_room_field() -> void:
-	_room_line_edit = LineEdit.new()
-	_room_line_edit.text = ConnectionManager.room_name
-	_room_line_edit.placeholder_text = "room"
-	_room_line_edit.max_length = 32
-	_room_line_edit.custom_minimum_size = Vector2(120, 0)
-	connect_row.add_child(_room_line_edit)
-	connect_row.move_child(_room_line_edit, 1)
+## Lobby before a seat exists. The table stays up through a drop while the
+## seat id is still held, so a reconnect does not flash back to the form.
+func _apply_screen() -> void:
+	var seated := ConnectionManager.is_connected_to_room() or GameModel.local_session_id != ""
+	lobby.visible = not seated
+	table.visible = seated
+	if not seated:
+		_table_status.visible = false
 
 
-## Display-name field (wave-20) — index 1, between IpLineEdit and the room
-## field. Blank is fine (server falls back to sessionId); the name is the
-## display surface — stats follow the stored identity, not this field.
-func _build_name_field() -> void:
-	_name_line_edit = LineEdit.new()
-	_name_line_edit.placeholder_text = "name"
-	_name_line_edit.max_length = 24
-	_name_line_edit.custom_minimum_size = Vector2(110, 0)
-	connect_row.add_child(_name_line_edit)
-	connect_row.move_child(_name_line_edit, 1)
+## Lobby keeps the full line. The table only repeats a drop or a rejection,
+## so a match never shows the server URL.
+func _set_status(text: String) -> void:
+	status_label.text = text
+	var alert := text == "Reconnecting…" or text == "Disconnected" or text == "Connection failed" or text == "Join rejected"
+	_table_status.text = text if alert else ""
+	_table_status.visible = alert and table.visible
 
 
-## Persistent-stats line under the room list (wave-20). Built before
-## _build_room_browser so the rooms VBox lands at index connect_row+1 and
-## this label sits directly beneath it. Refreshed by _on_room_listed.
-func _build_stats_row() -> void:
-	_stats_label = Label.new()
-	_stats_label.add_theme_color_override("font_color", TEXT_DIM)
-	_stats_label.text = ""
-	main_vbox.add_child(_stats_label)
-	main_vbox.move_child(_stats_label, connect_row.get_index() + 1)
-
-
-## Refresh goes on the connect row (between ConnectButton and StatusLabel);
-## the rows themselves stack in a VBox directly under ConnectRow.
-func _build_room_browser() -> void:
-	_refresh_rooms_button = Button.new()
-	_refresh_rooms_button.text = "Refresh"
-	_refresh_rooms_button.tooltip_text = "List rooms on this server"
-	_refresh_rooms_button.pressed.connect(_on_refresh_rooms_pressed)
-	connect_row.add_child(_refresh_rooms_button)
-	connect_row.move_child(_refresh_rooms_button, 3)
-	_rooms_vbox = VBoxContainer.new()
-	main_vbox.add_child(_rooms_vbox)
-	main_vbox.move_child(_rooms_vbox, connect_row.get_index() + 1)
-
-
-## Leave sits between Refresh and StatusLabel — hidden until a seat exists
-## (see _on_connected/_on_room_left/_on_connection_error).
-func _build_leave_button() -> void:
-	_leave_button = Button.new()
-	_leave_button.text = "Leave"
-	_leave_button.tooltip_text = "Leave the room — the connection stays open"
-	_leave_button.visible = false
-	_leave_button.pressed.connect(_on_leave_pressed)
-	connect_row.add_child(_leave_button)
-	connect_row.move_child(_leave_button, 4)
-
-
-## Mode OptionButton between the room field and ConnectButton (index 2).
-## Must run after _build_room_browser/_build_leave_button — those move to
-## fixed indices 3/4, which only land right while ConnectButton still
-## sits at index 2.
-func _build_mode_picker() -> void:
-	_mode_option_button = OptionButton.new()
+## Mode OptionButton items are data (MODE_OPTIONS), not scene layout.
+func _ensure_mode_options() -> void:
+	if _mode_option_button.item_count > 0:
+		return
 	for option in MODE_OPTIONS:
 		_mode_option_button.add_item(String(option["label"]))
 		_mode_option_button.set_item_metadata(_mode_option_button.item_count - 1, option["value"])
 	_mode_option_button.selected = 0
-	_mode_option_button.tooltip_text = "Game mode — fixed for the room once created"
-	connect_row.add_child(_mode_option_button)
-	connect_row.move_child(_mode_option_button, 2)
 
 
-## Small mode readout appended to the phase row (next to the turn labels).
-## Fed by the snapshot's root `mode` — getStateSnapshot surfaces
-## config.mode flat — so a rejoined room shows its own mode, not the
-## picker's request.
-func _build_mode_badge() -> void:
-	_mode_badge_label = Label.new()
-	_mode_badge_label.add_theme_color_override("font_color", TEXT_DIM)
-	_mode_badge_label.add_theme_font_size_override("font_size", 16)
-	_mode_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_mode_badge_label.visible = false
-	phase_turn_row.add_child(_mode_badge_label)
-
-
-## Wire GameMode → display label; unknown values pass through verbatim.
+## Room LineEdit between IpLineEdit and ConnectButton — a second named input
+## on the same row, matching the row's spacing conventions.
 func _mode_label(mode: String) -> String:
 	return String(MODE_LABELS.get(mode, mode))
 
 
 ## Draw-deadline countdown appended to the DeckButtons row. _process ticks
 ## the text while draw is armed; render/phase changes only gate visibility.
-func _build_draw_countdown() -> void:
-	_draw_countdown_label = Label.new()
-	_draw_countdown_label.add_theme_color_override("font_color", TEXT_DIM)
-	_draw_countdown_label.add_theme_font_size_override("font_size", 14)
-	_draw_countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_draw_countdown_label.visible = false
-	deck_buttons.add_child(_draw_countdown_label)
+func _append_feed(line: String) -> void:
+	if line == "":
+		return
+	_feed_lines.append(line)
+	while _feed_lines.size() > FEED_MAX_LINES:
+		_feed_lines.remove_at(0)
+	_event_feed_label.text = "\n".join(_feed_lines)
+	_event_feed.visible = true
+	if table != null and table.has_method("append_log"):
+		table.append_log(line)
+
+
+func _clear_feed() -> void:
+	_feed_lines.clear()
+	_event_feed_label.text = ""
+	_event_feed.visible = true
+	if table != null and table.has_method("clear_log"):
+		table.clear_log()
 
 
 ## The server resolved an absent player's draw on the 15s deadline (wave-15
 ## auto_draw game_event). Transient hint only — snapshots carry the hand.
 func _on_auto_drawn(actor_id: String) -> void:
 	if actor_id == GameModel.local_session_id:
-		_show_error("", "Draw timed out — the server drew for you")
+		_append_feed("Draw timed out — the server drew for you")
 	else:
-		_show_error("", "Opponent's draw timed out — auto-drawn")
+		_append_feed("Opponent's draw timed out — auto-drawn")
 
 
 ## Card display name for a game_event's details dict: the server's cardName
@@ -461,34 +475,71 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			line = "%s fizzled" % what
 			if reason != "":
 				line += " (%s)" % reason
+			_toast(line)
 		"play_card":
 			Sfx.play("card_play")
 			line = "%s played %s" % [actor, card_name if card_name != "" else "a card"]
+			if not is_local and card_name != "":
+				_incoming_attack_name = card_name
+			_fx_play(is_local)
+			_play_card_motion(is_local, details)
 		"attack_resolved":
 			Sfx.play("attack")
 			var damage: float = float(details.get("damage10", 0)) / 10.0
 			line = "Attack resolved: −%.1f HP" % damage
 			if bool(details.get("artifactHalved", false)):
 				line += " · halved by ward"
+			## The slash waits for this event. The play only recorded the hit.
+			_fx_attack(damage, String(details.get("targetId", "")))
 		"eval_function":
+			var board_index := int(details.get("boardIndex", 0))
+			var scored: PlayerPanel = local_panel if is_local else opponent_panel
 			if bool(details.get("boardDestroyed", false)):
 				Sfx.play("eval_bad")
 				line = "%s evaluated — board destroyed" % actor
+				_mark_eval(scored, board_index, "ERASED", true)
+				if is_local:
+					_open_eval_cinema(details, "ERASED", "board erased", false, _eval_lines(details, "the board is erased"))
 			elif details.has("hpGain10"):
-				Sfx.play("eval")
-				line = "%s evaluated a board (+%.1f HP)" % [actor, float(details.get("hpGain10", 0)) / 10.0]
+				var gain: float = float(details.get("hpGain10", 0)) / 10.0
+				if gain == 0.0:
+					line = "%s evaluated — 0 HP. The board needs two letters." % actor
+					if scored != null:
+						scored.set_score_note(board_index, "two letters are required")
+					_mark_eval(scored, board_index, "0", true)
+					if is_local:
+						_open_eval_cinema(details, "0", "0 HP", false, _eval_lines(details, "two letters are required"))
+				else:
+					line = "%s evaluated a board (+%.1f HP)" % [actor, gain]
+					_mark_eval(scored, board_index, "+%.1f" % gain, true)
+					if is_local:
+						_open_eval_cinema(details, "+%.1f" % gain, "+%.1f HP" % gain, true, _eval_lines(details, "the board is blank again"))
 			else:
-				Sfx.play("eval")
 				line = "%s evaluated a board" % actor
 		"force_eval":
 			Sfx.play("showdown")
-			if String(details.get("trigger", "")) == "stalling":
+			var trigger := String(details.get("trigger", ""))
+			var resolution := String(details.get("resolution", ""))
+			if trigger == "stalling":
 				var counter: String = String(details.get("counter", ""))
 				line = "Stalling force-eval" + (" — %s limit reached" % counter if counter != "" else "")
+				_stalling_showdown = true
+				_stalling_turn = int(GameModel.state.get("turnIndex", -1))
+				## Global cap is a draw. VI under the cap blanks expressions.
+				## NerdiClash and Classic Clash run a real showdown.
+				if resolution == "draw":
+					if String(GameModel.state.get("phase", "")) == "gameOver":
+						_render_game_over("gameOver", GameModel.state)
+				elif _room_mode() == "variable_isolation":
+					_soft_wipe = true
+				else:
+					_open_showdown(actor_id, true)
 			else:
 				line = "%s forced a showdown" % actor
+				_open_showdown(actor_id, false)
 		"trap_triggered":
 			Sfx.play("trap_fire")
+			_fx_sparks_at(local_panel.plate_point() if is_local else opponent_panel.plate_point())
 			var countered: String = String(details.get("countered", "")).replace("_", " ")
 			line = "%s trap countered %s" % [
 				"Your" if is_local else "Opponent's",
@@ -498,14 +549,21 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			Sfx.play("trap")
 			## No card identity in details — trap contents stay private.
 			line = "%s set a trap" % actor
+			_toast("Trap armed face-down." if is_local else "Opponent set a trap.", false)
 		"play_defense":
 			Sfx.play("shield")
 			line = "%s defended" % actor
 			if card_name != "":
 				line += " with %s" % card_name
+				_toast("%s answered with %s." % [actor, card_name], false)
+			else:
+				_toast("%s answered the attack." % actor, false)
 		"build_function":
 			Sfx.play("build")
 			line = "%s built a function" % actor
+			## Construction is the opening sheet. Only a play-phase rewrite floats.
+			if String(GameModel.state.get("phase", "")) == "play":
+				_build_word = "REBUILT"
 		"draw_cards":
 			Sfx.play("draw")
 			var raw_ids: Variant = details.get("cardIds", [])
@@ -514,54 +572,21 @@ func _on_match_event(event: String, actor_id: String, details: Dictionary) -> vo
 			var deck_name: String = String(details.get("deck", ""))
 			if deck_name != "":
 				line += " (%s)" % deck_name
+			if is_local:
+				_remember_draw(details)
 		"end_turn":
 			## Your own turn end is obvious from the phase flip — only the
 			## opponent's is worth a feed line.
 			if not is_local:
 				line = "Opponent ended their turn"
+		"defense_resumed":
+			line = "Defense window resumed — you can still respond"
 	if line != "":
-		_show_error("", line)
+		_append_feed(line)
 
 
-## One "isolated: N turns left" readout per player, parked inside the
-## panel's CardInner right after TrapSlotIndicator (index 4 — above the
-## function-board slots). Hidden until a timer entry exists for that seat.
-func _build_isolation_badges() -> void:
-	_isolation_badge_local = _make_isolation_badge(local_panel)
-	_isolation_badge_opponent = _make_isolation_badge(opponent_panel)
-
-
-func _make_isolation_badge(panel: PlayerPanel) -> Label:
-	var badge := Label.new()
-	badge.add_theme_font_size_override("font_size", 13)
-	badge.add_theme_color_override("font_color", PHASE_COLORS["defense"])
-	badge.visible = false
-	var inner: VBoxContainer = panel.get_node("Card/CardInner")
-	inner.add_child(badge)
-	inner.move_child(badge, 4)
-	return badge
-
-
-## One "+1.0"/"-2.0" floater per panel, parented to its HPLabel — a Label
-## child positioned beside the HP text (see _show_hp_delta) instead of a
-## CardInner row, so the VBox layout never shifts when it appears.
-func _build_hp_delta_labels() -> void:
-	_hp_delta_local = _make_hp_delta_label(local_panel)
-	_hp_delta_opponent = _make_hp_delta_label(opponent_panel)
-
-
-func _make_hp_delta_label(panel: PlayerPanel) -> Label:
-	var hp_label: Label = panel.get_node("Card/CardInner/HPLabel")
-	var badge := Label.new()
-	badge.add_theme_font_size_override("font_size", 14)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.visible = false
-	hp_label.add_child(badge)
-	return badge
-
-
-## The picker's wire value — the selected item's metadata, defaulting to
-## the first entry (nerdiclash).
+## One "isolated: N turns left" readout per player, on the life plaque
+## under the trap line. Hidden until a timer entry exists for that seat.
 func _selected_mode() -> String:
 	var idx: int = _mode_option_button.selected
 	if idx < 0:
@@ -649,7 +674,7 @@ func _on_connect_button_pressed() -> void:
 	## A held sessionId turns the join into a seat-reclaim attempt
 	## (ConnectionManager._rejoin_attempted) — say so up front.
 	_reconnect_pending = GameModel.local_session_id != ""
-	status_label.text = "Reconnecting…" if _reconnect_pending else "Connecting..."
+	_set_status("Reconnecting…" if _reconnect_pending else "Connecting...")
 	ConnectionManager.connect_to_server(ip_line_edit.text, _name_line_edit.text, _room_line_edit.text, _selected_mode())
 
 
@@ -668,7 +693,11 @@ func _on_leave_pressed() -> void:
 func _on_room_left() -> void:
 	_local_role = ""
 	_leave_button.visible = false
-	status_label.text = "Left room — still connected"
+	_set_status("Left room — still connected")
+	_clear_feed()
+	_clear_motion()
+	if table != null and table.has_method("close_cinema"):
+		table.close_cinema()
 	_render_from_model()
 	## Still on the same socket — refresh the lobby directory in place.
 	ConnectionManager.send_list_rooms()
@@ -676,6 +705,7 @@ func _on_room_left() -> void:
 
 func _on_connected(role: String) -> void:
 	_local_role = role
+	_apply_screen()
 	_leave_button.visible = true
 	## confirmed_mode is the bridge's `joined.mode` echo — the room's
 	## authoritative mode, which may differ from the picker's request only
@@ -687,7 +717,7 @@ func _on_connected(role: String) -> void:
 	## fresh seat, so this only reads "Seat reclaimed" on a true reclaim.
 	var base: String = ("Seat reclaimed as %s" if _reconnect_pending else "Connected as %s") % role
 	_reconnect_pending = false
-	status_label.text = base if mode_text == "" else "%s — %s" % [base, mode_text]
+	_set_status(base if mode_text == "" else "%s — %s" % [base, mode_text])
 
 
 func _on_state_changed(_snapshot: Dictionary) -> void:
@@ -709,31 +739,32 @@ func _on_state_changed(_snapshot: Dictionary) -> void:
 
 func _on_connection_error(code: String, message: String) -> void:
 	if code == "ERR_CONNECT_FAILED" or code == "ERR_CONNECT":
-		status_label.text = "Connection failed"
+		_set_status("Connection failed")
 	elif code == "ERR_DISCONNECTED":
 		## With a held sessionId the ~1s auto-retry is a seat-reclaim join —
 		## only the "retrying" message actually schedules it; a second
 		## consecutive drop says "press Connect" and waits for the user.
 		if GameModel.local_session_id != "" and message.contains("retrying"):
 			_reconnect_pending = true
-			status_label.text = "Reconnecting…"
+			_set_status("Reconnecting…")
 		else:
-			status_label.text = "Disconnected"
+			_set_status("Disconnected")
 	elif code == "ROOM_FULL" or code == "SEAT_GONE":
 		## The reclaim attempt failed — a following "connected" (SEAT_GONE
 		## falls through to a fresh seat) is not a reclaim.
 		_reconnect_pending = false
-		status_label.text = "Disconnected"
+		_set_status("Disconnected")
 	elif code == "GAME_OVER":
-		status_label.text = "Game over"
+		_set_status("Game over")
 	elif code == "INVALID_PAYLOAD" or code == "MODE_MISMATCH" or code == "ALREADY_JOINED":
 		## The bridge keeps the socket open on join rejections — without a
 		## status update the label stays stuck on "Connecting..." forever.
 		if not ConnectionManager.is_connected_to_room():
-			status_label.text = "Join rejected"
+			_set_status("Join rejected")
 	## A drop/ROOM_FULL leaves us unseated — Leave only exists while the
 	## bridge still holds a seat for this socket.
 	_leave_button.visible = ConnectionManager.is_connected_to_room()
+	_apply_screen()
 	## Server rejections (INVALID_TARGET etc.) surface here too — the dumb
 	## client's only feedback channel for refused intents is the error modal.
 	_show_error(code, message)
@@ -754,20 +785,48 @@ func _on_error_dismiss_timeout() -> void:
 
 
 func _render_from_model() -> void:
+	_apply_screen()
 	var state: Dictionary = GameModel.state
 	var phase: String = String(state.get("phase", "waiting"))
-	turn_phase_label.text = "Phase: %s" % PHASE_LABELS.get(phase, phase)
+	turn_phase_label.text = String(PHASE_LABELS.get(phase, phase))
 	turn_phase_label.add_theme_color_override("font_color", PHASE_COLORS.get(phase, PHASE_DEFAULT_COLOR))
 	var turn_owner: String = String(state.get("currentTurnPlayerId", ""))
 	var is_mine: bool = turn_owner != "" and turn_owner == GameModel.local_session_id
-	turn_owner_label.text = "Turn: %s%s" % [turn_owner, " (you)" if is_mine else ""]
+	var owner_name: String = "—"
+	var seated: Dictionary = state.get("players", {}).get(turn_owner, {})
+	var display_name: String = String(seated.get("displayName", "")) if seated is Dictionary else ""
+	if display_name != "":
+		owner_name = display_name
+	elif is_mine:
+		owner_name = "You"
+	elif turn_owner != "":
+		owner_name = "Opponent"
+	if phase == "construction":
+		turn_owner_label.text = "Build: both players"
+	elif phase == "waiting" or phase == "":
+		turn_owner_label.text = ""
+	elif phase == "defense":
+		turn_owner_label.text = "Response: you" if _is_defense_target(state) else "Response: opponent"
+	elif phase == "gameOver":
+		turn_owner_label.text = "Match complete"
+	else:
+		turn_owner_label.text = "Turn: %s%s" % [owner_name, " (you)" if is_mine else ""]
 
 	var local_player: Dictionary = GameModel.local_player()
 	var opponent_player: Dictionary = GameModel.opponent_player()
+	var watch_boards := _soft_wipe or _build_word != ""
+	var before_local: Array = local_panel.board_facts() if watch_boards else []
+	var before_opp: Array = opponent_panel.board_facts() if watch_boards else []
 	local_panel.update_from_player(local_player, "You", "Your HP: ")
 	opponent_panel.update_from_player(opponent_player, "Opponent", "Opponent HP: ")
+	_layout_player_panels(local_player, opponent_player)
+	local_panel.set_frame_color(SEAT_TEAL)
+	opponent_panel.set_frame_color(SEAT_RUST)
 	_prev_hp10_local = _render_hp_delta(_hp_delta_local, local_player, _prev_hp10_local)
 	_prev_hp10_opponent = _render_hp_delta(_hp_delta_opponent, opponent_player, _prev_hp10_opponent)
+	_watch_ward(local_player, true)
+	_watch_ward(opponent_player, false)
+	_ward_ready = true
 
 	_prune_selections(local_player)
 	_render_deck_counts(local_player)
@@ -779,6 +838,27 @@ func _render_from_model() -> void:
 	_render_mode_badge(state)
 	_render_isolation_badges(state, local_player, opponent_player)
 	_update_targeting_bar(local_player)
+	_render_turn_hint(phase, is_mine, local_player)
+	_render_match_status(state, local_player, opponent_player)
+	_render_quiet_clock(phase, state)
+	_render_waiting_state(phase, local_player)
+	_sync_reading_room(phase, is_mine, local_player, opponent_player, state)
+	if watch_boards:
+		if _soft_wipe:
+			_sweep_wiped(local_panel, before_local)
+			_sweep_wiped(opponent_panel, before_opp)
+			_soft_wipe = false
+			_toast("Quiet turns wiped the open expressions.", false)
+		if _build_word != "":
+			_float_rebuilt(local_panel, before_local, _build_word)
+			_float_rebuilt(opponent_panel, before_opp, _build_word)
+			_build_word = ""
+	_settle_showdown()
+	if phase == "construction" or phase == "waiting" or phase == "":
+		_stalling_showdown = false
+	elif phase != "gameOver" and _stalling_showdown and int(state.get("turnIndex", -1)) != _stalling_turn:
+		_stalling_showdown = false
+	_retire_stage(phase, is_mine, local_player)
 
 
 ## Drops selection ids whose card has left the hand (consumed by a
@@ -862,57 +942,180 @@ func _is_defense_target(state: Dictionary) -> bool:
 ## Uses reconciliation to preserve LineEdit nodes across snapshots.
 var _board_row_cache: Dictionary = {}  # boardId -> HBoxContainer
 
-func _render_construction_panel(phase: String, local_player: Dictionary) -> void:
-	var is_construction: bool = phase == "construction"
-	construction_panel.visible = is_construction
-
-	# Clear everything when leaving construction phase
-	if not is_construction:
-		for child in board_list_vbox.get_children():
-			child.queue_free()
-		_board_row_cache.clear()
+## The plate on the local board is the editor. The old construction form
+## stays in the scene and stays hidden.
+func _render_waiting_state(phase: String, local_player: Dictionary) -> void:
+	var waiting: bool = phase == "waiting" or phase == ""
+	var setup_phase: bool = waiting or phase == "construction"
+	_waiting_center.visible = waiting
+	if waiting and not _waiting_shown:
+		var sheet := _waiting_center.get_node_or_null("WaitingPanel") as Control
+		ReadingRoom.sheet_in(sheet)
+	_waiting_shown = waiting
+	_hand_rail.visible = true
+	opponent_panel.visible = not waiting
+	local_panel.visible = not waiting
+	var facts := table.get_node_or_null("Shell/Main/ColOpp/FactsMargin/Facts") as Control
+	if facts == null:
+		facts = table.get_node_or_null("Shell/Main/ColOpp/Facts") as Control
+	if facts != null:
+		facts.visible = not waiting
+		var wrap := facts.get_parent()
+		if wrap != null and wrap.name == "FactsMargin":
+			wrap.visible = not waiting
+	if table.has_method("get"):
+		var opp_host: Variant = table.get("opp_boards_host")
+		var my_host: Variant = table.get("my_boards_host")
+		if opp_host is Control:
+			(opp_host as Control).visible = not waiting
+		if my_host is Control:
+			(my_host as Control).visible = not waiting
+	hand_vbox.visible = true
+	if not waiting:
 		return
+	if _turn_hint_label != null:
+		_turn_hint_label.visible = false
+	_hide_card_inspector()
+	var mode: String = ConnectionManager.confirmed_mode
+	if mode == "":
+		mode = ConnectionManager.game_mode
+	_waiting_room_label.text = "Room: %s · Mode: %s" % [ConnectionManager.room_name, _mode_label(mode)]
+	var seat_name: String = String(local_player.get("displayName", ""))
+	if seat_name == "":
+		seat_name = "You"
+	_waiting_player_label.text = "Seat: %s" % seat_name
+	_event_feed.visible = true
 
-	# Clear cache and free rows for boards that disappeared
-	var current_board_ids = []
-	for board in local_player.get("boards", []):
-		current_board_ids.append(String(board.get("boardId", "")))
-	
-	for board_id in _board_row_cache.keys():
-		if not current_board_ids.has(board_id):
-			var row = _board_row_cache[board_id]
-			if is_instance_valid(row):
-				row.queue_free()
-			_board_row_cache.erase(board_id)
 
+func _sync_reading_room(phase: String, is_mine: bool, local_player: Dictionary, opponent_player: Dictionary, state: Dictionary) -> void:
+	if table == null or not table.has_method("set_table_state"):
+		return
+	var seconds_left := _deadline_seconds_left()
+	var seconds_total := 0
+	match phase:
+		"construction":
+			seconds_total = 60
+		"draw":
+			seconds_total = 15
+		"play":
+			seconds_total = 30
+		"defense":
+			seconds_total = 15
+	var stall := int(state.get("consecutive_no_eval_turns", 0))
+	var hp10 := int(local_player.get("hp10", 0))
+	var danger_on := stall >= 4 or (bool(local_player.get("everGainedHP", false)) and hp10 <= 105)
+	table.call("set_table_state", phase, is_mine, danger_on, stall, seconds_left, seconds_total)
+	if _playmat != null and _playmat.has_method("set_danger"):
+		_playmat.call("set_danger", danger_on)
+	var actions_left := maxi(0, 2 - int(local_player.get("actionsUsedThisTurn", 0)))
+	var agg_left := 0
+	if phase == "play" and is_mine and not bool(local_player.get("aggressiveActionUsedThisTurn", false)):
+		agg_left = 1
+	table.call("set_econ", actions_left, agg_left)
+	var opp_boards: Array = opponent_player.get("boards", [])
+	var live := 0
+	for board in opp_boards:
+		if bool(board.get("isActive", false)):
+			live += 1
+	var trap_set := String(opponent_player.get("trapCardId", "")) != "" or bool(opponent_player.get("trapSet", false))
+	var iso_left := 0
+	var timers: Variant = state.get("variable_isolation_timers", {})
+	if timers is Dictionary:
+		iso_left = int((timers as Dictionary).get(String(opponent_player.get("sessionId", "")), 0))
+	table.call(
+		"set_opponent_facts",
+		int(opponent_player.get("handCount", 0)),
+		live,
+		opp_boards.size(),
+		trap_set,
+		iso_left,
+		stall
+	)
+	var gy: Array = local_player.get("graveyard", [])
+	var ogy: Array = opponent_player.get("graveyard", [])
+	table.call("set_discard_count", gy.size() + ogy.size())
+	var seat := "seat"
+	if _local_role == "p1":
+		seat = "seat  1 / 2"
+	elif _local_role == "p2":
+		seat = "seat  2 / 2"
+	table.call("set_mode_and_turn", _mode_label(String(state.get("mode", ""))), int(state.get("turnIndex", 0)), seat)
+
+
+func _toggle_fullscreen() -> void:
+	var mode: int = DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		_window_button.text = "Fullscreen"
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_window_button.text = "Windowed"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11:
+			_toggle_fullscreen()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE:
+			_close_stage(true)
+			if table != null and table.has_method("close_anchors"):
+				table.close_anchors()
+			get_viewport().set_input_as_handled()
+
+
+func _layout_player_panels(_local_player: Dictionary, _opponent_player: Dictionary) -> void:
+	# Reading Room grid owns plaque size. Boards are docked into the arena.
+	pass
+
+
+func _panel_height_for(player: Dictionary) -> float:
+	var board_count: int = max(1, mini(player.get("boards", []).size(), 3))
+	if board_count >= 3:
+		return 156.0
+	if board_count == 2:
+		return 140.0
+	return 124.0
+
+
+func _render_construction_panel(phase: String, _local_player: Dictionary) -> void:
+	construction_panel.visible = false
+	var allow_destroyed: bool = String(GameModel.state.get("mode", "")) == "variable_isolation"
+	var sheet = table.get("cons_sheet") if table != null else null
+	var board_id := _construction_board_id(_local_player, phase, allow_destroyed)
+	var rebuild := phase == "play"
+	if sheet != null and sheet.has_method("show_sheet") and board_id != "":
+		sheet.show_sheet(board_id, rebuild, _deadline_seconds_left())
+		local_panel.set_plate_editor(false, _pending_build_board_ids, allow_destroyed)
+	else:
+		if sheet != null and sheet.has_method("hide_sheet"):
+			sheet.hide_sheet()
+		local_panel.set_plate_editor(false, _pending_build_board_ids, allow_destroyed)
+
+
+func _construction_board_id(local_player: Dictionary, phase: String, allow_destroyed: bool) -> String:
+	if _pending_build_board_ids.size() > 0:
+		return ""
 	var boards: Array = local_player.get("boards", [])
-	construction_empty.visible = boards.is_empty()
-
-	# Reconcile: reuse existing rows, create new ones only for new board IDs
-	for board in boards:
-		var board_id: String = String(board.get("boardId", ""))
-		var expression: String = String(board.get("expression", ""))
-		
-		if _board_row_cache.has(board_id):
-			# Reuse existing row - just update the expression label
-			var row = _board_row_cache[board_id]
-			if is_instance_valid(row):
-				var expr_label = row.get_child(1) as Label  # expr_label is at index 1
-				if expr_label:
-					expr_label.text = expression if expression != "" else "— none —"
-			else:
-				# Row exists in cache but is invalid, recreate it
-				row.queue_free()
-				_board_row_cache.erase(board_id)
-				var new_row = _make_board_row(board_id, expression)
-				board_list_vbox.add_child(new_row)
-				_board_row_cache[board_id] = new_row
-		else:
-			# New board ID, create a new row
-			var new_row = _make_board_row(board_id, expression)
-			board_list_vbox.add_child(new_row)
-			_board_row_cache[board_id] = new_row
-
+	if phase == "construction":
+		for board in boards:
+			if typeof(board) != TYPE_DICTIONARY:
+				continue
+			if String(board.get("expression", "")).strip_edges() == "" and String(board.get("boardId", "")) != "":
+				return String(board.get("boardId", ""))
+		return ""
+	if phase == "play" and GameModel.is_local_turn():
+		for board in boards:
+			if typeof(board) != TYPE_DICTIONARY:
+				continue
+			var bid := String(board.get("boardId", ""))
+			if bid == "":
+				continue
+			var expr := String(board.get("expression", "")).strip_edges()
+			var active := bool(board.get("isActive", false))
+			if expr == "" and (active or allow_destroyed):
+				return bid
+	return ""
 
 
 ## Builds one construction row: short board id, current expression, an entry
@@ -936,7 +1139,7 @@ func _make_board_row(board_id: String, expression: String) -> HBoxContainer:
 	row.add_child(expr_label)
 
 	var entry := LineEdit.new()
-	entry.placeholder_text = "e.g. x^2 + 1"
+	entry.placeholder_text = "e.g. x + y"
 	entry.text = expression
 	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	entry.custom_minimum_size = Vector2(220, 0)
@@ -1005,13 +1208,20 @@ func _button_fill(bg: Color) -> StyleBoxFlat:
 
 
 func _on_build_pressed(board_id: String, entry: LineEdit, build_button: Button) -> void:
-	var expr: String = entry.text.strip_edges()
-	if expr == "" or expr.length() > MAX_EXPRESSION_LEN:
-		return
+	_submit_plate(board_id, entry.text, build_button)
 
-	## Disable immediately; re-enabled by the next state_changed (send_intent
-	## is fire-and-forget with no per-intent callback).
-	build_button.disabled = true
+
+## Plate Submit. Domain is whatever the board already has. No domain field.
+func _on_plate_submitted(board_id: String, expression: String) -> void:
+	_submit_plate(board_id, expression, null)
+
+
+func _submit_plate(board_id: String, expression: String, build_button: Button) -> void:
+	var expr: String = expression.strip_edges()
+	if expr == "" or expr.length() > MAX_EXPRESSION_LEN or board_id == "":
+		return
+	if build_button != null:
+		build_button.disabled = true
 	_pending_build_board_ids[board_id] = true
 	ConnectionManager.send_intent("build_function", {
 		"boardId": board_id,
@@ -1022,58 +1232,122 @@ func _on_build_pressed(board_id: String, entry: LineEdit, build_button: Button) 
 ## Builds the defense banner once — a PanelContainer with a status label
 ## and a Pass button — parked right under the phase row. Only visible while
 ## phase == "defense" (see _render_defense_banner).
-func _build_defense_banner() -> void:
-	_defense_banner = PanelContainer.new()
-	_defense_banner.name = "DefenseBanner"
-	_defense_banner.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.137, 0.137, 0.227)
-	sb.set_corner_radius_all(8)
-	sb.set_border_width_all(1)
-	sb.border_width_left = 4
-	sb.border_color = PHASE_COLORS["defense"]
-	sb.set_content_margin_all(10)
-	_defense_banner.add_theme_stylebox_override("panel", sb)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_defense_banner.add_child(row)
-
-	_defense_label = Label.new()
-	_defense_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_defense_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_defense_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_defense_label.add_theme_font_size_override("font_size", 16)
-	_defense_label.add_theme_color_override("font_color", PHASE_COLORS["defense"])
-	row.add_child(_defense_label)
-
-	_defense_pass_button = Button.new()
-	_style_button_primary(_defense_pass_button)
-	_defense_pass_button.pressed.connect(_on_defense_pass_pressed)
-	row.add_child(_defense_pass_button)
-
-	main_vbox.add_child(_defense_banner)
-	main_vbox.move_child(_defense_banner, 2)
-
-
 func _render_defense_banner(phase: String, state: Dictionary) -> void:
-	_defense_banner.visible = phase == "defense"
-	if phase != "defense":
+	var defending: bool = phase == "defense"
+	var opening := defending and not _defense_center.visible
+	_defense_center.visible = defending
+	_set_defense_dim(defending)
+	if not defending:
+		_incoming_attack_name = ""
+		if table.has_method("clear_defense_cards"):
+			table.clear_defense_cards()
 		return
+	if opening:
+		ReadingRoom.sheet_in(_defense_banner)
+		_sting(Color(0.95, 0.55, 0.28))
 
 	var is_target: bool = _is_defense_target(state)
-	_defense_label.text = _defense_banner_text()
+	_defense_label.visible = false
+	_negate_button.visible = false
 	_defense_pass_button.visible = is_target
-	var damage: float = float(state.get("pendingAttackDamage10", 0)) / 10.0
-	_defense_pass_button.text = "Pass (take %s damage)" % str(damage)
+	_defense_pass_button.text = "Take the hit"
 	_defense_pass_button.disabled = bool(state.get("defenseResponseUsed", false))
+	if table.has_method("set_defense_sheet"):
+		table.set_defense_sheet(
+			_defense_title_text(state),
+			_defense_sub_text(state, is_target),
+			_defense_note_text(is_target),
+			_deadline_seconds_left(),
+			15,
+			_defense_answer_cards() if is_target else []
+		)
 
 
 func _defense_banner_text() -> String:
-	var remaining: int = _deadline_seconds_left()
-	if _is_defense_target(GameModel.state):
-		return "INCOMING ATTACK — play a Shield/Trap or Pass (%ds)" % remaining
-	return "Opponent is defending… (%ds)" % remaining
+	return _defense_title_text(GameModel.state)
+
+
+func _defense_title_text(state: Dictionary) -> String:
+	if _incoming_attack_name != "":
+		return "Incoming: %s" % _incoming_attack_name
+	var damage: float = float(state.get("pendingAttackDamage10", 0)) / 10.0
+	if damage > 0.0:
+		return "Incoming: %.1f HP" % damage
+	return "Incoming attack"
+
+
+func _defense_sub_text(state: Dictionary, is_target: bool) -> String:
+	var opp := GameModel.opponent_player()
+	var who := String(opp.get("displayName", "Opponent"))
+	if who == "":
+		who = "Opponent"
+	var damage: float = float(state.get("pendingAttackDamage10", 0)) / 10.0
+	if is_target:
+		return "%s attacked (%.1f HP). One card may answer it — or take the hit." % [who, damage]
+	return "%s is defending a %.1f HP hit." % [who, damage]
+
+
+func _defense_note_text(is_target: bool) -> String:
+	if not is_target:
+		return "Waiting on their answer."
+	if _reactive_defense_card_id() == "":
+		return "No reactive card in hand — take the hit, or the window closes on its own."
+	return "Shields and traps may answer. One card."
+
+
+func _defense_answer_cards() -> Array:
+	var out: Array = []
+	for card in GameModel.local_player().get("hand", []):
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		var card_type: String = String(card.get("cardType", ""))
+		if card_type == "shield" or card_type == "defense" or card_type == "trap":
+			var row: Dictionary = card.duplicate()
+			row["ok"] = true
+			out.append(row)
+	return out
+
+
+func _on_defense_card_picked(card_id: String) -> void:
+	if card_id == "":
+		return
+	ConnectionManager.send_intent("play_defense", {
+		"cardId": card_id,
+		"targetTriggerId": String(GameModel.state.get("pendingTriggerId", "")),
+	})
+
+
+func _set_defense_dim(on: bool) -> void:
+	if on == _defense_dim_on:
+		return
+	_defense_dim_on = on
+	if _dim_tween != null and _dim_tween.is_valid():
+		_dim_tween.kill()
+	_dim_tween = create_tween()
+	_dim_tween.tween_property(_defense_dim, "modulate:a", 1.0 if on else 0.0, 0.24)
+
+
+func _reactive_defense_card_id() -> String:
+	var trap_fallback: String = ""
+	for card in GameModel.local_player().get("hand", []):
+		var card_type: String = String(card.get("cardType", ""))
+		var card_id: String = String(card.get("id", ""))
+		if card_type == "shield" or card_type == "defense":
+			return card_id
+		if card_type == "trap" and trap_fallback == "":
+			trap_fallback = card_id
+	return trap_fallback
+
+
+## Same play_defense intent as clicking Aegis Guard. Pass stays end_turn.
+func _on_defense_negate_pressed() -> void:
+	var shield_id: String = _reactive_defense_card_id()
+	if shield_id == "":
+		return
+	ConnectionManager.send_intent("play_defense", {
+		"cardId": shield_id,
+		"targetTriggerId": String(GameModel.state.get("pendingTriggerId", "")),
+	})
 
 
 func _deadline_seconds_left() -> int:
@@ -1092,53 +1366,11 @@ func _on_defense_pass_pressed() -> void:
 ## options row (board buttons on the board steps, variable buttons on the
 ## variable step) and an explicit Cancel button. Parked just above
 ## HandVBox, next to the cards being played.
-func _build_target_bar() -> void:
-	_target_bar = PanelContainer.new()
-	_target_bar.name = "TargetBar"
-	_target_bar.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.137, 0.137, 0.227)
-	sb.set_corner_radius_all(8)
-	sb.set_border_width_all(1)
-	sb.border_width_left = 4
-	sb.border_color = PHASE_COLORS["play"]
-	sb.set_content_margin_all(10)
-	_target_bar.add_theme_stylebox_override("panel", sb)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_target_bar.add_child(row)
-
-	_target_label = Label.new()
-	_target_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_target_label.add_theme_font_size_override("font_size", 15)
-	_target_label.add_theme_color_override("font_color", PHASE_COLORS["play"])
-	row.add_child(_target_label)
-
-	_target_options = HBoxContainer.new()
-	_target_options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_target_options.add_theme_constant_override("separation", 8)
-	row.add_child(_target_options)
-
-	var cancel_button := Button.new()
-	cancel_button.text = "Cancel"
-	cancel_button.pressed.connect(_cancel_target_flow)
-	row.add_child(cancel_button)
-
-	main_vbox.add_child(_target_bar)
-	main_vbox.move_child(_target_bar, hand_vbox.get_index())
-
-
-## Opens the bar on its first board step for the given flow. Guards the
-## candidate count up front: a VI strike needs any one active board on
-## the table; composition needs two of OUR OWN active boards (the outer
-## pick can't double as the inner).
 func _begin_target_flow(flow: String, card_id: String, card_type: String) -> void:
 	var candidates: Array = _own_board_candidates() if flow == "composition" else _all_board_candidates()
 	var needed: int = 2 if flow == "composition" else 1
 	if candidates.size() < needed:
-		_show_error("", _flow_empty_hint(flow))
+		_append_feed(_flow_empty_hint(flow))
 		return
 	_target_flow = flow
 	_target_card_id = card_id
@@ -1146,11 +1378,14 @@ func _begin_target_flow(flow: String, card_id: String, card_type: String) -> voi
 	_target_outer = {}
 	_target_inner = {}
 	_target_pick_sig = ""
-	_target_bar.visible = true
+	_target_bar.visible = false
+	_pick_cancel.visible = true
 	_show_board_pick(candidates)
 
 
 func _cancel_target_flow() -> void:
+	var staged_was := _staged_card_id
+	var target_was := _target_card_id
 	_target_flow = ""
 	_target_card_id = ""
 	_target_card_type = ""
@@ -1159,6 +1394,16 @@ func _cancel_target_flow() -> void:
 	_target_pick_sig = ""
 	if _target_bar != null:
 		_target_bar.visible = false
+	if _pick_cancel != null:
+		_pick_cancel.visible = false
+	local_panel.clear_picks()
+	opponent_panel.clear_picks()
+	if staged_was != "" and staged_was == target_was:
+		_staged_card_id = ""
+		_stage_confirm = Callable()
+		if table != null and table.has_method("close_tray"):
+			table.call("close_tray")
+		_mark_hand_pick()
 
 
 ## The banner hint when a flow's board step finds no candidates — either
@@ -1181,6 +1426,7 @@ func _all_board_candidates() -> Array:
 				"id": String(board.get("boardId", "")),
 				"owner": "Opponent",
 				"expression": String(board.get("expression", "")),
+				"domain": String(board.get("domain", "")),
 			})
 	return candidates
 
@@ -1202,6 +1448,7 @@ func _own_board_candidates(exclude_id: String = "") -> Array:
 			"id": board_id,
 			"owner": "You",
 			"expression": String(board.get("expression", "")),
+			"domain": String(board.get("domain", "")),
 		})
 	return candidates
 
@@ -1219,6 +1466,70 @@ func _candidates_sig(candidates: Array) -> String:
 	return ";".join(parts)
 
 
+func _opponent_board_candidates() -> Array:
+	var candidates: Array = []
+	for board in GameModel.opponent_player().get("boards", []):
+		if bool(board.get("isActive", false)):
+			candidates.append({
+				"kind": "opp_board",
+				"id": String(board.get("boardId", "")),
+				"owner": "Opponent",
+				"expression": String(board.get("expression", "")),
+				"domain": String(board.get("domain", "")),
+			})
+	return candidates
+
+
+func _matrix_candidates(candidates: Array) -> Array:
+	var matrices: Array = []
+	for candidate in candidates:
+		if String(candidate.get("domain", "")) == "matrix":
+			matrices.append(candidate)
+	return matrices
+
+
+func _board_target_candidates(card_type: String) -> Array:
+	match card_type:
+		"modular":
+			return _own_board_candidates()
+		"ntTheorem":
+			return _opponent_board_candidates()
+		"transform":
+			return _matrix_candidates(_own_board_candidates())
+		"eigenvalue":
+			return _matrix_candidates(_opponent_board_candidates())
+	return []
+
+
+func _begin_board_target_flow(card_id: String, card_type: String, candidates: Array) -> void:
+	_target_flow = "board_target"
+	_target_card_id = card_id
+	_target_card_type = card_type
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	_pick_cancel.visible = true
+	_show_board_pick(candidates)
+
+
+func _send_simple_board_play(card_id: String, candidate: Dictionary) -> void:
+	ConnectionManager.send_intent("play_card", {
+		"cardId": card_id,
+		"target": {"kind": String(candidate["kind"]), "id": String(candidate["id"])},
+	})
+
+
+func _play_or_pick_board_target(card_id: String, card_type: String) -> void:
+	var candidates: Array = _board_target_candidates(card_type)
+	if candidates.is_empty():
+		_append_feed("No legal active board target")
+		return
+	if candidates.size() == 1:
+		_send_simple_board_play(card_id, candidates[0])
+		return
+	_begin_board_target_flow(card_id, card_type, candidates)
+
+
 ## The prompt for whichever board step the flow is on.
 func _board_pick_prompt() -> String:
 	if _target_flow == "composition":
@@ -1230,32 +1541,50 @@ func _show_board_pick(candidates: Array) -> void:
 	if candidates.is_empty():
 		var flow: String = _target_flow
 		_cancel_target_flow()
-		_show_error("", _flow_empty_hint(flow))
+		_append_feed(_flow_empty_hint(flow))
 		return
 	_target_pick_sig = _candidates_sig(candidates)
-	_target_label.text = _board_pick_prompt()
-	for child in _target_options.get_children():
-		_target_options.remove_child(child)
-		child.queue_free()
+	_target_bar.visible = false
+	_pick_cancel.visible = true
+	local_panel.clear_picks()
+	opponent_panel.clear_picks()
+	var own_ids: Array = []
+	var opp_ids: Array = []
 	for candidate in candidates:
-		var expr: String = String(candidate["expression"])
-		var button := Button.new()
-		button.text = "%s: %s (%s)" % [
-			String(candidate["owner"]),
-			expr if expr != "" else "— empty —",
-			String(candidate["id"]).substr(0, 8),
-		]
-		button.tooltip_text = String(candidate["id"])
 		if String(candidate["kind"]) == "opp_board":
-			button.add_theme_color_override("font_color", PHASE_COLORS["defense"])
-		button.pressed.connect(_on_board_picked.bind(candidate))
-		_target_options.add_child(button)
+			opp_ids.append(String(candidate["id"]))
+		else:
+			own_ids.append(String(candidate["id"]))
+	local_panel.arm_board_picks(own_ids)
+	opponent_panel.arm_board_picks(opp_ids)
+
+
+func _on_plate_picked(board_id: String) -> void:
+	if _target_flow == "":
+		return
+	var pending: Variant = _pending_board_candidates()
+	if pending == null:
+		return
+	for candidate in pending:
+		if String(candidate["id"]) == board_id:
+			_on_board_picked(candidate)
+			return
+
+
+func _on_letter_picked(_board_id: String, letter: String) -> void:
+	if _target_flow == "":
+		return
+	_send_targeted_play(letter)
 
 
 ## Board-step advance: a VI strike's single pick IS the target and goes
 ## straight to the variable step; composition takes two picks — outer,
 ## then inner — before the variable step (over the OUTER board's vars).
 func _on_board_picked(candidate: Dictionary) -> void:
+	if _target_flow == "board_target":
+		_target_outer = candidate
+		_send_targeted_play("")
+		return
 	if _target_flow == "composition":
 		if _target_outer.is_empty():
 			_target_outer = candidate
@@ -1285,26 +1614,12 @@ func _offer_variable_pick(candidate: Dictionary) -> void:
 ## the verb differs, so the prompt names it. Composition substitutes the
 ## chosen symbol inside the outer board.
 func _show_variable_pick(variables: Array, candidate: Dictionary) -> void:
-	if _target_flow == "composition":
-		_target_label.text = "Variable to substitute (%s: %s):" % [
-			String(candidate["owner"]),
-			String(candidate["expression"]),
-		]
-	else:
-		var verb := "keep" if _target_card_type == "derivative" else "strip"
-		_target_label.text = "Variable to %s (%s: %s):" % [
-			verb,
-			String(candidate["owner"]),
-			String(candidate["expression"]),
-		]
-	for child in _target_options.get_children():
-		_target_options.remove_child(child)
-		child.queue_free()
-	for variable in variables:
-		var button := Button.new()
-		button.text = String(variable)
-		button.pressed.connect(_send_targeted_play.bind(String(variable)))
-		_target_options.add_child(button)
+	_target_bar.visible = false
+	_pick_cancel.visible = true
+	local_panel.clear_picks()
+	opponent_panel.clear_picks()
+	var owner := local_panel if String(candidate["owner"]) == "You" else opponent_panel
+	owner.show_letters(String(candidate["id"]), variables)
 
 
 ## The wire shape (server NerdiClashGame.toCommandIntent): play_card with
@@ -1320,6 +1635,7 @@ func _send_targeted_play(variable: String) -> void:
 	if variable != "":
 		payload["variable"] = variable
 	ConnectionManager.send_intent("play_card", payload)
+	_close_stage(false)
 	_cancel_target_flow()
 
 
@@ -1328,6 +1644,9 @@ func _send_targeted_play(variable: String) -> void:
 ## static; the picked board's expression was frozen by the pick).
 func _pending_board_candidates() -> Variant:
 	match _target_flow:
+		"board_target":
+			if _target_outer.is_empty():
+				return _board_target_candidates(_target_card_type)
 		"composition":
 			if _target_outer.is_empty():
 				return _own_board_candidates()
@@ -1360,18 +1679,6 @@ func _update_targeting_bar(local_player: Dictionary) -> void:
 
 ## Appends the Rematch button under the result/detail labels. Visible only
 ## while the overlay is up (its parent is hidden with it).
-func _build_rematch_button() -> void:
-	_rematch_button = Button.new()
-	_rematch_button.text = "Rematch"
-	_rematch_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_style_button_primary(_rematch_button)
-	_rematch_button.pressed.connect(_on_rematch_pressed)
-	game_over_vbox.add_child(_rematch_button)
-
-
-## Fire-and-forget like Build: the server acks the vote and broadcasts a
-## 'rematch' game_event; a second vote from the opponent flips the room to
-## a fresh construction game on the same seats.
 func _on_rematch_pressed() -> void:
 	## Guard the flag on an actual send — send_intent drops silently when
 	## the seat is gone, and a stuck "Waiting for opponent…" button never
@@ -1387,7 +1694,7 @@ func _on_rematch_pressed() -> void:
 ## transient hint, since the event can land between snapshots.
 func _on_rematch_offered(_actor_id: String) -> void:
 	_opponent_wants_rematch = true
-	_show_error("", "Opponent wants a rematch")
+	_append_feed("Opponent wants a rematch")
 	_render_from_model()
 
 
@@ -1395,35 +1702,68 @@ func _on_rematch_offered(_actor_id: String) -> void:
 ## sessionId against this client's own to pick the outcome text.
 func _render_game_over(phase: String, state: Dictionary) -> void:
 	var is_over: bool = phase == "gameOver"
-	game_over_overlay.visible = is_over
 	if not is_over:
+		game_over_overlay.visible = false
+		game_over_overlay.modulate.a = 0.0
+		game_over_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_rematch_voted = false
 		_opponent_wants_rematch = false
 		_game_over_stung = false
+		_pending_hit_board = ""
 		return
+	## A winning eval or showdown keeps the sheet up. The stamp waits for it.
+	var hold := table != null and table.has_method("cinema_open") and bool(table.call("cinema_open"))
 
 	var winner: Variant = state.get("winner", null)
 	var winner_id: String = String(winner) if winner != null else ""
+	var wire_reason: String = String(state.get("winReason", ""))
 	if winner_id == "":
 		game_over_result.text = "Draw"
-		game_over_detail.text = "No winner this match."
+		game_over_detail.text = "Twenty turns had no Evaluate." if wire_reason == "stalled" else "No winner this match."
 	elif winner_id == GameModel.local_session_id:
 		game_over_result.text = "You Win!"
-		game_over_detail.text = "You defeated your opponent."
+		game_over_detail.text = "You won."
 	else:
 		game_over_result.text = "You Lose"
-		game_over_detail.text = "Your opponent won this match."
+		game_over_detail.text = "%s won." % _seat_name(winner_id)
+
+	if wire_reason == "singular_board":
+		if winner_id == GameModel.local_session_id:
+			game_over_detail.text = "You won. The opponent's board was destroyed."
+		elif winner_id != "":
+			game_over_detail.text = "%s won. Your board was destroyed." % _seat_name(winner_id)
+	elif wire_reason == "stalled":
+		game_over_detail.text = "Twenty turns had no Evaluate."
+	elif wire_reason == "hp_zero":
+		game_over_detail.text += " HP reached zero."
+	elif wire_reason == "variable_isolation":
+		game_over_detail.text += " A board was isolated down to one letter."
+	elif wire_reason == "force_eval_domination":
+		game_over_detail.text += " Showdown domination."
+	elif wire_reason == "undefined_integral_loss":
+		game_over_detail.text += " An undefined evaluation destroyed the last board."
+	elif wire_reason == "abandoned":
+		game_over_detail.text += " The match was abandoned."
+
+	if hold:
+		game_over_overlay.visible = false
+		game_over_overlay.modulate.a = 0.0
+		game_over_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
+
+	game_over_overlay.visible = true
+	game_over_overlay.modulate.a = 1.0
+	game_over_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	# The sting fires on the edge only — this renderer runs every snapshot.
 	if not _game_over_stung:
 		_game_over_stung = true
 		Sfx.play("win" if winner_id == GameModel.local_session_id else "lose" if winner_id != "" else "draw_game")
 
-	var reason: String = String(WIN_REASON_LABELS.get(String(state.get("winReason", "")), ""))
-	if reason != "":
-		game_over_detail.text += "\n%s" % reason
+	if _stalling_showdown and wire_reason != "stalled":
+		game_over_detail.text += " Five turns had no Evaluate, so the server force-evaluated."
 	if _opponent_wants_rematch:
-		game_over_detail.text += "\nOpponent wants a rematch."
+		game_over_detail.text += " Opponent wants a rematch."
 	_rematch_button.disabled = _rematch_voted
 	_rematch_button.text = "Waiting for opponent…" if _rematch_voted else "Rematch"
 
@@ -1437,21 +1777,131 @@ func _process(_delta: float) -> void:
 	var phase: String = String(GameModel.state.get("phase", ""))
 	if phase == "construction":
 		construction_countdown.text = "%ds" % _deadline_seconds_left()
-	elif phase == "defense" and _defense_label != null:
-		_defense_label.text = _defense_banner_text()
-	var draw_armed: bool = phase == "draw" and float(GameModel.state.get("turnDeadline", 0)) > 0.0
-	_draw_countdown_label.visible = draw_armed
-	if draw_armed:
-		_draw_countdown_label.text = "auto-draw in %ds" % _deadline_seconds_left()
+		var sheet = table.get("cons_sheet") if table != null else null
+		if sheet != null and sheet.has_method("set_seconds"):
+			sheet.set_seconds(_deadline_seconds_left())
+	elif phase == "defense" and table.has_method("set_defense_timer"):
+		table.set_defense_timer(_deadline_seconds_left(), 15)
+	_draw_countdown_label.visible = false
+	_play_countdown_label.visible = false
 
 
 ## Snapshot-root `mode` → "Mode: X" badge on the phase row; hidden before
 ## the first snapshot (no mode known yet) and after a leave/reset.
+func _render_turn_hint(phase: String, is_mine: bool, local_player: Dictionary) -> void:
+	var copy := _prompt_copy(phase, is_mine, local_player)
+	var head := String(copy[0])
+	var sub := String(copy[1])
+	if _target_flow != "":
+		sub = _target_hint_line()
+	elif GameModel.selected_factor_card_id != "" and phase == "play" and is_mine:
+		sub = _factor_hint_line(local_player)
+	var quiet: int = int(GameModel.state.get("consecutive_no_eval_turns", 0))
+	var warn_quiet: bool = quiet >= 3 and phase in ["draw", "play", "defense"] and _target_flow == ""
+	if table != null and table.has_method("set_prompt"):
+		table.call("set_prompt", head, sub, warn_quiet)
+	elif _turn_hint_label != null:
+		_turn_hint_label.text = head
+		_turn_hint_label.visible = head != ""
+
+
+func _bb_brass(inner: String) -> String:
+	return "[color=#d3a04a][b]%s[/b][/color]" % inner
+
+
+func _bb_red(inner: String) -> String:
+	return "[color=#c2483a]%s[/color]" % inner
+
+
+## Seam copy from nerdicard-table-v3.html HEAD. Seconds are the phase budget.
+## The clock ring is the live countdown. Only their play phase swaps the line.
+func _prompt_copy(phase: String, is_mine: bool, local_player: Dictionary) -> Array:
+	var opp := _seat_name(String(GameModel.opponent_player().get("sessionId", "")))
+	if opp == "":
+		opp = "Opponent"
+	match phase:
+		"waiting", "":
+			return ["Waiting for a second player", "the room stays open until someone sits"]
+		"construction":
+			return ["Build your function", "choose a starting expression · 60s"]
+		"draw":
+			return [
+				"Draw %s — tap two deck piles" % _bb_brass("2 cards"),
+				"draw · the first accepted batch ends the step · 15s",
+			]
+		"play":
+			if not is_mine:
+				return [
+					"%s is thinking…" % _bb_red(opp),
+					"their play phase · nothing on your side is live · 30s",
+				]
+			if int(local_player.get("actionsUsedThisTurn", 0)) >= 2:
+				return [
+					"Out of actions — %s" % _bb_brass("end your turn"),
+					"play · nothing further on your side is clickable",
+				]
+			return [
+				"Play %s — one attack at most" % _bb_brass("2 actions"),
+				"play · click a card to stage it · 30s",
+			]
+		"defense":
+			return [
+				"Answer the %s, or take it" % _bb_red("incoming attack"),
+				"defense · one card may respond · 15s",
+			]
+		"resolution":
+			return ["Resolving…", "resolution · automatic"]
+		"gameOver":
+			return ["Match over", ""]
+		_:
+			return ["", ""]
+
+
+func _factor_hint_line(local_player: Dictionary) -> String:
+	var factor_id: String = GameModel.selected_factor_card_id
+	for card in local_player.get("hand", []):
+		if String(card.get("id", "")) == factor_id:
+			var sigil: String = String(CardButtonScript.CARD_SIGILS.get(factor_id, "×"))
+			return "Factor ×%s armed — click an attack card. Click the factor again to cancel." % sigil
+	return "Factor armed — click an attack card."
+
+
+func _target_hint_line() -> String:
+	if _target_flow == "board_target":
+		return "Pick a board for %s." % String(CardButtonScript.CARD_NAMES.get(_target_card_id, _target_card_type))
+	if _target_flow == "vi_strike" and _target_outer.is_empty():
+		return "Pick a board on the table."
+	if _target_flow == "vi_strike":
+		return "Pick the letter that survives."
+	if _target_outer.is_empty():
+		return "Pick the outer board."
+	if _target_inner.is_empty():
+		return "Pick the inner board."
+	return "Pick the letter to substitute."
+
+
+## What this play step is missing before HP can move.
+func _play_hint(local_player: Dictionary) -> String:
+	if not _hand_has_eval_card(local_player):
+		return "Drag a card up. Draw Evaluate from the action deck, then pin an Anchor."
+	if GameModel.selected_variable_value_card_id == "":
+		return "Drag an Anchor onto the pin, then press Evaluate."
+	return "Press Evaluate, or drag it onto your spell. One letter scores 0."
+
+
+func _hand_has_eval_card(local_player: Dictionary) -> bool:
+	for card in local_player.get("hand", []):
+		if String(card.get("subtype", "")) == "Eval":
+			return true
+	return false
+
+
 func _render_mode_badge(state: Dictionary) -> void:
 	var mode: String = String(state.get("mode", ""))
 	_mode_badge_label.visible = mode != ""
-	if mode != "":
-		_mode_badge_label.text = "Mode: %s" % _mode_label(mode)
+	if mode == "":
+		return
+	_mode_badge_label.text = _mode_label(mode).to_upper()
 
 
 ## Per-player isolation countdown, only while state.mode is
@@ -1472,9 +1922,15 @@ func _render_isolation_badges(state: Dictionary, local_player: Dictionary, oppon
 func _render_isolation_badge(badge: Label, timers: Dictionary, player: Dictionary) -> void:
 	var session_id: String = String(player.get("sessionId", ""))
 	var turns_left: Variant = timers.get(session_id) if session_id != "" else null
+	var prev := String(badge.get_meta("iso_text", ""))
 	badge.visible = turns_left != null
-	if turns_left != null:
-		badge.text = "isolated: %d turns left" % int(turns_left)
+	if turns_left == null:
+		badge.set_meta("iso_text", "")
+		return
+	badge.text = "isolated: %d turns left" % int(turns_left)
+	badge.set_meta("iso_text", badge.text)
+	if prev != "" and prev != badge.text:
+		_pop_iso(badge)
 
 
 ## Returns the panel's new hp10 baseline, flashing a fading "+1.0"/"-2.0"
@@ -1484,6 +1940,8 @@ func _render_isolation_badge(badge: Label, timers: Dictionary, player: Dictionar
 func _render_hp_delta(badge: Label, player: Dictionary, prev_hp10: Variant) -> Variant:
 	if player.is_empty():
 		return null
+	if badge == null:
+		return int(player.get("hp10", 0))
 	var hp10: int = int(player.get("hp10", 0))
 	if prev_hp10 != null and hp10 != int(prev_hp10):
 		_show_hp_delta(badge, hp10 - int(prev_hp10))
@@ -1493,13 +1951,21 @@ func _render_hp_delta(badge: Label, player: Dictionary, prev_hp10: Variant) -> V
 ## Gains in math green, damage in low-HP red; hold briefly, then fade out.
 ## A retrigger mid-fade kills the old tween and restarts opaque.
 func _show_hp_delta(badge: Label, delta10: int) -> void:
+	if badge == null:
+		return
 	var delta: float = delta10 / 10.0
 	badge.text = "+%.1f" % delta if delta > 0.0 else "%.1f" % delta
 	badge.add_theme_color_override("font_color", MATH_GREEN if delta > 0.0 else HP_LOSS_RED)
+	if delta > 0.0:
+		Sfx.play("eval")
 	## Parked just right of the HP text — the badge is an HPLabel child, so
 	## position is relative to it; measure the rendered string (the label's
 	## VBox slot is full-width, far wider than the text itself).
 	var hp_label := badge.get_parent() as Label
+	hp_label.modulate = Color(1.6, 1.6, 1.3)
+	var number_tween := create_tween()
+	number_tween.tween_property(hp_label, "modulate", Color.WHITE, 0.25)
+	_sting(MATH_GREEN if delta > 0.0 else HP_LOSS_RED)
 	var text_w: float = hp_label.get_theme_font("font").get_string_size(
 		hp_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_label.get_theme_font_size("font_size")
 	).x
@@ -1523,6 +1989,8 @@ func _flash_phase_label() -> void:
 	turn_phase_label.self_modulate = PHASE_FLASH_COLOR
 	_phase_flash_tween = create_tween()
 	_phase_flash_tween.tween_property(turn_phase_label, "self_modulate", Color(1, 1, 1), PHASE_FLASH_SEC)
+	var phase: String = String(GameModel.state.get("phase", ""))
+	_sting(PHASE_COLORS.get(phase, PHASE_DEFAULT_COLOR))
 
 
 func _render_deck_counts(local_player: Dictionary) -> void:
@@ -1538,15 +2006,15 @@ func _render_deck_counts(local_player: Dictionary) -> void:
 	var number: int = int(counts.get("number", state_counts.get(sid + "_number", local_player.get("deckNumber", []).size())))
 	var action: int = int(counts.get("action", state_counts.get(sid + "_action", local_player.get("deckAction", []).size())))
 	deck_count_label.text = "FCC: %d | Num: %d | Act: %d" % [fcc, number, action]
+	if table != null and table.has_method("set_deck_counts"):
+		table.call("set_deck_counts", fcc, number, action)
 
+
+## card id -> button. Same idea as _board_row_cache: a 10 Hz snapshot must
+## not queue_free every card or hover/focus dies.
+var _hand_buttons: Dictionary = {}
 
 func _rebuild_hand(local_player: Dictionary) -> void:
-	for child in hand_vbox.get_children():
-		# Remove immediately before queueing deletion so a same-frame rebuild can
-		# reuse the stable node names below without Godot appending @Button@NNN.
-		hand_vbox.remove_child(child)
-		child.queue_free()
-
 	var hand: Array = local_player.get("hand", [])
 	var is_local_turn: bool = GameModel.is_local_turn()
 	var phase: String = String(GameModel.state.get("phase", ""))
@@ -1559,34 +2027,219 @@ func _rebuild_hand(local_player: Dictionary) -> void:
 	## everyone else's hand is inert outside their own play phase.
 	var defending: bool = phase == "defense" and _is_defense_target(GameModel.state)
 
+	var seen: Dictionary = {}
+	var index := 0
+	var born: Array[String] = []
 	for card in hand:
 		var card_id: String = String(card.get("id", ""))
-		var button := CardButtonScript.new()
-		button.name = "HandCard_%s" % card_id
-		hand_vbox.add_child(button)
+		if card_id == "":
+			continue
+		seen[card_id] = true
+		var button = _hand_buttons.get(card_id)
+		var is_new: bool = button == null or not is_instance_valid(button)
+		if is_new:
+			button = CardButtonScript.new()
+			button.name = "HandCard_%s" % card_id
+			hand_vbox.add_child(button)
+			button.card_clicked.connect(_on_card_clicked)
+			button.drag_started.connect(_on_card_drag_started)
+			button.drag_finished.connect(_on_card_drag_finished)
+			button.mouse_entered.connect(_on_card_mouse_entered.bind(card_id))
+			button.mouse_exited.connect(_on_card_mouse_exited.bind(card_id))
+			_hand_buttons[card_id] = button
+			if _hand_primed:
+				born.append(card_id)
+		var card_type: String = String(card.get("cardType", ""))
+		var subtype: String = String(card.get("subtype", ""))
+		if button.get_parent() != hand_vbox:
+			button.reparent(hand_vbox)
+		if button.get_index() != index:
+			hand_vbox.move_child(button, index)
+		index += 1
 		button.set_card(card)
-		if defending:
-			var card_type: String = String(card.get("cardType", ""))
-			button.disabled = not (card_type == "shield" or card_type == "trap")
-		else:
-			button.disabled = not can_play
+		var playability: Dictionary = _card_playability(card_type, subtype, can_play, defending, phase)
+		button.disabled = bool(playability["disabled"])
+		button.set_dimmed(bool(playability.get("dim", playability["disabled"])))
+		if button.has_method("set_playable"):
+			button.set_playable(can_play and not bool(playability["disabled"]) and not bool(playability.get("dim", false)))
+		button.set_role_hint(String(playability["hint"]))
 		button.set_selected(
-			card_id == GameModel.selected_variable_value_card_id
+			card_id == _staged_card_id
 			or card_id == GameModel.selected_factor_card_id
 			or card_id == _target_card_id
-			or card_id == String(local_player.get("trapCardId", ""))
 		)
-		button.card_clicked.connect(_on_card_clicked)
+
+	_anchor_slot.visible = false
+	_anchor_slot_label.visible = false
+	_fit_hand(index)
+
+	for card_id in _hand_buttons.keys():
+		if seen.has(card_id):
+			continue
+		var gone: Node = _hand_buttons[card_id]
+		if _hand_primed and phase in ["play", "defense", "resolution"] and is_instance_valid(gone):
+			_fly(gone.get_global_rect().position, local_panel.plate_point() - CardButtonScript.FACE_SIZE * 0.5)
+		_hand_buttons.erase(card_id)
+		if _inspector_card_id == card_id:
+			_hide_card_inspector()
+		if is_instance_valid(gone):
+			gone.queue_free()
+
+	if _hand_primed and not born.is_empty():
+		for card_id in born:
+			var from_deck := String(_fly_from.get(card_id, _fly_deck))
+			_fly_from.erase(card_id)
+			if from_deck == "":
+				continue
+			var origin: Vector2 = _deck_button(from_deck).get_global_rect().position
+			var arrived: Node = _hand_buttons.get(card_id)
+			if arrived is Control:
+				_fly_after_layout(origin, arrived as Control)
+		_fly_deck = ""
+	_hand_primed = true
+
+
+## A short hand keeps a gap so every face is readable. A long hand
+## overlaps just enough to stay inside the tray beside End Turn.
+func _fit_hand(_count: int) -> void:
+	if hand_vbox.has_method("layout_cards"):
+		hand_vbox.call("layout_cards")
+
+
+## Caps match the server stalling counters (consecutive 5, global 20).
+func _render_match_status(state: Dictionary, local_player: Dictionary, opponent_player: Dictionary) -> void:
+	var phase: String = String(state.get("phase", ""))
+	if phase == "" or phase == "waiting":
+		_match_status_label.visible = false
+		return
+	_match_status_label.visible = false
+	_match_status_label.text = "Discard — you: %s | opponent: %s" % [
+		_graveyard_line(local_player),
+		_graveyard_line(opponent_player),
+	]
+
+
+func _seat_name(session_id: String) -> String:
+	if session_id == GameModel.local_session_id:
+		return "You"
+	var players: Dictionary = GameModel.state.get("players", {})
+	var seated: Variant = players.get(session_id, {})
+	if seated is Dictionary:
+		var display_name: String = String(seated.get("displayName", ""))
+		if display_name != "":
+			return display_name
+	return "Opponent"
+
+
+func _style_quiet_clock() -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.12, 0.13)
+	bg.set_corner_radius_all(4)
+	_quiet_clock.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.85, 0.62, 0.28)
+	fill.set_corner_radius_all(4)
+	_quiet_clock.add_theme_stylebox_override("fill", fill)
+
+
+## Fills toward 5 turns with no Evaluate. The overlay is the server's game over.
+func _render_quiet_clock(_phase: String, state: Dictionary) -> void:
+	_quiet_clock.visible = false
+	_quiet_clock_label.visible = false
+	var quiet: int = int(state.get("consecutive_no_eval_turns", 0))
+	var global_quiet: int = int(state.get("global_no_eval_turns", 0))
+	_quiet_clock.max_value = 5
+	_quiet_clock.value = mini(quiet, 5)
+	_quiet_clock_label.text = "Stall %d/5 · %d/20" % [quiet, global_quiet]
+
+
+func _graveyard_line(player: Dictionary) -> String:
+	var names: PackedStringArray = []
+	for card in player.get("graveyard", []):
+		var card_name: String = String(card.get("name", card.get("id", "")))
+		if card_name != "":
+			names.append(card_name)
+	return ", ".join(names) if names.size() > 0 else "empty"
+
+
+## Hovering a hand card puts the decision-critical reading in the empty
+## center of the table: the small hand face stays a stable click target,
+## while this panel carries the large title, rules text, and current role.
+func _on_card_mouse_entered(card_id: String) -> void:
+	_show_card_inspector(card_id)
+
+
+func _on_card_mouse_exited(card_id: String) -> void:
+	if _inspector_card_id == card_id:
+		_hide_card_inspector()
+
+
+func _show_card_inspector(_card_id: String) -> void:
+	# The card face already carries the name and the effect. The paper tray
+	# owns the slot above the hand, so hover does not open a second sheet.
+	pass
+
+
+func _inspector_type_label(card_type: String, subtype: String) -> String:
+	if subtype == "Anchor":
+		return "Anchor · scoring fuel"
+	if subtype == "Prime" or subtype == "Irrational":
+		return "Number · attack factor"
+	if card_type == "offensive" or card_type == "martialTheorem":
+		return "Attack · action"
+	if card_type == "shield" or card_type == "defense" or card_type == "trap":
+		return "Defense · reactive"
+	if subtype == "Eval":
+		return "Action · evaluation"
+	if card_type == "forceEval":
+		return "Action · showdown"
+	if card_type.begins_with("fcc") or card_type in ["addTerm", "derivative", "integral", "limit", "modular", "ntTheorem", "vector", "matrix", "transform", "eigenvalue"]:
+		return "FCC · board edit"
+	return card_type if subtype == "" else "%s · %s" % [card_type, subtype]
+
+
+func _hide_card_inspector() -> void:
+	_inspector_card_id = ""
+	if _card_inspector != null:
+		_card_inspector.visible = false
+
+
+## What a hand card should look like right now: clickable vs locked, plus a
+## one-line role so Anchors/shields/numbers don't read as mystery plays.
+func _card_playability(card_type: String, subtype: String, can_play: bool, defending: bool, phase: String) -> Dictionary:
+	if defending:
+		var reactive: bool = card_type == "shield" or card_type == "defense" or card_type == "trap"
+		return {"disabled": not reactive, "hint": "" if reactive else "waits for a hit"}
+	if not can_play:
+		if phase == "draw":
+			return {"disabled": true, "hint": "Wait for Play"}
+		if phase == "play":
+			return {"disabled": true, "hint": "Not your turn"}
+		if phase == "gameOver":
+			return {"disabled": true, "hint": "Match over"}
+		return {"disabled": true, "hint": "Locked"}
+	if subtype == "Anchor":
+		return {"disabled": false, "hint": "Anchor"}
+	if subtype == "Prime" or subtype == "Irrational":
+		return {"disabled": false, "hint": "Select factor"}
+	if card_type == "shield":
+		return {"disabled": false, "dim": true, "hint": "waits for a hit"}
+	if card_type == "trap":
+		return {"disabled": false, "hint": "Set"}
+	if subtype == "Eval":
+		return {"disabled": false, "hint": "Evaluate"}
+	if card_type == "forceEval":
+		return {"disabled": false, "hint": "Showdown"}
+	return {"disabled": false, "hint": "Play"}
 
 
 ## Routes a hand-card click to the right intent by cardType/subtype — the
 ## client does no rule validation, it only picks the intent shape the server
 ## contract expects (server/src/shared/messages.ts).
 func _on_card_clicked(card_id: String) -> void:
-	## Any card click dismisses a pending targeting-bar pick — clicking a
-	## different card both cancels it and dispatches normally below;
-	## clicking the same card simply restarts the pick.
-	if _target_card_id != "":
+	## A different card drops the previous board pick. The same card keeps
+	## a pick that is already glowing.
+	if _target_card_id != "" and _target_card_id != card_id:
 		_cancel_target_flow()
 	var local_player: Dictionary = GameModel.local_player()
 	var hand: Array = local_player.get("hand", [])
@@ -1601,171 +2254,88 @@ func _on_card_clicked(card_id: String) -> void:
 	var state: Dictionary = GameModel.state
 	var card_type: String = String(clicked_card.get("cardType", ""))
 	var subtype: String = String(clicked_card.get("subtype", ""))
+	var phase: String = String(state.get("phase", ""))
 
 	## Defense window: only the attack target may answer, and only with a
-	## reactive card (shield/trap per PlayDefenseCommand).
-	if String(state.get("phase", "")) == "defense" and _is_defense_target(state):
-		if card_type == "shield" or card_type == "trap":
+	## reactive card (shield/trap per PlayDefenseCommand). The defense sheet
+	## is the confirm step, so this send stays immediate.
+	if phase == "defense" and _is_defense_target(state):
+		if card_type == "shield" or card_type == "defense" or card_type == "trap":
 			ConnectionManager.send_intent("play_defense", {
 				"cardId": card_id,
 				"targetTriggerId": String(state.get("pendingTriggerId", "")),
 			})
 		return
 
-	## Variable Value Cards ("Anchor" subtype, see
-	## server/src/data/card-catalog.json vvc-1..5) are selected rather than
-	## played directly — they are consumed by eval_function/force_eval.
+	if phase != "play" or not GameModel.is_local_turn():
+		return
+	if int(local_player.get("actionsUsedThisTurn", 0)) >= 2:
+		_toast("No actions left — end your turn.")
+		return
+
+	## Anchors are fuel for Evaluate. They are not plays.
 	if subtype == "Anchor":
-		if GameModel.selected_variable_value_card_id == card_id:
-			GameModel.selected_variable_value_card_id = ""
-		else:
-			GameModel.selected_variable_value_card_id = card_id
-		_render_from_model()
-		return
-
-	if card_type == "forceEval":
-		if GameModel.selected_variable_value_card_id == "":
-			_show_error("", "Select an Anchor (value) card first")
-			return
-		ConnectionManager.send_intent("force_eval", {
-			"variableValueCardId": GameModel.selected_variable_value_card_id,
-		})
-		GameModel.selected_variable_value_card_id = ""
-		return
-
-	if card_type == "offensive" or card_type == "martialTheorem":
-		var opponent_id: String = String(GameModel.opponent_player().get("sessionId", ""))
-		if opponent_id == "":
-			_show_error("", "No opponent to target")
-			return
-		var payload: Dictionary = {
-			"cardId": card_id,
-			"target": {"kind": "opp", "id": opponent_id},
-		}
-		var factor_id: String = GameModel.selected_factor_card_id
-		if factor_id != "" and _hand_has_card(hand, factor_id):
-			payload["numberFactorCardIds"] = [factor_id]
-		ConnectionManager.send_intent("play_card", payload)
-		GameModel.selected_factor_card_id = ""
-		return
-
-	## Mod Cage rewrites an own board's expression — target the first active
-	## own board (same shape the generic board-scoped fallthrough sends).
-	if card_type == "modular":
-		var mod_board_id: String = _first_active_board_id(local_player)
-		var mod_target: Dictionary = {"kind": "self_board", "id": mod_board_id} if mod_board_id != "" else {"kind": "none"}
-		ConnectionManager.send_intent("play_card", {
-			"cardId": card_id,
-			"target": mod_target,
-		})
-		return
-
-	## Fermat Echo attacks the opponent's function — target their first
-	## active board (opponent boards are public in snapshots).
-	if card_type == "ntTheorem":
-		var opp_board_id: String = _first_active_board_id(GameModel.opponent_player())
-		var nt_target: Dictionary = {"kind": "opp_board", "id": opp_board_id} if opp_board_id != "" else {"kind": "none"}
-		ConnectionManager.send_intent("play_card", {
-			"cardId": card_id,
-			"target": nt_target,
-		})
-		return
-
-	## Vector Shift / Matrix Weave create a new board on the caster — the
-	## server mints the board id, so no target is needed ('none').
-	if card_type == "vector" or card_type == "matrix":
-		ConnectionManager.send_intent("play_card", {
-			"cardId": card_id,
-			"target": {"kind": "none"},
-		})
-		return
-
-	## Transform Lens rewrites an own matrix board to its LUP U factor —
-	## prefer the first active own matrix board, else first active board.
-	if card_type == "transform":
-		var lens_board_id: String = _first_active_matrix_board_id(local_player)
-		if lens_board_id == "":
-			lens_board_id = _first_active_board_id(local_player)
-		var lens_target: Dictionary = {"kind": "self_board", "id": lens_board_id} if lens_board_id != "" else {"kind": "none"}
-		ConnectionManager.send_intent("play_card", {
-			"cardId": card_id,
-			"target": lens_target,
-		})
-		return
-
-	## Eigen Lance kills a singular opponent matrix board — prefer their
-	## first active matrix board, else their first active board.
-	if card_type == "eigenvalue":
-		var lance_board_id: String = _first_active_matrix_board_id(GameModel.opponent_player())
-		if lance_board_id == "":
-			lance_board_id = _first_active_board_id(GameModel.opponent_player())
-		var lance_target: Dictionary = {"kind": "opp_board", "id": lance_board_id} if lance_board_id != "" else {"kind": "none"}
-		ConnectionManager.send_intent("play_card", {
-			"cardId": card_id,
-			"target": lance_target,
-		})
-		return
-
-	if card_type == "trap":
-		if String(local_player.get("trapCardId", "")) != "":
-			_show_error("", "Trap slot already occupied")
-			return
-		## `trigger` is optional and ignored server-side — the server derives
-		## trap behavior from the card's catalog entry.
-		ConnectionManager.send_intent("set_trap", {"cardId": card_id})
+		_toast("Anchors are spent through Evaluate, not played.")
 		return
 
 	if card_type == "shield":
-		_show_error("", "Shield is reactive — wait for defense phase")
+		_toast("Shield answers an attack. Wait for the defense window.")
+		return
+
+	if subtype == "Eval":
+		_pending_force_eval = false
+		_open_anchor_sheet()
+		return
+
+	if card_type == "forceEval":
+		_stage(clicked_card, "showdown", "Both live boards score. The higher result wins.", "Open anchors", true, _begin_showdown)
 		return
 
 	if _is_number_card(clicked_card):
-		if GameModel.selected_factor_card_id == card_id:
-			GameModel.selected_factor_card_id = ""
-		else:
-			GameModel.selected_factor_card_id = card_id
-		_render_from_model()
+		_stage(clicked_card, "number", "Arms this factor onto your next attack. It is not a play.", "Arm factor", true, _confirm_factor.bind(card_id))
 		return
 
-	## The 'Eval' action card is consumed by eval_function — clicking it is
-	## a shortcut for the Evaluate button once an Anchor is selected.
-	if subtype == "Eval":
-		if not _try_send_eval():
-			_show_error("", "Needs: play phase, an active board, and a selected Anchor")
+	if card_type == "offensive" or card_type == "martialTheorem":
+		if bool(local_player.get("aggressiveActionUsedThisTurn", false)):
+			_toast("Your one attack is already spent this turn.")
+			return
+		var opponent_id: String = String(GameModel.opponent_player().get("sessionId", ""))
+		if opponent_id == "":
+			_toast("No opponent to target.")
+			return
+		var note := "Hits their HP. They get a defense window."
+		var factor_id: String = GameModel.selected_factor_card_id
+		if factor_id != "" and _hand_has_card(hand, factor_id):
+			note += " Factor %s is armed." % String(CardButtonScript.CARD_SIGILS.get(factor_id, "×"))
+		_stage(clicked_card, "staged play · aggressive", note, "Play attack", true, _confirm_attack.bind(card_id))
 		return
 
-	## Composition opens the targeting bar's two-board pick (any mode):
-	## outer board, then inner board, then the outer's variable — sending
-	## play_card {target: self_board=outer, secondaryBoardId: inner,
-	## variable?} when done. Fewer than two own active boards can't
-	## compose at all, so the bar refuses to open.
+	if card_type == "trap":
+		if String(local_player.get("trapCardId", "")) != "" or bool(local_player.get("trapSet", false)):
+			_toast("Trap slot already occupied.")
+			return
+		_stage(clicked_card, "staged play", "Sets a private trap. Opponents only see that one is armed.", "Set trap", true, _confirm_trap.bind(card_id))
+		return
+
+	if card_type == "vector" or card_type == "matrix":
+		_stage(clicked_card, "staged play", "This play needs no board.", "Play", true, _confirm_none_play.bind(card_id))
+		return
+
+	if card_type in ["modular", "ntTheorem", "transform", "eigenvalue"]:
+		_stage_board_target(clicked_card)
+		return
+
 	if card_type == "composition":
-		_begin_target_flow("composition", card_id, card_type)
+		_stage_board_flow("composition", clicked_card, "Click a glowing board — outer first, then the inner.")
 		return
 
-	## Variable Isolation overlay (server modes.ts offensiveTargeting):
-	## derivative/limit may strike an OPPONENT board — the mode's only kill
-	## mechanic — so in VI they divert to the targeting bar's "vi_strike"
-	## flow (one board pick over every active board, then variable)
-	## instead of the self_board fallthrough. Outside VI the fallthrough
-	## shape below is unchanged. confirmed_mode is the room's
-	## authoritative mode echoed by `joined` (a seat reclaim keeps the
-	## room's mode regardless of the picker's request).
 	if (card_type == "derivative" or card_type == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
-		_begin_target_flow("vi_strike", card_id, card_type)
+		_stage_board_flow("vi_strike", clicked_card, "Click a glowing board, then the letter that survives.")
 		return
 
-	## Board-scoped plays default to the first active own board. Intended
-	## fallthrough citizens: addTerm, integral, derivative/limit outside VI,
-	## and addBoard/artifactTheorem — whose routed commands mint their own
-	## board / need no target, so the harmless self_board target rides
-	## along. Anything unrecognized lands here too; the server revalidates.
 	var board_id: String = _first_active_board_id(local_player)
-	var target: Dictionary = {"kind": "self_board", "id": board_id} if board_id != "" else {"kind": "none"}
-	ConnectionManager.send_intent("play_card", {
-		"cardId": card_id,
-		"target": target,
-	})
+	var note_self := "Applies to your live board." if board_id != "" else "This play needs no board."
+	_stage(clicked_card, "staged play", note_self, "Play", true, _confirm_self_play.bind(card_id))
 
 
 func _update_action_button_states(local_player: Dictionary) -> void:
@@ -1773,56 +2343,68 @@ func _update_action_button_states(local_player: Dictionary) -> void:
 	var is_local_turn: bool = GameModel.is_local_turn()
 
 	## End Turn is only meaningful in the local play phase — enabling it in
-	## waiting/construction/draw just earns a server rejection. During
-	## defense the defender answers via the banner's Pass button instead
-	## (which also sends end_turn).
-	end_turn_button.disabled = not is_local_turn or phase != "play"
+	## waiting/construction/draw just earns a server rejection. Contextual
+	## visibility keeps irrelevant controls out of the center of attention;
+	## during defense the defender answers via the banner instead.
+	var show_turn_actions: bool = is_local_turn and phase == "play"
+	end_turn_button.visible = show_turn_actions
+	end_turn_button.disabled = not show_turn_actions
+	end_turn_button.text = "END TURN"
 
 	var has_active_board: bool = _first_active_board_id(local_player) != ""
-	var has_eval_card: bool = false
-	for card in local_player.get("hand", []):
-		if String(card.get("subtype", "")) == "Eval":
-			has_eval_card = true
-			break
-
-	## evalLegal/drawsRemaining are server-computed advisory flags on the
-	## local player's own snapshot entry (wave-10 T6) — they only gate the
-	## UI; the server still validates every intent. evalLegal already
-	## encodes play-phase + turn-owner + live-board + Anchor + Eval-card;
-	## the label below still reads the local hand only to explain which
-	## prerequisite is missing.
-	var eval_legal: bool = bool(local_player.get("evalLegal", false))
-	evaluate_button.visible = has_active_board
-	evaluate_button.disabled = (
-		not eval_legal
-		or GameModel.selected_variable_value_card_id == ""
-	)
-	if not has_eval_card:
-		evaluate_button.text = "Needs Evaluate card"
-	elif GameModel.selected_variable_value_card_id == "":
-		evaluate_button.text = "Select Anchor + Evaluate"
-	else:
-		evaluate_button.text = "Evaluate"
+	var has_eval_card: bool = _hand_has_eval_card(local_player)
+	var actions_used: int = int(local_player.get("actionsUsedThisTurn", 0))
+	## evalLegal stays false until an anchor is selected, so it cannot gate
+	## the button that opens the anchor sheet. The server still rejects a
+	## bad eval_function.
+	var can_open_eval := show_turn_actions and has_eval_card and has_active_board and actions_used < 2
+	evaluate_button.visible = show_turn_actions
+	evaluate_button.text = "EVALUATE"
+	evaluate_button.disabled = not can_open_eval
+	evaluate_button.tooltip_text = "Pick an anchor, then score the live board" if can_open_eval else "Needs your turn, a live board, the Evaluate card, and an action"
+	_anchor_slot.visible = false
+	action_buttons.visible = show_turn_actions
 
 	## drawsRemaining is 2 while the local draw step is open, 0 otherwise.
 	var draws_remaining: int = int(local_player.get("drawsRemaining", 0))
-	var can_draw: bool = phase == "draw" and draws_remaining > 0
-	draw_fcc_button.disabled = not can_draw
-	draw_number_button.disabled = not can_draw
-	draw_action_button.disabled = not can_draw
+	var can_draw: bool = phase == "draw" and is_local_turn and draws_remaining > 0
+	deck_buttons.visible = true
+	deck_buttons.modulate = Color.WHITE
+	draw_fcc_button.disabled = false
+	draw_number_button.disabled = false
+	draw_action_button.disabled = false
 	_update_draw_button_labels()
 
 
-## Restores the draw-button captions, tagging the armed deck with " ·1".
+## Deck faces stay ƒ / n / §. The armed pile glows. The seam hint carries
+## the two-click contract: one pile twice, or two piles once.
 func _update_draw_button_labels() -> void:
 	var buttons: Dictionary = {
 		"fcc": draw_fcc_button,
 		"number": draw_number_button,
 		"action": draw_action_button,
 	}
+	var can_draw: bool = (
+		String(GameModel.state.get("phase", "")) == "draw"
+		and GameModel.is_local_turn()
+		and int(GameModel.local_player().get("drawsRemaining", 0)) > 0
+	)
 	for deck in buttons:
 		var button: Button = buttons[deck]
-		button.text = String(DECK_BUTTON_BASE_TEXT[deck]) + (" ·1" if _armed_deck == deck else "")
+		if not can_draw:
+			button.tooltip_text = "Draw is only open during your Draw Phase"
+		elif _armed_deck == "":
+			button.tooltip_text = "Click twice for 2, or click a second pile for 1 and 1"
+		elif _armed_deck == deck:
+			button.tooltip_text = "Click again to draw 2 from this pile"
+		else:
+			button.tooltip_text = "Click to split: one from each pile"
+	if table != null and table.has_method("mark_armed_deck"):
+		table.call("mark_armed_deck", _armed_deck if can_draw else "")
+	if _draw_hint_label != null:
+		_draw_hint_label.text = ""
+	if _draw_countdown_label != null:
+		_draw_countdown_label.visible = false
 
 
 func _on_draw_fcc_pressed() -> void:
@@ -1843,6 +2425,11 @@ func _send_draw(deck: String) -> void:
 	## single-card-per-click intent. The first click only "arms" a deck; the
 	## second sends — same deck draws 2, a different deck splits 1+1.
 	## See report.md "Wave 5 inconsistencies".
+	var phase: String = String(GameModel.state.get("phase", ""))
+	if phase != "draw" or not GameModel.is_local_turn():
+		return
+	if int(GameModel.local_player().get("drawsRemaining", 0)) <= 0:
+		return
 	if _armed_deck == "":
 		_armed_deck = deck
 		_update_draw_button_labels()
@@ -1854,6 +2441,9 @@ func _send_draw(deck: String) -> void:
 		choices = [{"deck": _armed_deck, "count": 1}, {"deck": deck, "count": 1}]
 	_armed_deck = ""
 	_update_draw_button_labels()
+	if _choice_total(choices) != 2:
+		return
+	_fly_deck = deck
 	ConnectionManager.send_intent("draw_cards", {
 		"deckChoices": choices,
 	})
@@ -1861,6 +2451,447 @@ func _send_draw(deck: String) -> void:
 
 func _on_end_turn_pressed() -> void:
 	ConnectionManager.send_intent("end_turn", {})
+
+
+func _choice_total(choices: Array) -> int:
+	var total := 0
+	for choice in choices:
+		if choice is Dictionary:
+			total += int(choice.get("count", 0))
+	return total
+
+
+func _deck_button(deck: String) -> Button:
+	match deck:
+		"fcc":
+			return draw_fcc_button
+		"number":
+			return draw_number_button
+		_:
+			return draw_action_button
+
+
+func _park_anchor(button: Control) -> void:
+	if button.get_parent() != _anchor_slot:
+		button.reparent(_anchor_slot)
+	button.position = (_anchor_slot.size - CardButtonScript.FACE_SIZE) * 0.5
+	_anchor_slot_label.visible = false
+
+
+## Deal and summon travel. `from` and `to` are the ghost's top-left.
+## The real card stays in the hand until the server removes it.
+func _fly_after_layout(from: Vector2, card: Control) -> void:
+	_fly_laid.call_deferred(from, card)
+
+
+func _fly_laid(from: Vector2, card: Control) -> void:
+	if not is_instance_valid(card):
+		return
+	_fly(from, card.get_global_rect().position)
+
+
+func _fly(from: Vector2, to: Vector2) -> void:
+	if from == Vector2.ZERO and to == Vector2.ZERO:
+		return
+	var ghost := _card_ghost(Color(0.78, 0.64, 0.34))
+	ghost.global_position = from
+	ghost.rotation = -0.4
+	ghost.pivot_offset = ghost.size * 0.5
+	var mid := (from + to) * 0.5 + Vector2(0, -42)
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ghost, "global_position", mid, 0.16)
+	tween.parallel().tween_property(ghost, "rotation", 0.16, 0.16)
+	tween.tween_property(ghost, "global_position", to, 0.18)
+	tween.parallel().tween_property(ghost, "rotation", 0.0, 0.18)
+	tween.parallel().tween_property(ghost, "modulate:a", 0.0, 0.18)
+	tween.tween_callback(ghost.queue_free)
+
+
+func _pop_defense_banner() -> void:
+	_defense_banner.pivot_offset = _defense_banner.custom_minimum_size * 0.5
+	_defense_banner.scale = Vector2(0.982, 0.982)
+	_defense_banner.rotation_degrees = 0.7
+	_defense_banner.modulate.a = 1.0
+	if _defense_pop != null and _defense_pop.is_valid():
+		_defense_pop.kill()
+	_defense_pop = create_tween()
+	_defense_pop.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_defense_pop.tween_property(_defense_banner, "scale", Vector2.ONE, 0.38)
+	_defense_pop.parallel().tween_property(_defense_banner, "rotation_degrees", 0.0, 0.38)
+	_sting(Color(0.95, 0.55, 0.28))
+
+
+func _sting(tint: Color) -> void:
+	if _playmat != null and _playmat.has_method("sting"):
+		_playmat.call("sting", tint)
+
+
+func _table_fx() -> TableFx:
+	if table != null and table.get("fx") != null:
+		return table.fx as TableFx
+	return null
+
+
+func _fx_attack(damage: float, target_id := "") -> void:
+	var fx := _table_fx()
+	if fx == null:
+		return
+	var hits_local := target_id == GameModel.local_session_id
+	if target_id == "":
+		hits_local = not GameModel.is_local_turn()
+	var defender: PlayerPanel = local_panel if hits_local else opponent_panel
+	var attacker: PlayerPanel = opponent_panel if hits_local else local_panel
+	var index := 0
+	if _pending_hit_board != "" and defender.has_method("index_for_board"):
+		var named := int(defender.call("index_for_board", _pending_hit_board))
+		if named >= 0:
+			index = named
+	_pending_hit_board = ""
+	var from_pt := attacker.plate_point()
+	var to_pt := defender.point_for_index(index) if defender.has_method("point_for_index") else defender.plate_point()
+	fx.slash(from_pt, to_pt)
+	if damage <= 0.0:
+		fx.float_num(to_pt, "0", "neutral")
+	else:
+		fx.float_num(to_pt, "−%.1f" % damage, "dmg")
+		fx.shake(table.get_node_or_null("Shell/Main") as Control)
+		if defender.has_method("hit_shake"):
+			defender.hit_shake(index)
+		if defender.has_method("_hurt_pop"):
+			defender._hurt_pop()
+
+
+func _fx_eval(is_local: bool, gain: float, index := 0) -> void:
+	var panel: PlayerPanel = local_panel if is_local else opponent_panel
+	_mark_eval(panel, index, "+%.1f" % gain, true)
+	_sting(ReadingRoom.BRASS)
+
+
+func _fx_play(is_local: bool) -> void:
+	var fx := _table_fx()
+	if fx == null:
+		return
+	var at := hand_vbox.get_global_rect().get_center() if is_local else opponent_panel.plate_point()
+	fx.sparks(at, 10)
+
+
+func _fx_sparks_at(at: Vector2) -> void:
+	var fx := _table_fx()
+	if fx:
+		fx.sparks(at)
+
+
+func _fx_win() -> void:
+	var fx := _table_fx()
+	if fx:
+		fx.confetti()
+
+
+## Card-back ghost. Not the hand button, so the cursor card is never freed.
+func _card_ghost(accent: Color) -> Control:
+	var ghost := Panel.new()
+	ghost.custom_minimum_size = CardButtonScript.FACE_SIZE
+	ghost.size = CardButtonScript.FACE_SIZE
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.z_index = 40
+	ghost.add_theme_stylebox_override("panel", ReadingRoom.shadow_only(4.0, true))
+	ReadingRoom.dress_paper(ghost, 4.0, 3.0, 24.0, 1.0)
+	var stock := ghost.get_node_or_null("PaperStock") as ColorRect
+	if stock != null:
+		var mat := stock.material as ShaderMaterial
+		if mat:
+			mat.set_shader_parameter("stripe", accent)
+	var mark := Label.new()
+	mark.text = "∑"
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ReadingRoom.apply_label(mark, ReadingRoom.serif_italic(), 36, accent)
+	ghost.add_child(mark)
+	table.add_child(ghost)
+	return ghost
+
+
+func _dress_chrome() -> void:
+	var title := get_node_or_null("CanvasLayer/Lobby/Margin/Column/Title") as Label
+	if title != null:
+		title.add_theme_font_size_override("font_size", 68)
+		title.add_theme_color_override("font_color", Color(0.97, 0.9, 0.72))
+		title.add_theme_constant_override("outline_size", 10)
+		title.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.03, 0.9))
+	var blurb := get_node_or_null("CanvasLayer/Lobby/Margin/Column/Blurb") as Label
+	if blurb != null:
+		blurb.add_theme_color_override("font_color", Color(0.82, 0.8, 0.72))
+		blurb.add_theme_font_size_override("font_size", 18)
+	for field in [ip_line_edit, _name_line_edit, _room_line_edit]:
+		field.add_theme_stylebox_override("normal", _field_style(false))
+		field.add_theme_stylebox_override("focus", _field_style(true))
+		field.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	_paint_button(connect_button, ReadingRoom.BRASS, ReadingRoom.BRASS_2)
+	connect_button.add_theme_color_override("font_color", Color(0.102, 0.071, 0.024))
+	_paint_button(_refresh_rooms_button, ReadingRoom.PANEL_3, ReadingRoom.LINE_LIT)
+	_style_line_button(end_turn_button)
+	end_turn_button.text = "END TURN"
+	_style_brass_command(evaluate_button)
+	evaluate_button.text = "EVALUATE"
+	_paint_button(_leave_button, ReadingRoom.PANEL_3, ReadingRoom.LINE_LIT)
+	_paint_button(_rematch_button, ReadingRoom.RED, ReadingRoom.RED_2)
+	_stack_button(draw_fcc_button, ReadingRoom.PAPER_2, ReadingRoom.EDGE_FCC)
+	_stack_button(draw_number_button, ReadingRoom.PAPER_2, ReadingRoom.EDGE_NUMBER)
+	_stack_button(draw_action_button, ReadingRoom.PAPER_2, ReadingRoom.EDGE_ACTION)
+	_anchor_slot.add_theme_stylebox_override("panel", _slot_style())
+	ReadingRoom.dress_sheet(construction_panel, 4.0)
+
+
+func _field_style(focused: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = ReadingRoom.PANEL_3
+	sb.border_color = ReadingRoom.BRASS if focused else ReadingRoom.LINE_LIT
+	sb.set_border_width_all(1 if not focused else 2)
+	sb.set_corner_radius_all(3)
+	sb.set_content_margin_all(10)
+	return sb
+
+
+func _style_brass_command(button: Button) -> void:
+	var fill := ReadingRoom.brass_button()
+	var hover := ReadingRoom.brass_button()
+	hover.bg_color = ReadingRoom.BRASS.lightened(0.08)
+	var ink := Color(0.102, 0.071, 0.024)
+	button.add_theme_stylebox_override("normal", fill)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", fill)
+	button.add_theme_stylebox_override("focus", fill)
+	button.add_theme_stylebox_override("disabled", ReadingRoom.pit_disabled())
+	button.add_theme_color_override("font_color", ink)
+	button.add_theme_color_override("font_hover_color", ink)
+	button.add_theme_color_override("font_pressed_color", ink)
+	button.add_theme_color_override("font_disabled_color", ReadingRoom.CHALK_3)
+	button.add_theme_font_override("font", ReadingRoom.mono_medium())
+	button.add_theme_font_size_override("font_size", 11)
+	if not button.has_meta("cmd_lift"):
+		button.set_meta("cmd_lift", true)
+		ReadingRoom.wrap_for_lift(button)
+		button.mouse_entered.connect(func() -> void:
+			if not button.disabled:
+				ReadingRoom.lift_y(button, -1.0, 0.16)
+		)
+		button.mouse_exited.connect(func() -> void:
+			ReadingRoom.lift_y(button, 0.0, 0.16)
+		)
+
+
+func _style_line_button(button: Button) -> void:
+	var line := ReadingRoom.ink_button()
+	var hover := ReadingRoom.ink_button()
+	hover.bg_color = ReadingRoom.PIT
+	hover.border_color = ReadingRoom.CHALK_3
+	button.add_theme_stylebox_override("normal", line)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
+	button.add_theme_stylebox_override("focus", line)
+	button.add_theme_stylebox_override("disabled", ReadingRoom.pit_disabled())
+	button.add_theme_color_override("font_color", ReadingRoom.CHALK_2)
+	button.add_theme_color_override("font_hover_color", ReadingRoom.CHALK)
+	button.add_theme_color_override("font_pressed_color", ReadingRoom.CHALK)
+	button.add_theme_color_override("font_disabled_color", ReadingRoom.CHALK_3)
+	button.add_theme_font_override("font", ReadingRoom.mono_medium())
+	button.add_theme_font_size_override("font_size", 11)
+
+
+func _paint_button(button: Button, fill: Color, edge: Color) -> void:
+	button.add_theme_color_override("font_color", Color(0.98, 0.96, 0.9))
+	button.add_theme_stylebox_override("normal", _metal(fill, edge, false))
+	button.add_theme_stylebox_override("hover", _metal(fill.lightened(0.12), edge.lightened(0.1), false))
+	button.add_theme_stylebox_override("pressed", _metal(fill.darkened(0.15), edge, false))
+	button.add_theme_stylebox_override("focus", _metal(fill, edge, false))
+	button.add_theme_stylebox_override("disabled", ReadingRoom.pit_disabled())
+
+
+func _stack_button(button: Button, _fill: Color, edge: Color) -> void:
+	button.add_theme_color_override("font_color", edge)
+	button.add_theme_color_override("font_hover_color", edge.lightened(0.12))
+	button.add_theme_color_override("font_pressed_color", edge)
+	button.add_theme_color_override("font_disabled_color", edge)
+	ReadingRoom.dress_paper(button, 3.0, 3.0, 9.0, 0.0)
+	var stripe := button.get_node_or_null("PaperStripe") as ColorRect
+	if stripe != null:
+		stripe.color = edge
+	if button.has_meta("paper_mat"):
+		var mat := button.get_meta("paper_mat") as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("stripe", edge)
+
+
+func _metal(fill: Color, edge: Color, stack: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = edge
+	sb.set_border_width_all(1)
+	if stack:
+		sb.border_width_left = 3
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	return sb
+
+
+func _slot_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = ReadingRoom.PAPER_2
+	sb.border_color = ReadingRoom.PLUM
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.corner_detail = 12
+	sb.anti_aliasing = true
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 6)
+	return sb
+
+
+const DropPadScript = preload("res://scripts/DropPad.gd")
+
+
+func _arm_drop_pads() -> void:
+	_arm_pad(_anchor_slot, "anchor")
+	_arm_pad(_defense_banner, "defense")
+
+
+func _arm_pad(node: Control, zone: String) -> void:
+	node.set_script(DropPadScript)
+	node.zone_name = zone
+
+
+## True when this dragged card may land on `zone`.
+## Zones: self (your spell), opp (their spell), anchor (the pin), defense.
+func drop_zone_allows(zone: String, data: Variant) -> bool:
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	if String(data.get("kind", "")) != "nerdcard":
+		return false
+	var card_id := String(data.get("card_id", ""))
+	var button: Variant = _hand_buttons.get(card_id)
+	if button == null or not is_instance_valid(button):
+		return false
+	if bool(button.disabled):
+		return false
+	return _zones_for_button(button).has(zone)
+
+
+func receive_card_drop(zone: String, data: Variant) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var card_id := String(data.get("card_id", ""))
+	var button: Variant = _hand_buttons.get(card_id)
+	if button == null or not is_instance_valid(button):
+		return
+	var origin: Vector2 = get_global_mouse_position() - CardButtonScript.FACE_SIZE * 0.5
+	_slam(origin, _zone_point(zone) - CardButtonScript.FACE_SIZE * 0.5, _zone_tint(zone))
+	_on_card_clicked(card_id)
+
+
+func _on_card_drag_started(card_id: String) -> void:
+	var button: Variant = _hand_buttons.get(card_id)
+	if button == null:
+		return
+	var zones: Array = _zones_for_button(button)
+	local_panel.set_drop_glow(zones.has("self"))
+	opponent_panel.set_drop_glow(zones.has("opp"))
+	_pad_glow(_anchor_slot, zones.has("anchor"))
+	_pad_glow(_defense_banner, zones.has("defense"))
+
+
+func _on_card_drag_finished(card_id: String, success: bool, at: Vector2) -> void:
+	_clear_drop_glow()
+	if success:
+		return
+	var button: Variant = _hand_buttons.get(card_id)
+	if button is Control and is_instance_valid(button):
+		_fly(at - CardButtonScript.FACE_SIZE * 0.5, (button as Control).get_global_rect().position)
+
+
+func _clear_drop_glow() -> void:
+	local_panel.set_drop_glow(false)
+	opponent_panel.set_drop_glow(false)
+	_pad_glow(_anchor_slot, false)
+	_pad_glow(_defense_banner, false)
+
+
+func _pad_glow(node: Control, on: bool) -> void:
+	node.modulate = Color(1.25, 1.1, 0.75) if on else Color.WHITE
+
+
+func _zones_for_button(button: CardButton) -> Array:
+	var phase := String(GameModel.state.get("phase", ""))
+	var type_name := button.card_type
+	var subtype := button.card_subtype
+	if phase == "defense":
+		if _is_defense_target(GameModel.state) and (type_name == "shield" or type_name == "trap"):
+			return ["defense"]
+		return []
+	if subtype == "Anchor" or button.card_id.begins_with("vvc-"):
+		return ["anchor"]
+	if subtype == "Prime" or subtype == "Irrational" or button.card_id.begins_with("num-"):
+		return ["opp"]
+	if type_name in ["offensive", "martialTheorem", "ntTheorem", "eigenvalue"]:
+		return ["opp"]
+	if (type_name == "derivative" or type_name == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
+		return ["self", "opp"]
+	return ["self"]
+
+
+func _zone_point(zone: String) -> Vector2:
+	match zone:
+		"opp":
+			return opponent_panel.plate_point()
+		"anchor":
+			return _anchor_slot.get_global_rect().get_center()
+		"defense":
+			return _defense_banner.get_global_rect().get_center()
+		_:
+			return local_panel.plate_point()
+
+
+func _zone_tint(zone: String) -> Color:
+	match zone:
+		"opp":
+			return SEAT_RUST
+		"anchor":
+			return Color(0.86, 0.58, 0.28)
+		"defense":
+			return Color(0.95, 0.55, 0.28)
+		_:
+			return SEAT_TEAL
+
+
+func _slam(from: Vector2, to: Vector2, accent: Color) -> void:
+	var ghost := _card_ghost(accent)
+	ghost.global_position = from
+	ghost.rotation = -0.12
+	ghost.scale = Vector2(1.12, 1.12)
+	ghost.pivot_offset = ghost.size * 0.5
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ghost, "global_position", to, 0.1)
+	tween.parallel().tween_property(ghost, "rotation", 0.0, 0.1)
+	tween.parallel().tween_property(ghost, "scale", Vector2(1.24, 1.24), 0.08)
+	tween.tween_property(ghost, "scale", Vector2.ONE, 0.08)
+	tween.parallel().tween_property(ghost, "modulate:a", 0.0, 0.1)
+	tween.tween_callback(ghost.queue_free)
+	_sting(accent)
+	Sfx.play("summon")
 
 
 ## Sends eval_function against the first active board with the selected
@@ -1880,4 +2911,567 @@ func _try_send_eval() -> bool:
 
 
 func _on_evaluate_pressed() -> void:
-	_try_send_eval()
+	_pending_force_eval = false
+	_open_anchor_sheet()
+
+
+func _bind_moved_labels() -> void:
+	if table != null:
+		_turn_hint_label = table.find_child("TurnHint", true, false) as RichTextLabel
+	if local_panel != null:
+		_hp_delta_local = local_panel.find_child("HpDelta", true, false) as Label
+	if opponent_panel != null:
+		_hp_delta_opponent = opponent_panel.find_child("HpDelta", true, false) as Label
+
+
+func _toast(message: String, bad := true) -> void:
+	var fx := _table_fx()
+	if fx != null and message != "":
+		fx.toast(message, bad)
+
+
+func _stage(card: Dictionary, kind: String, note: String, confirm: String, enabled: bool, action: Callable) -> void:
+	_staged_card_id = String(card.get("id", ""))
+	_stage_confirm = action
+	var title := String(card.get("name", CardButtonScript.CARD_NAMES.get(_staged_card_id, _staged_card_id)))
+	var desc := String(CardButtonScript.CARD_EFFECTS.get(_staged_card_id, ""))
+	if table != null and table.has_method("open_tray"):
+		table.call("open_tray", kind, title, desc, note, confirm, enabled)
+	_mark_hand_pick()
+
+
+func _on_tray_confirmed() -> void:
+	var action := _stage_confirm
+	_close_stage(false)
+	if action.is_valid():
+		action.call()
+
+
+func _on_tray_cancelled() -> void:
+	_close_stage(true)
+
+
+func _close_stage(cancel_flow: bool) -> void:
+	_staged_card_id = ""
+	_stage_confirm = Callable()
+	if table != null and table.has_method("close_tray"):
+		table.call("close_tray")
+	if cancel_flow and _target_flow != "":
+		_cancel_target_flow()
+	_mark_hand_pick()
+
+
+func _retire_stage(phase: String, is_mine: bool, local_player: Dictionary) -> void:
+	if _staged_card_id == "":
+		return
+	var gone := not _hand_has_card(local_player.get("hand", []), _staged_card_id)
+	if phase != "play" or not is_mine or gone:
+		_close_stage(true)
+
+
+func _mark_hand_pick() -> void:
+	for card_id in _hand_buttons.keys():
+		var button: Node = _hand_buttons[card_id]
+		if button == null or not is_instance_valid(button) or not button.has_method("set_selected"):
+			continue
+		button.call(
+			"set_selected",
+			String(card_id) == _staged_card_id
+			or String(card_id) == GameModel.selected_factor_card_id
+			or String(card_id) == _target_card_id
+		)
+
+
+func _confirm_factor(card_id: String) -> void:
+	if GameModel.selected_factor_card_id == card_id:
+		GameModel.selected_factor_card_id = ""
+	else:
+		GameModel.selected_factor_card_id = card_id
+	_mark_hand_pick()
+
+
+func _confirm_attack(card_id: String) -> void:
+	var opponent_id := String(GameModel.opponent_player().get("sessionId", ""))
+	if opponent_id == "":
+		_toast("No opponent to target.")
+		return
+	var payload: Dictionary = {
+		"cardId": card_id,
+		"target": {"kind": "opp", "id": opponent_id},
+	}
+	var factor_id := GameModel.selected_factor_card_id
+	var hand: Array = GameModel.local_player().get("hand", [])
+	if factor_id != "" and _hand_has_card(hand, factor_id):
+		payload["numberFactorCardIds"] = [factor_id]
+	ConnectionManager.send_intent("play_card", payload)
+	GameModel.selected_factor_card_id = ""
+
+
+func _confirm_trap(card_id: String) -> void:
+	ConnectionManager.send_intent("set_trap", {"cardId": card_id})
+
+
+func _confirm_none_play(card_id: String) -> void:
+	ConnectionManager.send_intent("play_card", {
+		"cardId": card_id,
+		"target": {"kind": "none"},
+	})
+
+
+func _confirm_self_play(card_id: String) -> void:
+	var board_id := _first_active_board_id(GameModel.local_player())
+	var target: Dictionary = {"kind": "self_board", "id": board_id} if board_id != "" else {"kind": "none"}
+	ConnectionManager.send_intent("play_card", {
+		"cardId": card_id,
+		"target": target,
+	})
+
+
+func _begin_showdown() -> void:
+	_pending_force_eval = true
+	_open_anchor_sheet()
+
+
+func _stage_board_target(card: Dictionary) -> void:
+	var card_id := String(card.get("id", ""))
+	var card_type := String(card.get("cardType", ""))
+	var candidates: Array = _board_target_candidates(card_type)
+	if candidates.is_empty():
+		_toast("No legal active board target.")
+		return
+	if candidates.size() == 1:
+		var only: Dictionary = candidates[0]
+		var expr := String(only.get("expression", "that board"))
+		_stage(card, "staged play", "Hits %s." % expr, "Play", true, _send_simple_board_play.bind(card_id, only))
+		return
+	_begin_board_target_flow(card_id, card_type, candidates)
+	_stage(card, "staged play", "Click a glowing board.", "Play", false, Callable())
+
+
+func _stage_board_flow(flow: String, card: Dictionary, note: String) -> void:
+	var card_id := String(card.get("id", ""))
+	var card_type := String(card.get("cardType", ""))
+	var candidates: Array = _own_board_candidates() if flow == "composition" else _all_board_candidates()
+	var needed := 2 if flow == "composition" else 1
+	if candidates.size() < needed:
+		_toast(_flow_empty_hint(flow))
+		return
+	_begin_target_flow(flow, card_id, card_type)
+	_stage(card, "staged play", note, "Play", false, Callable())
+
+
+func _open_anchor_sheet() -> void:
+	if _staged_card_id != "":
+		_close_stage(false)
+	var cards: Array = []
+	for card in GameModel.local_player().get("hand", []):
+		if typeof(card) != TYPE_DICTIONARY:
+			continue
+		if String(card.get("subtype", "")) != "Anchor":
+			continue
+		var card_id := String(card.get("id", ""))
+		cards.append({
+			"id": card_id,
+			"glyph": String(CardButtonScript.CARD_SIGILS.get(card_id, "?")),
+			"label": String(card.get("name", CardButtonScript.CARD_NAMES.get(card_id, "anchor"))),
+		})
+	if cards.is_empty():
+		_toast("Draw an anchor. Evaluate spends one.")
+		_pending_force_eval = false
+		return
+	var subtitle := "One anchor replaces every variable at once. This is the point you evaluate at."
+	var confirm := "Evaluate"
+	if _pending_force_eval:
+		subtitle = "Showdown needs one anchor. Both players evaluate at this value — pick the one that beats twice theirs."
+		confirm = "Showdown"
+	if table != null and table.has_method("open_anchors"):
+		table.call("open_anchors", cards, subtitle, confirm)
+
+
+func _on_anchor_chosen(card_id: String) -> void:
+	var force := _pending_force_eval
+	_pending_force_eval = false
+	if table != null and table.has_method("close_anchors"):
+		table.call("close_anchors")
+	GameModel.selected_variable_value_card_id = card_id
+	if force:
+		ConnectionManager.send_intent("force_eval", {"variableValueCardId": card_id})
+		GameModel.selected_variable_value_card_id = ""
+		return
+	if not _try_send_eval():
+		_toast("Evaluate needs your play, a live board, and this anchor.")
+
+
+func _on_anchors_closed() -> void:
+	_pending_force_eval = false
+
+
+func _open_eval_cinema(details: Dictionary, value_text: String, verdict: String, win: bool, lines: Array = []) -> void:
+	if table == null or not table.has_method("open_cinema"):
+		return
+	var boards: Array = GameModel.local_player().get("boards", [])
+	var index := int(details.get("boardIndex", 0))
+	var expr := ""
+	if index >= 0 and index < boards.size() and boards[index] is Dictionary:
+		expr = String((boards[index] as Dictionary).get("expression", ""))
+	if expr == "":
+		expr = "(blank)"
+	## The big number is the HP the server reported. The client does not score the board.
+	table.call("open_cinema", "evaluation", "Evaluation", "", value_text, verdict, win, lines, expr)
+
+
+func _eval_lines(details: Dictionary, outcome: String) -> Array:
+	var lines: Array = []
+	var anchor := _event_card_name(details)
+	if anchor != "":
+		lines.append("anchor · %s" % anchor)
+	if outcome != "":
+		lines.append(outcome)
+	return lines
+
+
+func _on_cinema_closed() -> void:
+	if String(GameModel.state.get("phase", "")) == "gameOver":
+		_render_game_over("gameOver", GameModel.state)
+
+
+func _clear_motion() -> void:
+	_fly_from.clear()
+	_fly_deck = ""
+	_pending_hit_board = ""
+	_showdown = {}
+	_soft_wipe = false
+	_build_word = ""
+	_ward_seen_local = false
+	_ward_seen_opp = false
+	_ward_ready = false
+
+
+func _remember_draw(details: Dictionary) -> void:
+	var deck := String(details.get("deck", ""))
+	var ids: Variant = details.get("cardIds", [])
+	if deck == "" or not (ids is Array):
+		return
+	for raw in ids:
+		var card_id := String(raw)
+		if card_id != "":
+			_fly_from[card_id] = deck
+
+
+func _room_mode() -> String:
+	var mode := String(GameModel.state.get("mode", ""))
+	if mode == "":
+		mode = ConnectionManager.confirmed_mode
+	return mode
+
+
+func _main_board(player: Dictionary) -> Dictionary:
+	var boards: Array = player.get("boards", [])
+	if boards.is_empty() or not (boards[0] is Dictionary):
+		return {}
+	return boards[0]
+
+
+func _expr_or_blank(board: Dictionary) -> String:
+	var expr := String(board.get("expression", ""))
+	return expr if expr != "" else "(blank)"
+
+
+func _open_showdown(actor_id: String, stalling: bool) -> void:
+	if table == null or not table.has_method("open_duel"):
+		return
+	var me := GameModel.local_player()
+	var them := GameModel.opponent_player()
+	var mine := _main_board(me)
+	var theirs := _main_board(them)
+	_showdown = {
+		"actor": actor_id,
+		"hp_me": int(me.get("hp10", 0)),
+		"hp_them": int(them.get("hp10", 0)),
+		"mine_alive": mine.get("isActive", true) != false and not mine.is_empty(),
+		"theirs_alive": theirs.get("isActive", true) != false and not theirs.is_empty(),
+		"at": Time.get_ticks_msec(),
+	}
+	var opp_name := String(them.get("displayName", ""))
+	if opp_name == "":
+		opp_name = "opponent"
+	var tag := "stalling showdown" if stalling else "force evaluation"
+	var sub := "Five quiet turns. Both main boards evaluate at 1." if stalling else "Both main boards evaluate. Beat twice their value to end the match."
+	table.call("open_duel", tag, "Showdown", sub, {
+		"who": "your board",
+		"expr": _expr_or_blank(mine),
+		"value": "…",
+		"lines": [],
+	}, {
+		"who": opp_name,
+		"expr": _expr_or_blank(theirs),
+		"value": "…",
+		"lines": [],
+	})
+	if String(GameModel.state.get("phase", "")) == "gameOver":
+		_settle_showdown()
+
+
+func _settle_showdown() -> void:
+	if _showdown.is_empty():
+		return
+	if table == null or not table.has_method("cinema_open") or not bool(table.call("cinema_open")):
+		_showdown = {}
+		return
+	var state := GameModel.state
+	var phase := String(state.get("phase", ""))
+	var me := GameModel.local_player()
+	var them := GameModel.opponent_player()
+	var mine := _main_board(me)
+	var theirs := _main_board(them)
+	var hp_me := int(me.get("hp10", 0))
+	var hp_them := int(them.get("hp10", 0))
+	var mine_alive: bool = mine.get("isActive", true) != false and not mine.is_empty()
+	var theirs_alive: bool = theirs.get("isActive", true) != false and not theirs.is_empty()
+	var changed: bool = hp_me != int(_showdown.get("hp_me", hp_me)) \
+		or hp_them != int(_showdown.get("hp_them", hp_them)) \
+		or mine_alive != bool(_showdown.get("mine_alive", mine_alive)) \
+		or theirs_alive != bool(_showdown.get("theirs_alive", theirs_alive))
+	var age := Time.get_ticks_msec() - int(_showdown.get("at", 0))
+	var reason := String(state.get("winReason", ""))
+	var winner: Variant = state.get("winner", null)
+	var winner_id := String(winner) if winner != null else ""
+	var dominated := phase == "gameOver" and reason == "force_eval_domination"
+	if not dominated and not changed and age < 700:
+		return
+	var actor := String(_showdown.get("actor", ""))
+	var local_nominated := actor == "" or actor == GameModel.local_session_id
+	var updates: Array = []
+	var verdict := "resolved"
+	var win := false
+	var subtitle := ""
+	if dominated:
+		var local_won := winner_id == GameModel.local_session_id
+		if local_won:
+			updates = [{"value": "wins", "tone": "win"}, {"value": "falls", "tone": "lose"}]
+			verdict = "DOMINATION"
+			win = true
+			subtitle = "Your board dominates."
+		else:
+			updates = [{"value": "falls", "tone": "lose"}, {"value": "wins", "tone": "win"}]
+			verdict = "DOMINATED"
+			win = false
+			subtitle = "%s dominates." % _seat_name(winner_id)
+	else:
+		var nom_dead: bool = (local_nominated and bool(_showdown.get("mine_alive", false)) and not mine_alive) \
+			or (not local_nominated and bool(_showdown.get("theirs_alive", false)) and not theirs_alive)
+		var d_me := hp_me - int(_showdown.get("hp_me", hp_me))
+		var d_them := hp_them - int(_showdown.get("hp_them", hp_them))
+		if nom_dead:
+			verdict = "NO DOMINATION"
+			subtitle = "The nomination fell."
+			updates = [
+				{"value": _hp_word(d_me), "tone": "lose" if local_nominated else ""},
+				{"value": _hp_word(d_them), "tone": "lose" if not local_nominated else ""},
+			]
+			var fallen: PlayerPanel = local_panel if local_nominated else opponent_panel
+			if fallen != null:
+				if fallen.has_method("erase_sweep"):
+					fallen.erase_sweep(0)
+				if fallen.has_method("_hurt_pop"):
+					fallen._hurt_pop()
+		else:
+			updates = [
+				{"value": _hp_word(d_me), "tone": ""},
+				{"value": _hp_word(d_them), "tone": ""},
+			]
+		if d_me != 0 and local_panel != null:
+			_float_at(local_panel.plate_point(), _hp_word(d_me), "gain" if d_me > 0 else "dmg")
+		if d_them != 0 and opponent_panel != null:
+			_float_at(opponent_panel.plate_point(), _hp_word(d_them), "gain" if d_them > 0 else "dmg")
+	_showdown = {}
+	if table.has_method("settle_cinema"):
+		table.call("settle_cinema", verdict, win, updates, subtitle)
+
+
+func _hp_word(delta10: int) -> String:
+	if delta10 == 0:
+		return "0"
+	var shown := float(delta10) / 10.0
+	if shown > 0.0:
+		return "+%.1f" % shown
+	return "−%.1f" % absf(shown)
+
+
+func _sweep_wiped(panel: PlayerPanel, before: Array) -> void:
+	if panel == null:
+		return
+	var now := {}
+	for fact in panel.board_facts():
+		if fact is Dictionary:
+			now[String(fact.get("id", ""))] = fact
+	for fact in before:
+		if fact is not Dictionary:
+			continue
+		var id := String(fact.get("id", ""))
+		var expr := String(fact.get("expr", ""))
+		if id == "" or expr == "":
+			continue
+		var cur: Variant = now.get(id, {})
+		if cur is not Dictionary:
+			continue
+		if not bool(cur.get("active", false)):
+			continue
+		if String(cur.get("expr", "")) != "":
+			continue
+		var index := int(cur.get("index", 0))
+		if panel.has_method("erase_sweep"):
+			panel.erase_sweep(index)
+		_fx_sparks_at(panel.point_for_index(index))
+
+
+func _float_rebuilt(panel: PlayerPanel, before: Array, word: String) -> void:
+	if panel == null or word == "":
+		return
+	var was := {}
+	for fact in before:
+		if fact is Dictionary:
+			was[String(fact.get("id", ""))] = fact
+	for fact in panel.board_facts():
+		if fact is not Dictionary:
+			continue
+		var id := String(fact.get("id", ""))
+		var expr := String(fact.get("expr", ""))
+		if not bool(fact.get("active", false)) or expr == "":
+			continue
+		var prev: Variant = was.get(id, {})
+		var fresh := not (prev is Dictionary) or (prev as Dictionary).is_empty()
+		if not fresh:
+			var old: Dictionary = prev
+			fresh = String(old.get("expr", "")) == "" or not bool(old.get("active", false))
+		if fresh:
+			_float_at(panel.point_for_index(int(fact.get("index", 0))), word, "gain")
+
+
+func _watch_ward(player: Dictionary, local: bool) -> void:
+	var on := bool(player.get("artifactTheoremActive", false)) if not player.is_empty() else false
+	var prev := _ward_seen_local if local else _ward_seen_opp
+	if local:
+		_ward_seen_local = on
+	else:
+		_ward_seen_opp = on
+	if _ward_ready and on and not prev:
+		_toast("Ward up — incoming attacks are halved." if local else "Opponent's ward halves your attacks.", false)
+
+
+func _pop_iso(badge: Label) -> void:
+	if badge == null:
+		return
+	badge.pivot_offset = badge.size * 0.5
+	if badge.has_meta("iso_tw"):
+		var old: Tween = badge.get_meta("iso_tw")
+		if old != null and old.is_valid():
+			old.kill()
+	badge.scale = Vector2(0.82, 0.82)
+	var tw := badge.create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(badge, "scale", Vector2(1.06, 1.06), 0.16)
+	tw.tween_property(badge, "scale", Vector2.ONE, 0.14)
+	badge.set_meta("iso_tw", tw)
+
+
+func _mark_eval(panel: PlayerPanel, index: int, text: String, erase: bool) -> void:
+	if panel == null:
+		return
+	if erase and panel.has_method("erase_sweep"):
+		panel.erase_sweep(index)
+	var at := panel.point_for_index(index) if panel.has_method("point_for_index") else panel.plate_point()
+	_float_at(at, text, "dmg" if text == "ERASED" else "gain")
+	_fx_sparks_at(at)
+
+
+func _float_at(at: Vector2, text: String, kind: String) -> void:
+	var fx := _table_fx()
+	if fx != null and text != "":
+		fx.float_num(at, text, kind)
+
+
+func _locate_board(board_id: String) -> Dictionary:
+	if board_id == "":
+		return {}
+	if local_panel != null and local_panel.has_method("index_for_board"):
+		var mine := int(local_panel.call("index_for_board", board_id))
+		if mine >= 0:
+			return {"panel": local_panel, "index": mine}
+	if opponent_panel != null and opponent_panel.has_method("index_for_board"):
+		var theirs := int(opponent_panel.call("index_for_board", board_id))
+		if theirs >= 0:
+			return {"panel": opponent_panel, "index": theirs}
+	return {}
+
+
+func _play_glyph(card_id: String) -> String:
+	if "derivative" in card_id:
+		return "d/dx"
+	if "integral" in card_id:
+		return "∫"
+	if "limit" in card_id:
+		return "lim"
+	if "add-term" in card_id:
+		return "+t"
+	if "modular" in card_id:
+		return "mod"
+	if "nt-theorem" in card_id or "fermat" in card_id:
+		return "a^p"
+	if "vector" in card_id:
+		return "→v"
+	if "matrix" in card_id:
+		return "[ ]"
+	if "transform" in card_id:
+		return "L·U"
+	if "eigenvalue" in card_id:
+		return "λ"
+	if "composition" in card_id:
+		return "∘"
+	if "add-board" in card_id:
+		return "⊥"
+	return ""
+
+
+func _play_card_motion(is_local: bool, details: Dictionary) -> void:
+	var card_id := String(details.get("cardId", ""))
+	if bool(details.get("pending", false)):
+		_pending_hit_board = String(details.get("targetBoardId", ""))
+		return
+	if card_id.begins_with("act-shield"):
+		_toast("Shield up — it absorbs the next hit.", false)
+		return
+	if card_id.begins_with("act-artifact"):
+		_toast("Ward up — incoming attacks are halved.", false)
+		return
+	if bool(details.get("boardDestroyed", false)):
+		var hit_id := String(details.get("targetBoardId", details.get("boardId", "")))
+		var hit := _locate_board(hit_id)
+		var hit_panel: PlayerPanel = hit.get("panel") as PlayerPanel
+		var hit_index := int(hit.get("index", 0))
+		if hit_panel == null:
+			hit_panel = local_panel if is_local else opponent_panel
+			hit_index = 0
+		if hit_panel != null:
+			if hit_panel.has_method("hit_shake"):
+				hit_panel.hit_shake(hit_index)
+			_float_at(hit_panel.point_for_index(hit_index), "SINGULAR", "dmg")
+		return
+	var board_id := String(details.get("boardId", ""))
+	if board_id == "":
+		board_id = String(details.get("targetBoardId", ""))
+	var glyph := _play_glyph(card_id)
+	if board_id == "" and glyph == "":
+		return
+	var found := _locate_board(board_id)
+	var panel: PlayerPanel = found.get("panel") as PlayerPanel
+	var index := int(found.get("index", 0))
+	if panel == null:
+		panel = local_panel if is_local else opponent_panel
+		index = 0
+	if panel == null:
+		return
+	if panel.has_method("flash_up"):
+		panel.flash_up(index)
+	if glyph != "":
+		_float_at(panel.point_for_index(index), glyph, "neutral")

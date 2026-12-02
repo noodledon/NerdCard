@@ -364,8 +364,8 @@ export class GameRoomState extends Schema {
 
 // ─── Hand Helper ───────────────────────────────────────────────────────────────
 //
-// ALL callers (T7 zone-transition callbacks, T10 FSM, T14 handlers) MUST use this
-// helper instead of direct `.push()` so that `handCount` stays in sync.
+// All callers MUST use this helper instead of direct `.push()` so that
+// `handCount` stays in sync.
 //
 // NOTE on StateView: the T6 spec warns that in schema >= 3.x you must also call
 // `client.view.add(card)`. That is NOT required in our v2.0.37 stack — the

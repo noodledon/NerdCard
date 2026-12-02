@@ -6,8 +6,8 @@
 | toString | math.js | GREEN | unwrap + `node.toString()` |
 | evaluate | math.js | GREEN | `parse` → `compile` → `evaluate(scope)`; numbers returned directly, Complex/Matrix wrapped |
 | derivative | math.js | GREEN | `math.derivative(node, var)` |
-| integrate | mathjs (polynomials) + hybrid (SymPy when USE_SYMPY=true) | YELLOW | mathjs fast-path integrates polynomials in the variable (incl. symbolic coefficients / constant denominators); non-polynomial input returns the stub and SymPy covers it when enabled |
-| limit | mathjs (polynomials) + hybrid (SymPy when USE_SYMPY=true) | YELLOW | mathjs fast-path evaluates polynomial limits by substitution at a finite approach point; non-polynomial or non-finite approach returns the stub and SymPy covers it when enabled |
+| integrate | mathjs (polynomials) + auto/hybrid (SymPy) | YELLOW | Default `USE_SYMPY` is `auto`: SymPy per call with math.js fallback. mathjs fast-path integrates polynomials in the variable (incl. symbolic coefficients / constant denominators); non-polynomial input returns the stub and SymPy covers it when the service is up. `true`/`required` is strict hybrid (no fallback); `false`/`off` is math.js only (tests pin this). |
+| limit | mathjs (polynomials) + auto/hybrid (SymPy) | YELLOW | Same routing as integrate. mathjs fast-path evaluates polynomial limits by substitution at a finite approach point; non-polynomial or non-finite approach returns the stub. |
 | simplify | math.js | GREEN | `math.simplify(node)` |
 | rationalize | math.js | GREEN | `math.rationalize(node)` |
 | symbolicEqual | math.js | GREEN | `math.symbolicEqual(nodeA, nodeB)` |
@@ -20,8 +20,8 @@
 | expm | math.js | GREEN | `math.expm(matrix)` via Padé approximant |
 | sqrtm | math.js | GREEN | `math.sqrtm(matrix)` |
 | lusolve | math.js | GREEN | `math.lusolve(A, b)` |
-| rref | math.js + hybrid (SymPy when USE_SYMPY=true) | GREEN | Exact Fraction Gauss–Jordan elimination (`math/rref.ts`); accepts `matrix(..)` and `[[..],[..]]` literals; serialized `matrix(..)` keeps fractions exact |
-| rank | math.js + hybrid (SymPy when USE_SYMPY=true) | GREEN | Non-zero row count of the mathjs rref — exact for exact input |
+| rref | math.js + auto/hybrid (SymPy) | GREEN | Exact Fraction Gauss–Jordan elimination (`math/rref.ts`); accepts `matrix(..)` and `[[..],[..]]` literals; serialized `matrix(..)` keeps fractions exact. SymPy used under `auto`/`true`. |
+| rank | math.js + auto/hybrid (SymPy) | GREEN | Non-zero row count of the mathjs rref — exact for exact input |
 | gcd | math.js | GREEN | `math.gcd(a, b)` |
 | lcm | math.js | GREEN | `math.lcm(a, b)` |
 | mod | math.js | GREEN | `math.mod(a, b)` — positive remainder |

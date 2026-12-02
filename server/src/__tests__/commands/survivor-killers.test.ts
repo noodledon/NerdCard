@@ -1,3 +1,15 @@
+/**
+ * Mutation pins — not the place for new behavioral tests.
+ *
+ * These cases kill Stryker survivors in commands/ and commands/base.ts.
+ * They hold the coverage floor. Do not delete them, and do not add
+ * feature tests here.
+ *
+ * Put new card behavior in command-semantics, command-matrix, or
+ * integral-limit. Put new game rules in defense-window, draw-deadline,
+ * or stalling-force-eval.
+ */
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AddBoardCommand } from '../../commands/AddBoardCommand.js';
 import { AddTermCommand } from '../../commands/AddTermCommand.js';

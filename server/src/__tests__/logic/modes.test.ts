@@ -12,7 +12,7 @@ import type { CommandResult } from '../../commands/base.js';
  * two NerdiClashGame-level gates that read the profile (isolation timers
  * and force-eval domination). The wire-level half (join_room.mode,
  * MODE_MISMATCH, joined/snapshot/room_list echo, rematch inheritance) lives
- * in json-bridge.test.ts's 'game modes' describe.
+ * in json-bridge/modes.test.ts.
  */
 
 const V1 = MODE_PROFILES.nerdiclash;

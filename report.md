@@ -1,5 +1,29 @@
 # Contract Consistency Report
 
+## Current status (2026-11-30)
+
+2026-11-30 — The Godot match is the table: lobby, portrait faces, plate editor, Anchor pin, center defense, and the quiet clock. `docs/gameplay-flow.md` §16 is the retired test client. Server rules were not changed.
+
+This file is a **dated diary**, not the live spec. Code wins. Start with `docs/how-to-play.html`, `docs/gameplay-flow.md`, and `plan.md`.
+
+The cleanup plan is done. The next build is **First Match** in `plan.md`. On 2026-11-30 the teaching page and the gameplay notes were aligned with the shipped rules: Anchors start in hand, Evaluate is drawn from the action deck, a one-letter board scores 0, and composition does not check domains.
+
+Phase 7 (QA campaign) passed on 2026-11-24. Phase 8 is how to keep working, not another wave. `server/scripts/verify.sh` was green the same day: **1028 passed / 3 skipped**, coverage **93.75 lines / 91.50 funcs / 91.19 branches**. The committed 2P pin is `tools/testkit-mcp/campaign-2p.jsonl` (Variable Isolation, defense pass, reclaim, rematch). Stryker was not re-run.
+
+| Fact | Live value |
+|------|------------|
+| Gate | `cd server && npm run typecheck && npm test` — **1028 passed / 3 skipped** (SymPy live-service). Coverage floor 90/89/82 (measured 93.75 lines / 91.50 funcs / 91.19 branches after Phase 7 verify). Local full gate: `server/scripts/verify.sh`. Bridge tests live in `server/src/__tests__/json-bridge/`. Colyseus `:2567` is dev/parity: handlers Zod-parse and forward. |
+| Product transport | JSON bridge `:2568`. Colyseus `:2567` is single-room legacy/dev. |
+| Persistence | SQLite `server/data/nerdicard.db` (`match-store.ts`). `ready_inst` is **removed**. |
+| Stalling cap | All three modes resolve `global_no_eval_turns === 20` once as `'stalled'` draw (wave-19). |
+| VI spare-wipe | `soft_wipe` spares boards already at ≤ `isolationMaxVars` (wave-22). |
+| Isolation kill | ≤1 distinct var (constants die too). |
+| Client identity | Optional UUID in `user://identity.cfg`, sent on join/stats. |
+
+Early sections below still describe Wave 4–5 protocol (`ready_inst`, “no JSON bridge”) as if it were current. Those items are marked FIXED in later sections. Do not implement from §1.
+
+Phase 0 baseline (this session): `tsc --noEmit` clean. Full vitest: 1123 passed / 1 failed / 3 skipped on first parallel run (`match-persistence` catalog `JSON.parse` empty-read flake); isolated re-run of that file **4/4 passed**. Treat the suite as 1124/3. Vitest was blocked until `fsevents.node` / rollup native binaries were restored (`npm ci`) and quarantine attributes cleared — macOS Gatekeeper “cannot verify … is free of malware” on `.node` files. If that dialog appears again, do not trash `node_modules`; run `cd server && npm ci`, then `xattr -d com.apple.quarantine` on the `.node` file, or allow it in System Settings.
+
 ## Purpose
 
 This report records the cross-wave contract inconsistencies found while preparing the NerdiCard server for Wave 4, why they matter, and the normalization work used to resolve them.

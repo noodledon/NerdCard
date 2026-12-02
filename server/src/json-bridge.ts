@@ -149,16 +149,17 @@ export class JsonBridgeServer {
   }
 
   /**
-   * Default-room views kept for single-room tooling and the pre-multi-room
-   * bridge tests, which reach these internals directly. All live code paths
-   * go through `slots`.
+   * Peek one live room. Tests use this instead of reaching into the slot
+   * map. Production paths keep using `slots` directly. Missing name →
+   * undefined (a torn-down room is not an empty client map).
    */
-  private get game(): NerdiClashGame | undefined {
-    return this.slots.get(DEFAULT_ROOM)?.game;
-  }
-
-  private get clients(): Map<string, JsonClient> {
-    return this.slots.get(DEFAULT_ROOM)?.clients ?? new Map();
+  slot(name: string = DEFAULT_ROOM): {
+    game: NerdiClashGame | undefined;
+    clients: Map<string, { ws: WebSocket; sessionId: string }>;
+  } | undefined {
+    const found = this.slots.get(name);
+    if (!found) return undefined;
+    return found;
   }
 
   start(port: number): void {

@@ -1,0 +1,6 @@
+{"tool":"launch_client","args":{"client_id":"shellcheck","background":true}}
+{"tool":"connect_game","args":{"client_id":"shellcheck","room":"uiux-shell-check"}}
+{"tool":"wait_state","args":{"client_id":"shellcheck","expr":"gm.local_session_id != ''","timeout_ms":8000}}
+{"tool":"wait_state","args":{"client_id":"shellcheck","expr":"gm.local_player().get('hand', []).size() > 0","timeout_ms":8000}}
+{"tool":"scenario","args":{"client_id":"shellcheck","steps":[{"do":"screenshot","path":"/Users/noodledon/Projects/NerdCard/client/tools/shots/uiux-live-waiting-shell.png"},{"do":"eval","code":"var lb = root.get(\"_leave_button\")\nvar wb = root.get(\"_window_button\")\nreturn {\"leave_visible\": lb.visible, \"leave_right\": lb.get_global_rect().end.x, \"window_left\": wb.get_global_rect().position.x, \"opp_visible\": root.get(\"opponent_panel\").visible, \"local_visible\": root.get(\"local_panel\").visible, \"hand_visible\": root.get(\"hand_vbox\").visible, \"waiting\": root.get(\"_waiting_center\").visible}"}]}}
+{"tool":"stop_client","args":{"client_id":"shellcheck"}}

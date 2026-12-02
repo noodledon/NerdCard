@@ -8,10 +8,17 @@ import { catalogCardToSchema, type PlayerSchema } from '../../state/schema.js';
 import type { CommandResult } from '../../commands/base.js';
 
 /**
- * Stryker survivor triage — NerdiClashRoom wire/lifecycle guards that
- * survived the rooms mutation baseline. The room is prototype-created (the
- * Colyseus base hides state behind #private fields), matching the
- * match-persistence.test.ts harness; no ports are bound.
+ * Mutation pins — not the place for new behavioral tests.
+ *
+ * These cases kill Stryker survivors in NerdiClashRoom (Colyseus lifecycle).
+ * The room is prototype-created (the Colyseus base hides state behind
+ * #private fields), matching the match-persistence.test.ts harness; no
+ * ports are bound. They hold the coverage floor. Do not delete them, and
+ * do not add feature tests here.
+ *
+ * Put new room lifecycle in wave4-lifecycle or match-persistence. Put new
+ * game rules in defense-window, draw-deadline, stalling-force-eval, or
+ * command-semantics. Product transport coverage belongs in json-bridge/.
  */
 
 interface TestClient {

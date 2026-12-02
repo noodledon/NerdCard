@@ -1,5 +1,5 @@
 import { GameRoomState, PlayerSchema, FunctionBoardSchema, addToHand, catalogCardToSchema, shuffleArraySchema } from '../state/schema.js';
-import { catalogCardName, catalogEffectParams, loadCatalog } from '../data/load-catalog.js';
+import { loadCatalog } from '../data/load-catalog.js';
 import { Phase, STALLING_CONSECUTIVE_LIMIT, STALLING_GLOBAL_LIMIT } from '../logic/fsm.js';
 import type { BaseDomain } from '../shared/types.js';
 import { PhaseController } from './phaseController.js';
@@ -9,6 +9,8 @@ import { checkWin } from '../logic/winEngine.js';
 import { DEFAULT_MODE, MODE_PROFILES, type GameMode, type ModeProfile } from '../logic/modes.js';
 import { distinctVariablesInExpression } from '../math/expressions.js';
 import { isBoardAlive, type CommandResult, type CommandState } from '../commands/base.js';
+import { toCommandIntent, unroutedPlayCardReason } from './intent-router.js';
+import { buildStateSnapshot, buildStateSnapshotForPlayer } from './snapshot.js';
 
 export interface GameEvent {
   event: string;
@@ -30,12 +32,6 @@ const WIN_REASON_BY_ENGINE: Record<string, string> = {
 // shared with commands/* so game_event details and snapshot card entries
 // resolve names through the same join (CardSchema has no name field).
 
-/** play_card cardTypes that toCommandIntent already routes to a command. */
-const ROUTED_PLAY_CARD_TYPES = new Set([
-  'addTerm', 'derivative', 'offensive', 'martialTheorem', 'trap',
-  'artifactTheorem', 'forceEval', 'addBoard', 'composition', 'integral', 'limit',
-  'modular', 'ntTheorem', 'vector', 'matrix', 'transform', 'eigenvalue',
-]);
 
 /**
  * Rulebook §6 turn economy: at most two actions per play phase, on top of
@@ -121,10 +117,6 @@ export class NerdiClashGame {
 
   playerCount(): number {
     return this.state.players.size;
-  }
-
-  isFull(): boolean {
-    return this.state.players.size >= 2;
   }
 
   allPlayersAreDisconnected(): boolean {
@@ -227,7 +219,7 @@ export class NerdiClashGame {
       if (!choices) {
         return { ok: false, reason: 'invalid draw choices' };
       }
-      // handlers.ts drawChoiceTotal parity: the batch must total exactly 2.
+      // The batch must total exactly 2. Handlers do not re-check this.
       const drawTotal = choices.reduce((sum, choice) => sum + choice.count, 0);
       if (drawTotal !== 2) {
         return { ok: false, reason: 'deckChoices must draw exactly 2 cards' };
@@ -266,29 +258,12 @@ export class NerdiClashGame {
       return this.finalizeDraw(sessionId);
     }
 
-    // Authority backstop: the Colyseus handlers run these checks early
-    // (handlers.ts), but the JSON bridge calls dispatchIntent directly, so
-    // turn/defender ownership is enforced here where both transports share it.
-    //
-    // Handler → shared-path parity matrix (wave-10 T2 audit):
-    //   parsePayload (Zod)      → parseClientMessage — same Zod schemas, bridge-side
-    //   requirePhase            → checks below + each command's phaseAllowed
-    //   requireTurnOwner        → currentTurnPlayerId checks below / requestEndTurn
-    //   requireCard             → toCommandIntent hand lookup (play_card) /
-    //                             requiredCard + 'not in player's hand' in commands
-    //   requireBoard (isActive) → command findBoard + isBoardAlive — eval on a dead
-    //                             board intentionally fizzles instead of erroring
-    //   requireTarget           → toCommandIntent target-kind + self-target guards;
-    //                             commands re-validate resolved ids
-    //   requirePendingTrigger   → pendingTriggerId match below (after a resolved
-    //                             defense the phase has left defense, which
-    //                             subsumes the handler's defenseResponseUsed check)
-    //   drawChoiceTotal === 2   → exact-2 sum check in the draw_cards branch
-    //   end_turn defender pass  → requestEndTurn's defenderPassing branch
+    // Sole authority for both transports. handlers.ts only Zod-parses, then
+    // calls this. Do not grow a second phase/turn/card check on :2567.
     if (intent === 'build_function') {
-      // Parity with handlers.ts: construction takes simultaneous builds from
-      // both players; in play only the turn owner may rebuild a wiped board
-      // (BuildFunctionCommand enforces the empty-expression rule itself).
+      // Construction takes simultaneous builds from both players. In play
+      // only the turn owner may rebuild a wiped board (BuildFunctionCommand
+      // enforces the empty-expression rule itself).
       if (this.state.phase !== Phase.construction && this.state.phase !== Phase.play) {
         return { ok: false, reason: 'build_function only in construction or play phase' };
       }
@@ -327,12 +302,12 @@ export class NerdiClashGame {
       }
     }
 
-    const routed = this.toCommandIntent(sessionId, intent, payload);
+    const routed = toCommandIntent(this.state, this.profile, sessionId, intent, payload);
     if (routed && 'ok' in routed) {
       return routed;
     }
     if (!routed) {
-      const unrouted = intent === 'play_card' ? this.unroutedPlayCardReason(sessionId, payload) : undefined;
+      const unrouted = intent === 'play_card' ? unroutedPlayCardReason(this.state, sessionId, payload) : undefined;
       return { ok: false, reason: unrouted ?? `unsupported intent ${intent}` };
     }
     const commandIntent = routed;
@@ -544,159 +519,15 @@ export class NerdiClashGame {
   }
 
   getStateSnapshot(): Record<string, unknown> {
-    return {
-      // Mode lives on state.config (schema); snapshots surface it flat since
-      // config is not otherwise snapshotted.
-      mode: this.state.config.mode,
-      phase: this.state.phase,
-      currentTurnPlayerId: this.state.currentTurnPlayerId,
-      turnDeadline: this.state.turnDeadline,
-      turnIndex: this.state.turnIndex,
-      roundNumber: this.state.roundNumber,
-      winner: this.state.winner,
-      winReason: this.state.winReason,
-      pendingAttackDamage10: this.state.pendingAttackDamage10,
-      pendingAttackSourceId: this.state.pendingAttackSourceId,
-      pendingAttackTargetId: this.state.pendingAttackTargetId,
-      pendingTriggerId: this.state.pendingTriggerId,
-      defenseResponseUsed: this.state.defenseResponseUsed,
-      forceEvalRequested: this.state.forceEvalRequested,
-      consecutive_no_eval_turns: this.state.consecutive_no_eval_turns,
-      global_no_eval_turns: this.state.global_no_eval_turns,
-      players: Object.fromEntries(
-        [...this.state.players.entries()].map(([id, player]: [string, PlayerSchema]) => [
-          id,
-          {
-            sessionId: player.sessionId,
-            displayName: player.displayName,
-            hp10: player.hp10,
-            everGainedHP: player.everGainedHP,
-            isConnected: player.isConnected,
-            handCount: player.handCount,
-            boardCount: player.boardCount,
-            boards: [...player.boards].filter((b): b is NonNullable<typeof b> => b !== undefined).map((b) => ({
-              boardId: b.boardId,
-              expression: b.expression,
-              domain: b.domain,
-              isActive: b.isActive,
-              isSingular: b.isSingular,
-              compositionDepth: b.compositionDepth,
-            })),
-            deckFCC: [...player.deckFCC].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({ id: c.id, name: c.subtype })),
-            deckNumber: [...player.deckNumber].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({ id: c.id, name: c.subtype })),
-            deckAction: [...player.deckAction].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({ id: c.id, name: c.subtype })),
-            hand: [...player.hand].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({
-              id: c.id,
-              // Display name joined from the catalog — CardSchema deliberately
-              // has no name field (keeps the ≤64-field guard happy); unknown
-              // ids fall back to the subtype so clients always get a label.
-              name: catalogCardName(c.id) ?? c.subtype,
-              cardType: c.cardType,
-              subtype: c.subtype,
-              numericValue: c.numericValue,
-              value: c.value,
-            })),
-            // Public discard pile — schema.ts: "both players see the
-            // discard/graveyard". Every entry keeps the field (opponent
-            // views included — getStateSnapshotForPlayer must NOT strip it).
-            // Same catalog name join as hand entries.
-            graveyard: [...player.discardGraveyard].filter((c): c is NonNullable<typeof c> => c !== undefined).map((c) => ({
-              id: c.id,
-              name: catalogCardName(c.id) ?? c.subtype,
-              cardType: c.cardType,
-              subtype: c.subtype,
-            })),
-            variableUsagesLeft: player.variableUsagesLeft,
-            baseFunctionUnlocked: player.baseFunctionUnlocked,
-            hasUsedVariableThisConstruction: player.hasUsedVariableThisConstruction,
-            aggressiveActionUsedThisTurn: player.aggressiveActionUsedThisTurn,
-            offensivePlayedThisTurn: player.offensivePlayedThisTurn,
-            trapCardId: player.trapCardId,
-            boundFactorNumberCardId: player.boundFactorNumberCardId,
-            boundFactorSpellId: player.boundFactorSpellId,
-            evaluatedThisTurn: player.evaluatedThisTurn,
-            actionsUsedThisTurn: player.actionsUsedThisTurn,
-            artifactTheoremActive: player.artifactTheoremActive,
-            // Wave-10 T6 advisory flags — computed for every entry here and
-            // stripped from opponent entries in getStateSnapshotForPlayer
-            // (evalLegal encodes private hand contents).
-            evalLegal: this.isEvalLegalFor(player),
-            drawsRemaining: this.drawsRemainingFor(player),
-            deckCounts: {
-              fcc: player.deckFCC.length,
-              number: player.deckNumber.length,
-              action: player.deckAction.length,
-            },
-          },
-        ]),
-      ),
-      // Live per-player pile sizes — the seeded state.deckCounts map is only
-      // written at seat time, so derive the snapshot counts from the decks.
-      deckCounts: Object.fromEntries([...this.state.players.values()].flatMap((p) => [
-        [`${p.sessionId}_fcc`, p.deckFCC.length],
-        [`${p.sessionId}_number`, p.deckNumber.length],
-        [`${p.sessionId}_action`, p.deckAction.length],
-      ])),
-      variable_isolation_timers: Object.fromEntries(this.state.variable_isolation_timers.entries()),
-    };
+    return buildStateSnapshot(this.state);
   }
 
   getStateSnapshotForPlayer(sessionId: string): Record<string, unknown> {
-    const base = this.getStateSnapshot();
-    const players = base.players as Record<string, Record<string, unknown>>;
-    for (const [id, playerData] of Object.entries(players)) {
-      if (id !== sessionId) {
-        // Hide private fields from opponents
-        delete playerData.hand;
-        delete playerData.deckFCC;
-        delete playerData.deckNumber;
-        delete playerData.deckAction;
-        // §16: trap content is hidden from non-owners — swap the exact card
-        // id for a boolean so the UI can still show "trap armed".
-        playerData.trapSet = typeof playerData.trapCardId === 'string' && playerData.trapCardId !== '';
-        delete playerData.trapCardId;
-        // Wave-10 T6: the advisory flags are viewer-scoped — evalLegal reveals
-        // whether the holder has Anchor+Eval cards in hand, so an opponent's
-        // copy must not carry it (§16 privacy). Flags derive only from the
-        // viewer's own visible state.
-        delete playerData.evalLegal;
-        delete playerData.drawsRemaining;
-      }
-    }
-    return base;
+    return buildStateSnapshotForPlayer(this.state, sessionId);
   }
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
-  /**
-   * Wave-10 T6 client-truth flag: mirrors what dispatchIntent + EvalCommand
-   * actually require for eval_function — the player's own play-phase turn, a
-   * live board (EvalCommand's isBoardAlive), an Anchor (the vvc argument),
-   * and an 'Eval'-subtype card (consumed automatically). Advisory only — the
-   * intent is still fully validated server-side.
-   */
-  private isEvalLegalFor(player: PlayerSchema): boolean {
-    if (this.state.phase !== Phase.play || this.state.currentTurnPlayerId !== player.sessionId) {
-      return false;
-    }
-    const hasLiveBoard = [...player.boards].some(
-      (board) => board !== undefined && board.isActive !== false
-        && (board as { destroyed?: boolean }).destroyed !== true,
-    );
-    if (!hasLiveBoard) return false;
-    const hand = [...player.hand];
-    return hand.some((card) => card?.subtype === 'Anchor')
-      && hand.some((card) => card?.subtype === 'Eval');
-  }
-
-  /**
-   * Wave-10 T6 client-truth flag: cards still drawable on this player's draw
-   * step. The draw phase ends on the first accepted batch (finalizeDraw →
-   * play), so the quota is the full 2 while the step is open, 0 otherwise.
-   */
-  private drawsRemainingFor(player: PlayerSchema): number {
-    return this.state.phase === Phase.draw && this.state.currentTurnPlayerId === player.sessionId ? 2 : 0;
-  }
 
   private seedPlayerDecks(player: PlayerSchema): void {
     const catalog = loadCatalog();
@@ -1042,39 +873,6 @@ export class NerdiClashGame {
     this.emitGameEvent('game_over', '', { winner: null, loser: '', winReason: 'stalled' });
   }
 
-  /**
-   * Clearer failure reason when play_card references a card with no routed
-   * command. Every unrouted catalog card is a non-playable resource, not an
-   * unimplemented one — each gets a reason that says how it IS used.
-   * 'card effect not implemented in v1' is deliberately gone (unreachable).
-   */
-  private unroutedPlayCardReason(sessionId: string, payload: Record<string, unknown>): string | undefined {
-    const cardId = typeof payload.cardId === 'string' ? payload.cardId : undefined;
-    const player = cardId ? this.state.players.get(sessionId) : undefined;
-    const card = player ? [...player.hand].find((candidate) => candidate?.id === cardId) : undefined;
-    if (!card || ROUTED_PLAY_CARD_TYPES.has(card.cardType)) return undefined;
-    if (card.cardType === 'prime' || card.subtype === 'Irrational') {
-      return 'number cards only take effect as bound factors — attach via numberFactorCardIds on an offensive play';
-    }
-    if (card.cardType === 'eval') {
-      if (card.subtype === 'Anchor') {
-        return 'Anchors are spent by the eval_function/force_eval intent, not played';
-      }
-      return 'the Evaluate card is spent automatically by the eval_function intent';
-    }
-    if (card.cardType === 'shield') {
-      return 'shield cards are reactive — use play_defense during the defense phase';
-    }
-    return `card type '${card.cardType}' is a resource — it is never played directly`;
-  }
-
-  /** Owner of a boardId across all players, or undefined when no board matches. */
-  private boardOwnerId(boardId: string): string | undefined {
-    for (const [id, candidate] of this.state.players.entries()) {
-      if ([...candidate.boards].some((board) => board?.boardId === boardId)) return id;
-    }
-    return undefined;
-  }
 
   private findBoardForPlayer(sessionId: string, boardId: string): FunctionBoardSchema | undefined {
     const player = this.state.players.get(sessionId);
@@ -1093,254 +891,6 @@ export class NerdiClashGame {
     }, commandIntent);
   }
 
-  /**
-   * Route a wire intent to a command. Returns a CommandResult instead of a
-   * CommandIntent when the route itself rejects (e.g. a self-targeting
-   * play_card); undefined means the intent has no route at all.
-   */
-  private toCommandIntent(playerId: string, intent: string, payload: Record<string, unknown>): CommandIntent | CommandResult | undefined {
-    switch (intent) {
-      case 'build_function':
-        return { intent: 'build-function', payload: { playerId, boardId: String(payload.boardId), expression: String(payload.expression) } };
-      case 'set_trap':
-        return { intent: 'trap', payload: { playerId, trapCardId: String(payload.cardId) } };
-      case 'play_defense':
-        return { intent: 'play-defense', payload: { playerId, cardId: String(payload.cardId), targetTriggerId: String(payload.targetTriggerId) } };
-      case 'eval_function': {
-        const player = this.state.players.get(playerId);
-        const boardId = String(payload.boardId);
-        const boardIndex = player ? [...player.boards].findIndex((board) => board?.boardId === boardId) : -1;
-        return boardIndex >= 0 ? { intent: 'eval', payload: { playerId, boardIndex, vvcCardId: String(payload.variableValueCardId) } } : undefined;
-      }
-      case 'force_eval': {
-        const player = this.state.players.get(playerId);
-        const forceCard = player ? [...player.hand].find((card) => card?.cardType === 'forceEval' || card?.subtype === 'Force Evaluation') : undefined;
-        if (!forceCard) return undefined;
-        // vvcCardId is consumed by ForceEvalCommand; built via a named const so
-        // the extra field survives structural typing whether or not the payload
-        // interface declares it yet.
-        const forcePayload = { playerId, cardId: forceCard.id, vvcCardId: String(payload.variableValueCardId ?? '') };
-        return { intent: 'force-eval', payload: forcePayload };
-      }
-      case 'play_card': {
-        // The JSON bridge receives untrusted JSON directly. Keep this guard even
-        // though the bridge validates with Zod so no future transport can crash
-        // the authoritative game loop by omitting target.
-        if (typeof payload.target !== 'object' || payload.target === null || Array.isArray(payload.target)) {
-          return undefined;
-        }
-        const target = payload.target as { kind?: unknown; id?: unknown };
-        if (typeof target.kind !== 'string') return undefined;
-
-        const cardId = typeof payload.cardId === 'string' ? payload.cardId : undefined;
-        if (!cardId) return undefined;
-        const player = this.state.players.get(playerId);
-        if (!player) return undefined;
-        const card = [...player.hand].find((candidate) => candidate?.id === cardId);
-        // handlers.ts requireCard parity: a card the player doesn't hold is a
-        // CARD_NOT_IN_HAND rejection, not a routing miss.
-        if (!card) return { ok: false, reason: `card ${cardId} is not in player's hand` };
-
-        const targetId = typeof target.id === 'string' ? target.id : undefined;
-        // 'opp' must name an opponent and 'opp_board' a board an opponent owns —
-        // naming yourself or your own board is self-targeting spelled differently.
-        if (target.kind === 'opp' && targetId === playerId) {
-          return { ok: false, reason: 'cannot target self' };
-        }
-        if (target.kind === 'opp_board' && targetId && this.boardOwnerId(targetId) === playerId) {
-          return { ok: false, reason: 'cannot target self' };
-        }
-        const rawNumberFactors = payload.numberFactorCardIds;
-        const numberCardId = Array.isArray(rawNumberFactors) && typeof rawNumberFactors[0] === 'string'
-          ? rawNumberFactors[0]
-          : undefined;
-        const boardId = target.kind === 'self_board' ? targetId : undefined;
-        const attackPayload = {
-          playerId,
-          cardId,
-          targetPlayerId: target.kind === 'opp' ? targetId : undefined,
-          targetBoardId: target.kind === 'opp_board' ? targetId : undefined,
-          numberCardId,
-        };
-
-        switch (card.cardType) {
-          case 'addTerm':
-            return {
-              intent: 'add-term',
-              payload: { playerId, cardId, boardId, term: card.expressionPayload || 't' },
-            };
-          case 'derivative': {
-            // §10.2: forward the attacker's `variable` pick — the wire field
-            // existed but was never routed, so v1 always took the first var.
-            const variable = typeof payload.variable === 'string' && payload.variable !== ''
-              ? payload.variable
-              : undefined;
-            // Doc §3.2 mode overlay: opp_board scope only where the profile
-            // grants it — target resolution mirrors ntTheorem/eigenvalue.
-            if (target.kind === 'opp_board' && this.profile.offensiveTargeting.derivative === 'opp_board') {
-              return {
-                intent: 'derivative',
-                payload: {
-                  playerId,
-                  cardId,
-                  targetPlayerId: attackPayload.targetPlayerId,
-                  targetBoardId: attackPayload.targetBoardId,
-                  variable,
-                },
-              };
-            }
-            return { intent: 'derivative', payload: { playerId, cardId, boardId, variable } };
-          }
-          case 'offensive':
-            return { intent: 'attack-hp', payload: attackPayload };
-          case 'martialTheorem':
-            // Damage comes from the catalog join inside AttackHpCommand
-            // (effectParams.damage ×10) — no hardcode here.
-            return { intent: 'theorem-martial', payload: attackPayload };
-          case 'trap':
-            return { intent: 'trap', payload: { playerId, trapCardId: cardId } };
-          case 'artifactTheorem':
-            return { intent: 'theorem-artifact', payload: { playerId, cardId } };
-          case 'forceEval':
-            // play_card carries no VVC — the dedicated force_eval intent does.
-            // Empty vvcCardId fails in ForceEvalCommand with the proper reason.
-            return { intent: 'force-eval', payload: { playerId, cardId, vvcCardId: '' } };
-          case 'addBoard': {
-            const firstBoard = [...player.boards][0];
-            const nextBoardId = `${playerId}_board_${player.boards.length + 1}`;
-            return {
-              intent: 'add-board',
-              payload: {
-                playerId,
-                cardId,
-                boardId: nextBoardId,
-                expression: '',
-                domain: firstBoard?.domain ?? '',
-              },
-            };
-          }
-          case 'composition': {
-            const outerBoardId = boardId ?? [...player.boards][0]?.boardId;
-            // The client may name the inner board via secondaryBoardId; the
-            // documented v1 fallback auto-picks the first board that isn't the
-            // outer. `variable` rides through to CompositionCommand, which
-            // defaults it to the outer board's sole distinct variable.
-            const secondaryBoardId = typeof payload.secondaryBoardId === 'string' && payload.secondaryBoardId !== ''
-              ? payload.secondaryBoardId
-              : undefined;
-            const innerBoardId = secondaryBoardId
-              ?? [...player.boards].find((board) => board?.boardId !== outerBoardId)?.boardId;
-            if (!outerBoardId || !innerBoardId) return undefined;
-            const variable = typeof payload.variable === 'string' && payload.variable !== ''
-              ? payload.variable
-              : undefined;
-            return { intent: 'composition', payload: { playerId, cardId, outerBoardId, innerBoardId, variable } };
-          }
-          case 'integral':
-            return { intent: 'integral', payload: { playerId, cardId, boardId } };
-          case 'limit': {
-            const variable = typeof payload.variable === 'string' && payload.variable !== ''
-              ? payload.variable
-              : undefined;
-            if (target.kind === 'opp_board' && this.profile.offensiveTargeting.limit === 'opp_board') {
-              return {
-                intent: 'limit',
-                payload: {
-                  playerId,
-                  cardId,
-                  targetPlayerId: attackPayload.targetPlayerId,
-                  targetBoardId: attackPayload.targetBoardId,
-                  variable,
-                },
-              };
-            }
-            return { intent: 'limit', payload: { playerId, cardId, boardId, variable } };
-          }
-          case 'modular': {
-            const modulus = catalogEffectParams(cardId)?.modulus;
-            if (typeof modulus !== 'number' || !Number.isInteger(modulus) || modulus <= 0) {
-              return { ok: false, reason: 'modular modulus unavailable' };
-            }
-            return { intent: 'modular', payload: { playerId, cardId, boardId, modulus } };
-          }
-          case 'ntTheorem': {
-            const theorem = catalogEffectParams(cardId)?.theorem;
-            if (typeof theorem !== 'string' || theorem === '') {
-              return { ok: false, reason: 'nt theorem unavailable' };
-            }
-            return {
-              intent: 'nt-theorem',
-              payload: {
-                playerId,
-                cardId,
-                targetPlayerId: attackPayload.targetPlayerId,
-                targetBoardId: attackPayload.targetBoardId,
-                theorem,
-              },
-            };
-          }
-          case 'vector': {
-            const params = catalogEffectParams(cardId);
-            const values = params?.values;
-            const dim = params?.dim;
-            if (
-              !Array.isArray(values) || values.length === 0
-              || !values.every((value) => typeof value === 'number' && Number.isFinite(value))
-              || typeof dim !== 'number' || !Number.isInteger(dim) || dim <= 0
-            ) {
-              return { ok: false, reason: 'vector params unavailable' };
-            }
-            return {
-              intent: 'vector',
-              payload: {
-                playerId,
-                cardId,
-                boardId: `${playerId}_board_${player.boards.length + 1}`,
-                expression: `[${values.join(', ')}]`,
-                dimension: dim,
-              },
-            };
-          }
-          case 'matrix': {
-            const expression = catalogEffectParams(cardId)?.expr;
-            if (typeof expression !== 'string' || expression === '') {
-              return { ok: false, reason: 'matrix expression unavailable' };
-            }
-            return {
-              intent: 'matrix',
-              payload: {
-                playerId,
-                cardId,
-                boardId: `${playerId}_board_${player.boards.length + 1}`,
-                expression,
-              },
-            };
-          }
-          case 'transform': {
-            const kind = catalogEffectParams(cardId)?.kind;
-            if (typeof kind !== 'string' || kind === '') {
-              return { ok: false, reason: 'transform kind unavailable' };
-            }
-            return { intent: 'transform', payload: { playerId, cardId, boardId, kind } };
-          }
-          case 'eigenvalue':
-            return {
-              intent: 'eigenvalue',
-              payload: {
-                playerId,
-                cardId,
-                targetPlayerId: attackPayload.targetPlayerId,
-                targetBoardId: attackPayload.targetBoardId,
-              },
-            };
-          default:
-            return undefined;
-        }
-      }
-      default:
-        return undefined;
-    }
-  }
 
   private readDrawChoices(
     payload: Record<string, unknown>,

@@ -16,6 +16,8 @@ MCP host ──stdio──> server.mjs ──TCP hub :9721<──dial── Godo
   `node drive.mjs demo-calls.jsonl`
 - `demo-calls.jsonl` — full 2P match script (join → build → draw → attack →
   defense-window screenshot → log dump).
+- `campaign-2p.jsonl` — Phase 7 pin: named VI join, multi-var build, exact-2
+  draw, attack → pass, mid-match reclaim, rematch. `node drive.mjs campaign-2p.jsonl`
 
 ## Why not godot-mcp-runtime
 

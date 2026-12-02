@@ -50,6 +50,12 @@ for (const call of calls) {
   console.log(`\n=== ${call.tool} (${Date.now() - started}ms) ===`);
   console.log(text);
   if (res.result?.isError) failed = true;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && parsed.ok === false) failed = true;
+  } catch {
+    // Non-JSON tool text is still a result; isError covers transport failures.
+  }
 }
 server.kill();
 process.exit(failed ? 1 : 0);

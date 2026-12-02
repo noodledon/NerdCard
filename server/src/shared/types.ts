@@ -1,6 +1,5 @@
 // CRITICAL CONSTRAINT: math.js Node objects NEVER live in Colyseus Schema.
 // Board.expression is @type("string") only — server parses via math.parse(str) on demand.
-// See drafts/nerdicard-backend.md:129-130.
 
 export const CardType = ['fcc', 'number', 'action'] as const;
 export type CardType = (typeof CardType)[number];
@@ -58,40 +57,8 @@ export interface Card {
   targetRules: TargetRules;
 }
 
-export interface Board {
-  id: string;
-  ownerId: string;
-  expression: string;
-  domains: BaseDomain[];
-  compositionDepth: number;
-  isolatedVarCount: number;
-  integral: boolean;
-}
-
 export interface EffectPayload {
   kind: EffectType;
 }
 
 export type WinReason = 'hp_zero' | 'variable_isolation' | 'force_eval_domination' | 'singular_board' | 'undefined_integral_loss' | 'abandoned' | 'stalled';
-
-export interface PlayerState {
-  id: string;
-  hp10: number;
-  hand: Card[];
-  boards: Board[];
-  deckCounts: Record<DeckType, number>;
-  variableCardsUsed: Set<number>;
-}
-
-export interface GameRoomState {
-  phase: Phase;
-  currentTurnPlayerId: string;
-  turnIndex: number;
-  turnDeadline: number;
-  consecutive_no_eval_turns: number;
-  global_no_eval_turns: number;
-  variable_isolation_timers: Record<string, number>;
-  players: Record<string, PlayerState>;
-  winnerId: string | null;
-  winReason: WinReason | null;
-}

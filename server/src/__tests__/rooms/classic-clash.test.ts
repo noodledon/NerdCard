@@ -14,7 +14,7 @@ import type { CommandResult } from '../../commands/base.js';
  * shipped countdown→kill sequence on identical board shapes.
  *
  * Wire-level coverage (snapshots, game_over frames) lives in
- * json-bridge.test.ts's 'classic clash' describe.
+ * json-bridge/classic-clash.test.ts.
  */
 
 function dispatch(game: NerdiClashGame, sessionId: string, intent: string, payload: Record<string, unknown>): Promise<CommandResult> {

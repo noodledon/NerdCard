@@ -70,8 +70,8 @@ async function gameInDefense(): Promise<NerdiClashGame> {
   return game;
 }
 
-// The JSON bridge calls dispatchIntent directly, so these checks are the shared
-// backstop the Colyseus handlers perform early (see handlers.ts).
+// Both transports reach these checks only through dispatchIntent. handlers.ts
+// Zod-parses and forwards; it does not preflight phase, turn, or targets.
 describe('dispatchIntent turn-owner guard', () => {
   it('rejects an off-turn play_card without mutating state', async () => {
     const game = await gameInPlay();

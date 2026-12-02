@@ -1,4 +1,9 @@
-# Colyseus Godot SDK Verification Report
+# Colyseus Godot SDK Verification Report (historical)
+
+> **Historical.** The official Colyseus Godot SDK was unavailable for Godot 4.7.
+> The JSON bridge (`ws://localhost:2568`) is the only client transport.
+> `ColyseusConnection.gd` was deleted in wave-14 T3. Keep this file as the
+> branch-decision record; do not treat it as current architecture.
 
 ## Risk Rating: `SDK-BROKEN-FALLBACK`
 

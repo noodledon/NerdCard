@@ -1,23 +1,32 @@
-## CardButton — one instance per hand card (T20).
+## CardButton — one instance per hand card.
 ##
-## Rebuilt (added/removed) by MainGame.gd on every state_changed — this is
-## the one permitted node-mutation exception called out by the wave-5 plan
-## (hand size varies; everything else in the scene is static-count).
+## game.gd reconciles these by card id and updates them in place. A 10 Hz
+## snapshot must not free the card under the cursor. This button presents
+## CardFace (portrait, 2:3). The face ignores the mouse. The button keeps
+## the click and the drag, and emits card_clicked(card_id) only.
 ##
-## Emits card_clicked(card_id) only. Routing to ConnectionManager.send_intent
-## happens in MainGame.gd, keeping exactly one function
-## (ConnectionManager.send_intent) as the sole network egress point.
+## Hover lifts the face child. custom_minimum_size stays FACE_SIZE, so the
+## hand row does not reflow. Dragging raises a preview; the real button
+## stays in the hand until the server removes it.
 
 extends Button
 class_name CardButton
 
 signal card_clicked(card_id: String)
+signal drag_started(card_id: String)
+signal drag_finished(card_id: String, success: bool, at: Vector2)
+
+const CardFaceScene = preload("res://scenes/CardFace.tscn")
+
+## Portrait locked for layout. Hover and drag move a child or a preview,
+## never this size, so a snapshot cannot shove the card out from under
+## the cursor.
+const FACE_SIZE := Vector2(136, 190)
 
 var card_id: String = ""
 var card_type: String = ""
 var card_subtype: String = ""
 
-## Dark-chalkboard card face colors (see nerdcard-ui-theme).
 const FACE_BG: Color = Color(0.173, 0.173, 0.282)
 const FACE_HOVER: Color = Color(0.216, 0.216, 0.337)
 const FACE_PRESSED: Color = Color(0.137, 0.137, 0.227)
@@ -25,20 +34,17 @@ const FACE_BORDER: Color = Color(0.227, 0.227, 0.361)
 const FACE_DISABLED: Color = Color(0.129, 0.129, 0.176)
 const TEXT_COLOR: Color = Color(0.878, 0.878, 0.878)
 const TEXT_DISABLED: Color = Color(0.42, 0.42, 0.49)
-## Selection highlight — matches MATH_GREEN in game.gd.
 const SELECT_COLOR: Color = Color(0, 1, 0.533)
 
-## Per-card-type accent, keyed off the deckType/cardType category string.
-const FCC_BLUE: Color = Color(0.267, 0.533, 1)
-const NUM_GREEN: Color = Color(0.133, 0.8, 0.4)
-const ACT_ORANGE: Color = Color(1, 0.533, 0.267)
-const NEUTRAL_ACCENT: Color = Color(0.5, 0.5, 0.6)
+const RARITY_COLOR: Dictionary = {
+	"common": Color(0.62, 0.64, 0.68),
+	"rare": Color(0.267, 0.533, 1),
+	"epic": Color(0.62, 0.4, 1),
+	"legendary": Color(0.92, 0.76, 0.28),
+}
 
-## Display names for the frozen 30-card catalog
-## (server/src/data/card-catalog.json). Hand snapshots now carry a `name`
-## field joined from the catalog server-side; this map is the fallback for
-## unknown/future ids only. Presentation metadata — the server remains
-## authoritative.
+## Display names for the frozen 30-card catalog. Hand snapshots carry `name`.
+## This map is the fallback when that field is empty.
 const CARD_NAMES: Dictionary = {
 	"fcc-add-term-001": "Term Surge",
 	"fcc-calc-derivative-001": "Flux Delta",
@@ -72,159 +78,389 @@ const CARD_NAMES: Dictionary = {
 	"vvc-5": "Anchor: -1",
 }
 
-## The left-stripe StyleBoxFlats we recolor per card. Built once in _ready and
-## kept so set_card only has to repaint the accent, not rebuild geometry.
-var _sb_normal: StyleBoxFlat
-var _sb_hover: StyleBoxFlat
-var _sb_pressed: StyleBoxFlat
-var _sb_disabled: StyleBoxFlat
-var _selected: bool = false
-var _base_text: String = ""
-var _hover_tween: Tween = null
+## One plain sentence per catalog id. The formula stays on the board.
+## The card says what a student does with it.
+const CARD_EFFECTS: Dictionary = {
+	"fcc-add-term-001": "Add a term to a board.",
+	"fcc-calc-derivative-001": "Keep one variable.",
+	"fcc-calc-integral-001": "Integrate a board.",
+	"fcc-calc-limit-001": "Strip one variable.",
+	"fcc-nt-modular-001": "Rewrite a board modulo p.",
+	"fcc-nt-theorem-001": "Strike an enemy board.",
+	"fcc-la-vector-001": "Open a vector board.",
+	"fcc-la-matrix-001": "Open a matrix board.",
+	"fcc-la-transform-001": "Factor a matrix board.",
+	"fcc-la-eigenvalue-001": "Strike a matrix board.",
+	"act-offensive-001": "Deal 5 HP. They may block.",
+	"act-shield-001": "Absorb 10 HP in defense.",
+	"act-trap-001": "Arm a trap; usable in defense.",
+	"act-martial-theorem-001": "Deal 8 HP. They may block.",
+	"act-artifact-theorem-001": "Halve the next hit.",
+	"act-special-add-board-001": "Open another board.",
+	"act-special-composition-001": "Compose two boards.",
+	"act-special-force-eval-001": "Both boards score now.",
+	"act-eval-001": "Score a board with an Anchor.",
+	"num-prime-2": "Multiply an attack by 2.",
+	"num-prime-3": "Multiply an attack by 3.",
+	"num-prime-5": "Multiply an attack by 5.",
+	"num-irrational-pi": "Multiply an attack by π.",
+	"num-irrational-e": "Multiply an attack by e.",
+	"num-irrational-phi": "Multiply an attack by φ.",
+	"vvc-1": "Pin: score with 2.",
+	"vvc-2": "Pin: score with π.",
+	"vvc-3": "Pin: score with 3.",
+	"vvc-4": "Pin: score with 10.",
+	"vvc-5": "Pin: score with −1.",
+}
+
+## Glyph from nerdicard-table-v3.html FACE.g. The name underneath is the real title.
+const CARD_SIGILS: Dictionary = {
+	"fcc-add-term-001": "+t",
+	"fcc-calc-derivative-001": "d/dx",
+	"fcc-calc-integral-001": "∫",
+	"fcc-calc-limit-001": "lim",
+	"fcc-nt-modular-001": "mod 7",
+	"fcc-nt-theorem-001": "a^p",
+	"fcc-la-vector-001": "→v",
+	"fcc-la-matrix-001": "[ ]",
+	"fcc-la-transform-001": "L·U",
+	"fcc-la-eigenvalue-001": "λ",
+	"act-offensive-001": "⚔",
+	"act-shield-001": "⛨",
+	"act-trap-001": "◇",
+	"act-martial-theorem-001": "a²+b²",
+	"act-artifact-theorem-001": "e^iπ",
+	"act-special-add-board-001": "⊥",
+	"act-special-composition-001": "∘",
+	"act-special-force-eval-001": "!",
+	"act-eval-001": "=",
+	"num-prime-2": "2",
+	"num-prime-3": "3",
+	"num-prime-5": "5",
+	"num-irrational-pi": "π",
+	"num-irrational-e": "e",
+	"num-irrational-phi": "φ",
+	"vvc-1": "2",
+	"vvc-2": "π",
+	"vvc-3": "3",
+	"vvc-4": "10",
+	"vvc-5": "−1",
+}
+
+## FACE.k from nerdicard-table-v3.html — CardFace uppercases these.
+const CARD_KINDS: Dictionary = {
+	"fcc-add-term-001": "add term",
+	"fcc-calc-derivative-001": "derivative",
+	"fcc-calc-integral-001": "integral",
+	"fcc-calc-limit-001": "limit",
+	"fcc-nt-modular-001": "modular",
+	"fcc-nt-theorem-001": "theorem",
+	"fcc-la-vector-001": "vector",
+	"fcc-la-matrix-001": "matrix",
+	"fcc-la-transform-001": "transform",
+	"fcc-la-eigenvalue-001": "eigenvalue",
+	"act-offensive-001": "offensive",
+	"act-shield-001": "shield",
+	"act-trap-001": "trap",
+	"act-martial-theorem-001": "theorem",
+	"act-artifact-theorem-001": "artifact",
+	"act-special-add-board-001": "add board",
+	"act-special-composition-001": "composition",
+	"act-special-force-eval-001": "force eval",
+	"act-eval-001": "eval",
+	"num-prime-2": "prime",
+	"num-prime-3": "prime",
+	"num-prime-5": "prime",
+	"num-irrational-pi": "irrational",
+	"num-irrational-e": "irrational",
+	"num-irrational-phi": "irrational",
+	"vvc-1": "anchor",
+	"vvc-2": "anchor",
+	"vvc-3": "anchor",
+	"vvc-4": "anchor",
+	"vvc-5": "anchor",
+}
+
+const PIP_COUNT: Dictionary = {
+	"common": 1,
+	"rare": 2,
+	"epic": 3,
+	"legendary": 4,
+}
+
+const CARD_RARITY: Dictionary = {
+	"fcc-add-term-001": "common",
+	"fcc-calc-derivative-001": "common",
+	"fcc-calc-integral-001": "epic",
+	"fcc-calc-limit-001": "rare",
+	"fcc-nt-modular-001": "common",
+	"fcc-nt-theorem-001": "rare",
+	"fcc-la-vector-001": "epic",
+	"fcc-la-matrix-001": "legendary",
+	"fcc-la-transform-001": "epic",
+	"fcc-la-eigenvalue-001": "legendary",
+	"act-offensive-001": "common",
+	"act-shield-001": "common",
+	"act-trap-001": "epic",
+	"act-martial-theorem-001": "epic",
+	"act-artifact-theorem-001": "legendary",
+	"act-special-add-board-001": "epic",
+	"act-special-composition-001": "epic",
+	"act-special-force-eval-001": "epic",
+	"act-eval-001": "common",
+	"num-prime-2": "common",
+	"num-prime-3": "common",
+	"num-prime-5": "common",
+	"num-irrational-pi": "epic",
+	"num-irrational-e": "epic",
+	"num-irrational-phi": "epic",
+	"vvc-1": "common",
+	"vvc-2": "epic",
+	"vvc-3": "common",
+	"vvc-4": "epic",
+	"vvc-5": "common",
+}
+
+## Untyped on purpose. CardFace has no class_name, so a Node annotation
+## cannot see present() until the editor refreshes the global class cache.
+var _face: Control
+var _selected := false
+var _role_hint := ""
+var _title := ""
+var _hovered := false
+var _dimmed := false
+var _suppress_click := false
+var _preview: Control
+var _prev_mouse := Vector2.ZERO
 
 
 func _ready() -> void:
 	pressed.connect(_on_pressed)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
-	_apply_base_style()
-	pivot_offset = custom_minimum_size / 2.0
-	if _selected:
-		set_selected(true)
+	custom_minimum_size = FACE_SIZE
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clip_contents = false
+	text = ""
+	focus_mode = Control.FOCUS_NONE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tooltip_text = ""
+	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	_face = CardFaceScene.instantiate() as Control
+	if _face == null:
+		return
+	_face.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_face.position = Vector2.ZERO
+	_face.size = FACE_SIZE
+	_face.custom_minimum_size = FACE_SIZE
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_face)
+	_silence(_face)
+	_refresh_face()
 
 
-## Hover lift — a quick scale pop around the card's center (pivot_offset).
-## Layout-safe: scale is render-only, the HBox slots don't move. z_index
-## lifts the card above its neighbors while it's enlarged.
-func _on_hover(over: bool) -> void:
-	if _hover_tween != null:
-		_hover_tween.kill()
-	z_index = 1 if over else 0
-	_hover_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_hover_tween.tween_property(self, "scale", Vector2(1.06, 1.06) if over else Vector2.ONE, 0.08)
+func _process(_delta: float) -> void:
+	if _preview == null or not is_instance_valid(_preview):
+		_preview = null
+		return
+	var mouse := get_global_mouse_position()
+	var tilt := clampf((mouse.x - _prev_mouse.x) * 0.035, -0.38, 0.38)
+	_prev_mouse = mouse
+	_preview.rotation = lerpf(_preview.rotation, tilt, 0.45)
 
 
 func set_card(card: Dictionary) -> void:
 	card_id = String(card.get("id", ""))
 	card_type = String(card.get("cardType", ""))
 	card_subtype = String(card.get("subtype", ""))
-	## Hand cards on the wire carry {id, name, cardType, subtype,
-	## numericValue, value} — `name` is joined from the catalog at the
-	## snapshot layer (wave-7 T6). Fallback chain: snapshot name -> local
-	## CARD_NAMES -> subtype -> id. Number-ish cards also show their
-	## payload so e.g. the five Anchor VVCs are distinguishable.
 	var raw_name: Variant = card.get("name", "")
 	var title: String = String(raw_name) if raw_name != null else ""
-	if title == "":
-		title = String(CARD_NAMES.get(card_id, ""))
+	var catalog: String = String(CARD_NAMES.get(card_id, ""))
+	if catalog != "":
+		title = catalog
 	if title == "":
 		title = card_subtype if card_subtype != "" else card_id
-	var detail: String = String(card.get("numericValue", ""))
-	if detail == "":
-		var number_value: float = float(card.get("value", 0))
-		if number_value != 0.0:
-			detail = str(int(number_value)) if number_value == floorf(number_value) else str(number_value)
-	_base_text = title if detail == "" else "%s · %s" % [title, detail]
-	text = ("✓ " if _selected else "") + _base_text
-	_apply_accent(_accent_for_type(card_type))
+	_title = title
+	custom_minimum_size = FACE_SIZE
+	_refresh_face()
+
+
+## Situational second line ("waits for a hit"). The role mark stays Play / Pin / Hold.
+func set_role_hint(hint: String) -> void:
+	_role_hint = hint
+	custom_minimum_size = FACE_SIZE
+	_refresh_face()
+
+
+func set_selected(selected: bool) -> void:
+	_selected = selected
+	custom_minimum_size = FACE_SIZE
+	_refresh_face()
+	var fan := get_parent()
+	if fan != null and fan.has_method("layout_cards"):
+		fan.call("layout_cards")
+
+
+## Dim without disabling. Snarecoded stays clickable during play.
+func set_dimmed(dimmed: bool) -> void:
+	_dimmed = dimmed
+	custom_minimum_size = FACE_SIZE
+	_refresh_face()
 
 
 func _on_pressed() -> void:
+	if _suppress_click:
+		_suppress_click = false
+		return
 	Sfx.play("click")
 	card_clicked.emit(card_id)
 
 
-## Marks this card as the current selection (Anchor VVC or number factor):
-## thicker green border + green label. Purely visual — game.gd reapplies it
-## after each hand rebuild based on the GameModel selection ids.
-func set_selected(selected: bool) -> void:
-	_selected = selected
-	if _base_text != "":
-		text = ("✓ " if _selected else "") + _base_text
-	if _sb_normal == null:
+func is_lifted() -> bool:
+	return (_hovered and not _dimmed and not disabled) or _selected
+
+
+func is_picked() -> bool:
+	return _selected
+
+
+func set_playable(on: bool) -> void:
+	if _face != null:
+		_face.call("set_playable", on and not _dimmed and not disabled)
+
+
+func _on_hover(on: bool) -> void:
+	_hovered = on and not disabled and _preview == null
+	z_index = 30 if _hovered else 0
+	if _face != null:
+		_face.call("set_hovered", _hovered)
+	var fan := get_parent()
+	if fan != null and fan.has_method("layout_cards"):
+		fan.call("layout_cards")
+
+
+## Drag starts after the cursor moves. A short click still emits pressed.
+## The preview is a copy of the face. The button itself stays put.
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if disabled or _face == null:
+		return null
+	_suppress_click = true
+	_hovered = false
+	z_index = 0
+	_face.call("set_hovered", false)
+	modulate = Color(1, 1, 1, 0.38)
+	var preview := _face.duplicate() as Control
+	if preview == null:
+		return null
+	preview.position = Vector2.ZERO
+	preview.size = FACE_SIZE
+	preview.custom_minimum_size = FACE_SIZE
+	preview.scale = Vector2.ONE
+	preview.rotation = 0.0
+	preview.pivot_offset = FACE_SIZE * 0.5
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_drag_preview(preview)
+	_preview = preview
+	_prev_mouse = get_global_mouse_position()
+	drag_started.emit(card_id)
+	return {"kind": "nerdcard", "card_id": card_id}
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_DRAG_END:
 		return
-	if _selected:
-		for sb in [_sb_normal, _sb_hover, _sb_pressed]:
-			sb.set_border_width_all(2)
-			sb.border_width_left = 6
-			sb.border_color = SELECT_COLOR
-		add_theme_color_override("font_color", SELECT_COLOR)
-		add_theme_color_override("font_hover_color", SELECT_COLOR)
-		add_theme_color_override("font_pressed_color", SELECT_COLOR)
-	else:
-		for sb in [_sb_normal, _sb_hover, _sb_pressed]:
-			sb.set_border_width_all(1)
-			sb.border_width_left = 5
-		_apply_accent(_accent_for_type(card_type))
-		add_theme_color_override("font_color", TEXT_COLOR)
-		add_theme_color_override("font_hover_color", TEXT_COLOR)
-		add_theme_color_override("font_pressed_color", TEXT_COLOR)
+	modulate = Color.WHITE
+	var success := false
+	var viewport := get_viewport()
+	if viewport != null:
+		success = viewport.gui_is_drag_successful()
+	_preview = null
+	drag_finished.emit(card_id, success, get_global_mouse_position())
 
 
-## Builds the card-like frame: rounded face, thin border, a thick left accent
-## stripe (recolored per type in _apply_accent), and clearly grayed disabled
-## and legible label styling. Called once from _ready.
-func _apply_base_style() -> void:
-	custom_minimum_size = Vector2(150, 84)
-
-	_sb_normal = _make_face(FACE_BG, FACE_BORDER)
-	_sb_hover = _make_face(FACE_HOVER, FACE_BORDER)
-	_sb_pressed = _make_face(FACE_PRESSED, FACE_BORDER)
-	_sb_disabled = _make_face(FACE_DISABLED, Color(0.176, 0.176, 0.227))
-
-	add_theme_stylebox_override("normal", _sb_normal)
-	add_theme_stylebox_override("hover", _sb_hover)
-	add_theme_stylebox_override("pressed", _sb_pressed)
-	add_theme_stylebox_override("focus", _sb_normal)
-	add_theme_stylebox_override("disabled", _sb_disabled)
-
-	add_theme_color_override("font_color", TEXT_COLOR)
-	add_theme_color_override("font_hover_color", TEXT_COLOR)
-	add_theme_color_override("font_pressed_color", TEXT_COLOR)
-	add_theme_color_override("font_disabled_color", TEXT_DISABLED)
-	add_theme_font_size_override("font_size", 15)
-
-	# Left-aligned, top-anchored, wrapping label so long ids read as a card face.
-	alignment = HORIZONTAL_ALIGNMENT_LEFT
-	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	clip_text = true
-
-
-## A rounded card face with a 1px border and a thick left stripe (the stripe
-## color is set later by _apply_accent). Content margins pad the label inset.
-func _make_face(bg: Color, border: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_corner_radius_all(8)
-	sb.set_border_width_all(1)
-	sb.border_width_left = 5
-	sb.border_color = border
-	sb.content_margin_left = 12
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	return sb
-
-
-## Recolors the frame of each active-state box to the card-type accent. The
-## thick left border width (set in _make_face) makes that side read as a
-## stripe; the disabled box uses a darkened accent so a dead card looks inert.
-func _apply_accent(accent: Color) -> void:
-	if _sb_normal == null:
+func _refresh_face() -> void:
+	if _face == null:
 		return
-	for sb in [_sb_normal, _sb_hover, _sb_pressed]:
-		sb.border_color = accent
-	_sb_disabled.border_color = accent.darkened(0.55)
+	var effect: String = String(CARD_EFFECTS.get(card_id, ""))
+	var rarity: String = String(CARD_RARITY.get(card_id, "common"))
+	var pip: Color = RARITY_COLOR.get(rarity, RARITY_COLOR["common"])
+	var pips: int = int(PIP_COUNT.get(rarity, 1))
+	_face.call(
+		"present",
+		_title,
+		effect,
+		_foot_mark(),
+		pip,
+		_accent_for_card(),
+		_role_hint,
+		_selected,
+		_dimmed or disabled,
+		_sigil(),
+		pips,
+		_kind_word()
+	)
+	_face.call("set_hovered", _hovered and not disabled)
 
 
-## Maps a card's category string to its accent. Matches loosely on substrings
-## so "fcc"/"number"/"action" variants all resolve; unknown types stay neutral.
+func _sigil() -> String:
+	var mark := String(CARD_SIGILS.get(card_id, ""))
+	if mark != "":
+		return mark
+	if _title.length() > 0:
+		return _title.substr(0, 1)
+	return "?"
+
+
+## Foot mark from the HTML FACE catalog: anchors are once, everything else 1 act.
+func _foot_mark() -> String:
+	if card_subtype == "Anchor" or card_id.begins_with("vvc-"):
+		return "once"
+	return "1 act"
+
+
+func _kind_word() -> String:
+	var kind := String(CARD_KINDS.get(card_id, ""))
+	if kind != "":
+		return kind
+	if card_subtype == "Anchor" or card_id.begins_with("vvc-"):
+		return "anchor"
+	if card_id.begins_with("fcc-"):
+		return "fcc"
+	if card_id.begins_with("num-"):
+		return "number"
+	if card_id.begins_with("act-"):
+		return "action"
+	return card_type
+
+
+## Reading Room deck edges: FCC slate, number ochre, action crimson, Anchor plum.
+func _accent_for_card() -> Color:
+	if card_subtype == "Anchor" or card_id.begins_with("vvc-"):
+		return ReadingRoom.EDGE_ANCHOR
+	if card_id.begins_with("fcc-"):
+		return ReadingRoom.EDGE_FCC
+	if card_id.begins_with("num-"):
+		return ReadingRoom.EDGE_NUMBER
+	if card_id.begins_with("act-"):
+		return ReadingRoom.EDGE_ACTION
+	return _accent_for_type(card_type)
+
+
 func _accent_for_type(type_str: String) -> Color:
 	var t := type_str.to_lower()
 	if t.contains("fcc"):
-		return FCC_BLUE
+		return ReadingRoom.EDGE_FCC
 	if t.contains("num"):
-		return NUM_GREEN
+		return ReadingRoom.EDGE_NUMBER
 	if t.contains("act"):
-		return ACT_ORANGE
-	return NEUTRAL_ACCENT
+		return ReadingRoom.EDGE_ACTION
+	return ReadingRoom.INK_3
+
+
+func _silence(node: Node) -> void:
+	if node is Control and node != self:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_silence(child)

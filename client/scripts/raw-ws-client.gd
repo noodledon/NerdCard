@@ -16,7 +16,7 @@ signal connected()
 signal disconnected()
 signal connection_failed(reason: String)
 
-@export var endpoint: String = "ws://127.0.0.1:2567"
+@export var endpoint: String = "ws://127.0.0.1:2568"
 
 var peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false

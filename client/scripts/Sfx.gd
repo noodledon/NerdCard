@@ -20,6 +20,7 @@ const MASTER_GAIN := 0.22
 ## name -> [{f: hz, d: sec, v: 0..1, w: "sine"|"saw"|"noise"}]
 const NOTES: Dictionary = {
 	"click":     [{ f = 660.0, d = 0.035, v = 0.35, w = "sine" }],
+	"summon":    [{ f = 392.0, d = 0.04, v = 0.4, w = "sine" }, { f = 784.0, d = 0.09, v = 0.45, w = "sine" }],
 	"draw":      [{ f = 392.0, d = 0.045, v = 0.4, w = "sine" }],
 	"card_play": [{ f = 523.25, d = 0.06, v = 0.5, w = "sine" }],
 	"build":     [{ f = 392.0, d = 0.05, v = 0.45, w = "sine" }, { f = 523.25, d = 0.08, v = 0.45, w = "sine" }],
@@ -40,6 +41,12 @@ const NOTES: Dictionary = {
 
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
+var muted := false
+
+
+func toggle_mute() -> bool:
+	muted = not muted
+	return muted
 
 
 func _ready() -> void:
@@ -58,6 +65,8 @@ func _ready() -> void:
 ## Synthesize `name`'s note sequence and queue it on the next pool player.
 ## Unknown names are ignored — callers can forward new event types freely.
 func play(effect_name: String) -> void:
+	if muted:
+		return
 	var seq: Array = NOTES.get(effect_name, [])
 	if seq.is_empty() or _players.is_empty():
 		return

@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="text-scale" content="scale">
+  <title>How a match is played | NerdiCard</title>
+  <style>
+    :root {
+      --paper: #fffff8;
+      --ink: #1a1a1a;
+      --muted: #5c574e;
+      --line: #e4dcc8;
+      --accent: #0c5c58;
+      --copper: #8a3d2b;
+      --code-bg: #f3efe4;
+      --note-bg: #f7f3e8;
+      --rail: #f7f3ea;
+      --yue-ink: #243028;
+      --yue-bg: #f3f6ef;
+      --yue-line: #7d9a78;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      --han: "PingFang HK", "Hiragino Sans CNS", "Noto Sans CJK HK", "Heiti TC", "Microsoft JhengHei", sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      color-scheme: light;
+      accent-color: var(--accent);
+      scrollbar-color: var(--line) var(--paper);
+    }
+
+    @media (forced-colors: active) {
+      :root {
+        --paper: Canvas;
+        --ink: CanvasText;
+        --muted: CanvasText;
+        --line: CanvasText;
+        --accent: LinkText;
+        --copper: CanvasText;
+        --code-bg: Canvas;
+        --note-bg: Canvas;
+        --rail: Canvas;
+        --yue-ink: CanvasText;
+        --yue-bg: Canvas;
+        --yue-line: CanvasText;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: light;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 1.125rem;
+      line-height: 1.6;
+      overflow-wrap: break-word;
+    }
+
+    p,
+    li,
+    dd,
+    figcaption,
+    blockquote {
+      text-wrap: pretty;
+    }
+
+    h1,
+    h2 {
+      text-wrap: balance;
+      line-height: 1.2;
+      font-weight: 650;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 1.35rem + 2vw, 3.25rem);
+      margin: 0.25rem 0 0.75rem;
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 1.2rem + 0.8vw, 2rem);
+      margin: 0 0 0.75rem;
+      scroll-margin-top: 1.5rem;
+    }
+
+    h3 {
+      font-family: var(--sans);
+      font-size: 1.05rem;
+      line-height: 1.3;
+      margin: 0 0 0.35rem;
+      scroll-margin-top: 1.5rem;
+    }
+
+    p,
+    ul,
+    ol,
+    dl,
+    figure {
+      margin: 0 0 1rem;
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    a:hover {
+      text-decoration-thickness: 0.12em;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.92em;
+      background: var(--code-bg);
+      padding: 0.05em 0.28em;
+      border-radius: 0.2rem;
+    }
+
+    :where(a, summary):focus-visible {
+      outline: 0.15rem solid var(--accent);
+      outline-offset: 0.2rem;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip:focus {
+      position: fixed;
+      z-index: 2;
+      inset-block-start: 0.5rem;
+      inset-inline-start: 0.5rem;
+      padding: 0.55rem 0.8rem;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--ink);
+    }
+
+    .shell {
+      container-type: inline-size;
+      width: 100%;
+      margin: 0;
+      padding: 0 0 3rem;
+    }
+
+    .masthead {
+      max-width: 92ch;
+      margin-bottom: 1.75rem;
+      padding: 1.5rem 1.25rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 0.85rem;
+      font-weight: 650;
+      color: var(--accent);
+    }
+
+    .lede {
+      font-size: 1.25rem;
+      margin: 0;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem 2.5rem;
+      align-items: start;
+    }
+
+    main {
+      max-width: 92ch;
+      min-width: 0;
+      padding-inline: 1.25rem;
+    }
+
+    .toc {
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-target-group: auto;
+      padding-inline: 1.25rem;
+    }
+
+    .toc ol {
+      display: flex;
+      gap: 0.35rem 1rem;
+      list-style: none;
+      margin: 0;
+      padding: 0 0 0.25rem;
+    }
+
+    .toc li {
+      flex: 0 0 auto;
+    }
+
+    .toc a {
+      display: inline-block;
+      padding-block: 0.35rem;
+      color: var(--muted);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      min-block-size: 2.75rem;
+    }
+
+    .toc a:hover {
+      color: var(--ink);
+    }
+
+    .toc a:is(:target-current, .target-current) {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 700;
+    }
+
+    dt {
+      font-family: var(--sans);
+      font-weight: 700;
+      margin-top: 0.85rem;
+    }
+
+    dd {
+      margin-inline-start: 0;
+    }
+
+    @container (min-width: 52em) {
+      .layout {
+        grid-template-columns: 15rem minmax(0, 1fr);
+        justify-content: start;
+        gap: 0 2.5rem;
+      }
+
+      .masthead {
+        grid-column: 2;
+        grid-row: 1;
+        padding-inline: 0 2rem;
+      }
+
+      .toc {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        position: sticky;
+        top: 0;
+        align-self: start;
+        overflow: auto;
+        max-block-size: 100dvh;
+        padding: 1.5rem 1rem 2rem 1.15rem;
+        background: var(--rail);
+        border-inline-end: 1px solid var(--line);
+      }
+
+      main {
+        grid-column: 2;
+        grid-row: 2;
+        padding-inline: 0 2rem;
+      }
+
+      .colophon {
+        grid-column: 2;
+        grid-row: 3;
+        padding-inline: 0 2rem;
+      }
+
+      .toc ol {
+        display: grid;
+        gap: 0.1rem;
+      }
+
+      .toc a:is(:target-current, .target-current) {
+        border-bottom-color: transparent;
+        border-inline-start: 0.18rem solid var(--accent);
+        padding-inline-start: 0.55rem;
+      }
+    }
+
+    section {
+      margin-bottom: 2.75rem;
+      scroll-margin-top: 1.25rem;
+    }
+
+    .note,
+    .stop,
+    .formula {
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--line);
+      border-inline-start: 0.28rem solid var(--accent);
+      background: var(--note-bg);
+    }
+
+    .stop {
+      border-inline-start-color: var(--copper);
+    }
+
+    .note p:last-child,
+    .stop p:last-child {
+      margin-bottom: 0;
+    }
+
+    .flow {
+      list-style: none;
+      margin: 0 0 1rem;
+      padding: 0;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .flow li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flow .n {
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--accent);
+      min-inline-size: 1.5rem;
+    }
+
+    .pair {
+      display: grid;
+      gap: 0.75rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+      margin-bottom: 1rem;
+    }
+
+    .pair > section {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--line);
+    }
+
+    .table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      text-align: start;
+      font-family: var(--sans);
+      font-weight: 650;
+      margin-bottom: 0.4rem;
+    }
+
+    th,
+    td {
+      text-align: start;
+      padding: 0.45rem 0.6rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    th {
+      font-family: var(--sans);
+      font-weight: 650;
+      font-size: 0.85rem;
+    }
+
+    .cards details {
+      border-top: 1px solid var(--line);
+    }
+
+    .cards details:last-of-type {
+      border-bottom: 1px solid var(--line);
+    }
+
+    summary {
+      cursor: pointer;
+      font-family: var(--sans);
+      font-weight: 650;
+      padding-block: 0.7rem;
+      min-block-size: 2.75rem;
+    }
+
+    .cards details p {
+      margin-top: 0;
+    }
+
+    .tag {
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--copper);
+    }
+
+    .yue {
+      font-family: var(--han);
+      font-size: 0.98rem;
+      line-height: 1.7;
+      color: var(--yue-ink);
+      background: var(--yue-bg);
+      border-inline-start: 0.22rem solid var(--yue-line);
+      padding: 0.55rem 0.85rem;
+      margin: 0.15rem 0 1rem;
+    }
+
+    .yue-name {
+      font-family: var(--han);
+      font-weight: 650;
+      color: var(--accent);
+    }
+
+    .graph-figure {
+      margin: 0 0 1.25rem;
+      padding: 0.85rem 0.85rem 1rem;
+      border: 1px solid var(--line);
+      background: var(--note-bg);
+    }
+
+    .graph-figure > figcaption {
+      font-family: var(--sans);
+      font-weight: 650;
+      margin-bottom: 0.75rem;
+    }
+
+    .graph-figure > figcaption .yue-name {
+      display: block;
+      font-weight: 650;
+      margin-top: 0.15rem;
+    }
+
+    .graph {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin: 0;
+      padding: 0;
+    }
+
+    .graph li {
+      flex: 1 1 9rem;
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0.65rem 0.7rem 0.75rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-top: 0.28rem solid var(--accent);
+    }
+
+    .graph .step {
+      font-family: var(--sans);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .graph strong {
+      display: block;
+      font-family: var(--sans);
+      font-size: 1rem;
+      line-height: 1.3;
+      margin-top: 0.2rem;
+    }
+
+    .graph .yue-name,
+    .graph small {
+      display: block;
+      margin-top: 0.25rem;
+    }
+
+    .graph small {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+
+    .lexicon {
+      margin: 0;
+    }
+
+    .lexicon > div {
+      padding: 0.85rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .lexicon dt {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.8rem;
+      align-items: baseline;
+      margin: 0 0 0.35rem;
+    }
+
+    .lexicon .en {
+      font-family: var(--sans);
+    }
+
+    .lexicon dd {
+      margin: 0;
+    }
+
+    .lexicon dd p {
+      margin: 0 0 0.45rem;
+    }
+
+    .lexicon .yue {
+      margin-bottom: 0;
+    }
+
+    .loop {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.4rem;
+    }
+
+    .loop li {
+      display: grid;
+      grid-template-columns: 2.2rem minmax(0, 1fr);
+      gap: 0.65rem;
+      align-items: baseline;
+      margin: 0;
+      padding: 0.55rem 0.75rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-inline-start: 0.28rem solid var(--accent);
+    }
+
+    .loop .step {
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .loop strong {
+      font-family: var(--sans);
+    }
+
+    .loop .yue-name {
+      margin-inline-start: 0.45rem;
+    }
+
+    .loop p {
+      margin: 0.15rem 0 0;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.6rem;
+      margin: 0;
+    }
+
+    @container (min-width: 52em) {
+      .split {
+        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      }
+    }
+
+    .side {
+      min-inline-size: 0;
+      padding: 0.8rem 0.9rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+    }
+
+    .side-label {
+      margin: 0 0 0.55rem;
+      font-family: var(--sans);
+      font-weight: 700;
+    }
+
+    .tiles {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+    }
+
+    .tile {
+      margin: 0;
+      min-inline-size: 6.5rem;
+      padding: 0.45rem 0.6rem 0.5rem;
+      background: var(--note-bg);
+      border: 1px solid var(--line);
+      border-bottom: 0.22rem solid var(--accent);
+      font-family: var(--sans);
+      line-height: 1.3;
+    }
+
+    .tile span {
+      display: block;
+      margin-top: 0.15rem;
+    }
+
+    .tile.anchor {
+      border-bottom-color: var(--copper);
+    }
+
+    .eqn {
+      margin: 0 0 0.45rem;
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      line-height: 1.45;
+    }
+
+    .arr {
+      color: var(--accent);
+      font-family: var(--sans);
+      padding-inline: 0.2rem;
+    }
+
+    .side .yue {
+      margin-bottom: 0;
+    }
+
+    .carousel-controls {
+      display: flex;
+      gap: 0.5rem;
+      margin: 0 0 0.6rem;
+    }
+
+    .carousel-controls button,
+    .carousel-markers button {
+      font-family: var(--sans);
+      font-size: 1rem;
+      min-block-size: 2.75rem;
+      padding: 0.4rem 0.9rem;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .carousel-controls button:disabled {
+      color: var(--muted);
+      border-color: var(--line);
+      cursor: default;
+    }
+
+    .carousel-controls button:focus-visible,
+    .carousel-markers button:focus-visible {
+      outline: 0.15rem solid var(--accent);
+      outline-offset: 0.15rem;
+    }
+
+    .carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .carousel-track > * {
+      flex: 0 0 100%;
+      scroll-snap-align: center;
+      min-inline-size: 0;
+    }
+
+    .carousel-markers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.7rem;
+    }
+
+    .carousel-markers button[aria-current="true"] {
+      background: var(--accent);
+      color: var(--paper);
+      border-color: var(--accent);
+      outline: 0.15rem solid var(--ink);
+      outline-offset: 0.12rem;
+    }
+
+    .colophon {
+      max-width: 92ch;
+      padding: 1rem 1.25rem 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      html {
+        scroll-behavior: smooth;
+      }
+
+      .carousel-track {
+        scroll-behavior: smooth;
+      }
+    }
+
+    @media print {
+      .carousel-controls,
+      .carousel-markers {
+        display: none;
+      }
+
+      .carousel-track {
+        display: block;
+        overflow: visible;
+      }
+
+      .carousel-track > * {
+        margin-bottom: 1rem;
+      }
+    }
+
+    @media print {
+      .toc,
+      .skip {
+        display: none;
+      }
+
+      body {
+        background: white;
+        color: black;
+      }
+
+      a {
+        text-decoration: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip visually-hidden" href="#content">Skip to the lesson</a>
+  <div class="shell">
+    <div class="layout">
+      <header class="masthead">
+        <p class="eyebrow">NerdiCard</p>
+        <h1 id="content" tabindex="-1">How a match is played</h1>
+        <p class="lede">Two players. Each owns a function. Cards change those functions, or they strike health. You score by evaluating, and a match ends when someone is out of health, cannot rebuild a ruined function, or loses a Showdown.</p>
+      <p class="yue" lang="yue">難明嘅位下面有粵語。文末「詞」每一個都有粵語名同解釋。最後一節可以撳下一頁，左邊係你出嘅牌，右邊係條式點變。</p>
+      </header>
+
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#overview">The match</a></li>
+          <li><a href="#first">First match</a></li>
+          <li><a href="#pieces">What you hold</a></li>
+          <li><a href="#build">Building</a></li>
+          <li><a href="#turn">A turn</a></li>
+          <li><a href="#score">Scoring</a></li>
+          <li><a href="#fight">Attacks</a></li>
+          <li><a href="#win">How you win</a></li>
+          <li><a href="#modes">Three modes</a></li>
+          <li><a href="#stall">Quiet turns</a></li>
+          <li><a href="#cards">The cards</a></li>
+          <li><a href="#words">Words</a></li>
+          <li><a href="#walk">A full match</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section id="overview" tabindex="-1">
+          <h2>The match, in one minute</h2>
+          <p>Read this once. The rest of the page is what to open when a card or a mode needs a name.</p>
+          <ol class="loop">
+            <li>
+              <span class="step">1</span>
+              <div>
+                <strong>Sit down</strong> <span class="yue-name" lang="yue">坐下</span>
+                <p>Health starts at 0, and that 0 is safe. One empty board each. Five Anchors wait.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step">2</span>
+              <div>
+                <strong>Build</strong> <span class="yue-name" lang="yue">寫函數</span>
+                <p>60 seconds, both at once. Writing scores nothing. Two different letters can score later.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step">3</span>
+              <div>
+                <strong>Draw</strong> <span class="yue-name" lang="yue">抽兩張</span>
+                <p>Exactly two cards. 15 seconds. One card is refused.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step">4</span>
+              <div>
+                <strong>Play</strong> <span class="yue-name" lang="yue">出牌</span>
+                <p>Up to two actions, and only one of them may be an attack. 30 seconds.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step">5</span>
+              <div>
+                <strong>Defense</strong> <span class="yue-name" lang="yue">防守</span>
+                <p>Only after a hit. 15 seconds. The hit lands when that window closes.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step">6</span>
+              <div>
+                <strong>Pass the turn</strong> <span class="yue-name" lang="yue">過對方</span>
+                <p>They draw next. In NerdiClash the match ends by health, isolation, a Showdown, or a last board destroyed.</p>
+              </div>
+            </li>
+          </ol>
+          <aside class="note">
+            <h3>Three rules that surprise people</h3>
+            <ul>
+              <li>Health starts at 0. A player can lose for being at 0 only after they have gained health at least once.</li>
+              <li>A function with a single letter scores 0, however large the number is. Two different letters is the minimum that can score.</li>
+              <li>Playing a card, drawing, and adding a term leave health where it is. Only an evaluation moves the scoring clock.</li>
+            </ul>
+            <p class="yue" lang="yue">血量開局係 0。未評過分之前，停喺 0 唔算輸。要先用 Evaluate 加過血，之後再被人打返落 0，先至輸。淨係得一個字母（例如得 x）評分永遠係 0，最少兩個唔同字母先有機會加血。抽牌、加項、出攻擊都唔加血，亦都唔重置「幾耐冇評分」嗰個鐘。只有 Evaluate，同被逼嘅 Showdown，先算評分。</p>
+          </aside>
+        </section>
+
+        <section id="first" tabindex="-1">
+          <h2>Play the first match</h2>
+          <p>Use NerdiClash. Ignore the other modes, traps, and matrices until this loop feels ordinary. Both players do the same things.</p>
+          <ol>
+            <li>Join the same room and choose NerdiClash.</li>
+            <li>In Construction, each of you submit a function with two letters. <code>x + y</code> and <code>x^2 + y</code> are both good. Health stays at 0.</li>
+            <li>In Draw, take exactly two cards. Draw the Evaluate card from the action deck. It is not in your opening hand. Anchors already are. One card is refused. One from each of two decks is legal.</li>
+            <li>In Play, select an Anchor and press Evaluate. With two letters, health should move, and the board clears.</li>
+            <li>You may also play one other action. One attack in the turn is the maximum. Then end the turn.</li>
+            <li>When you are the defender, Defense opens after an attack. Play Aegis Guard, or pass. The hit lands after that window.</li>
+          </ol>
+          <aside class="stop">
+            <p>You can stop here and play. Come back for Scoring when an evaluation gives 0, for Attacks when a hit feels late, and for Cards when a name in your hand is unfamiliar.</p>
+          </aside>
+          <p>This page matches the shipped game. If the window disagrees with a sentence here, the window is out of date.</p>
+          <p class="yue" lang="yue">呢頁對齊而家出街嘅遊戲。畫面同一句唔同，係畫面未更新。</p>
+        </section>
+
+        <section id="pieces" tabindex="-1">
+          <h2>What you hold</h2>
+          <p>Everything you can touch in a match fits on this list.</p>
+          <dl>
+            <dt>Health</dt>
+            <dd>Starts at 0. The number on the screen is the real health. It never goes below 0. You gain it by evaluating. Attacks and a failed Showdown take it away.</dd>
+            <dt>Function board</dt>
+            <dd>Your function, written as text, such as <code>x^2 + y</code>. You begin with one board and may hold three. Each board has a domain, which is the kind of math it is allowed to contain.</dd>
+            <dt>Hand</dt>
+            <dd>The cards you can play. Your opponent never sees it.</dd>
+            <dt>Three decks</dt>
+            <dd>Function cards, Number cards, and Action cards. You draw from these on your turn. An empty deck refills from its own discard. Anchors never refill a deck.</dd>
+            <dt>Anchors</dt>
+            <dd>Five cards already in your hand when the match starts, including during construction: 2, π, 3, 10, and −1. They are not drawn from a deck. An Anchor is fuel. One Anchor replaces every letter in the function at once. It is spent when you Evaluate or play Showdown.</dd>
+            <dt>Number cards</dt>
+            <dd>Two, Three, Five, Pi, Euler’s Number, and the Golden Ratio. They multiply an attack. They are a different pile from Anchors, and they cannot fuel an evaluation.</dd>
+            <dt>Discard</dt>
+            <dd>The 3rd Dimension. Spent cards go here, and both players can see them.</dd>
+          </dl>
+          <p class="yue" lang="yue">Anchor 同 Number 牌好易撈亂。Anchor 係評分燃料：揀一張，嗰個數字一次過代入所有字母，用完就冇。Number 牌（2、3、5、π、e、φ）只係攻擊嘅倍數，撳佢自己冇用，亦都唔可以攞嚟 Evaluate。</p>
+        </section>
+
+        <section id="build" tabindex="-1">
+          <h2>Building a function</h2>
+          <p>Construction happens once, at the start, with both players writing at the same time. You have 60 seconds. If neither player submits a legal function, the match ends with no winner. If only one does, that player wins.</p>
+          <p>Your board belongs to one domain, chosen with the base function card. The function has to fit that domain or the submission is refused.</p>
+          <ul>
+            <li><strong>Polynomial.</strong> Powers up to 5 in each letter. Coefficients are integers from −5 to 5, and 0 is kept out of a term unless a card puts it there. <code>x^2 + y</code> is legal. <code>x^6</code> is not.</li>
+            <li><strong>Trigonometric.</strong> Up to six sine, cosine, or tangent terms, joined by adding or multiplying. <code>sin(cos(x))</code> is nested, and nested trig is refused.</li>
+            <li><strong>Exponential and logarithmic.</strong> Up to ten log or exp terms, with bases 2, 10, or e. A log raised to a power counts as two terms.</li>
+          </ul>
+          <p>In NerdiClash and Classic Clash, a one-letter function is legal to build. It will score 0 later, so build two letters when you want health. In Variable Isolation the build itself requires two different letters, because a one-letter function is already on the road to losing.</p>
+          <p class="yue" lang="yue">Domain 即係塊板准寫邊種式。多項式次方唔好過 5。三角唔准 sin 入面再套 cos。指數同對數最多十項。NerdiClash 可以交一個字母，但之後評分係 0。Variable Isolation 一開始就要兩個唔同字母，因為一個字母已經踏入輸嘅倒數。</p>
+          <p>After an evaluation the board is empty. On your own turn you may build on that empty board again. A board that still has a function cannot be typed over. In NerdiClash and Classic Clash a destroyed board stays destroyed. In Variable Isolation you may rebuild a destroyed board too.</p>
+        </section>
+
+        <section id="turn" tabindex="-1">
+          <h2>A turn</h2>
+          <p>Players alternate. Each turn is four beats. If you wait, the match moves without you, so a quiet seat cannot freeze the game.</p>
+          <ol class="flow">
+            <li>
+              <span class="n" aria-hidden="true">1</span>
+              <div>
+                <h3>Draw — 15 seconds</h3>
+                <p>Draw exactly two cards, in any mix of the three decks. Two function cards, or one function card and one action, are both fine. When the time ends, the game draws for you: function deck, then number deck, then action deck.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n" aria-hidden="true">2</span>
+              <div>
+                <h3>Play — 30 seconds</h3>
+                <p>Up to two actions. At most one of them is aggressive. Aggressive means a hit, a theorem aimed outward, or setting a trap. Evaluate, Term Surge, a new board, and Euler’s Ward are ordinary actions. You may Evaluate and attack in the same turn. When the time ends, play closes. An attack still opens Defense.</p>
+                <p class="yue" lang="yue">一回合最多兩個動作，其中最多一個係攻擊性。攻擊、打出去嘅定理、放陷阱，都算用咗嗰一下。Evaluate 同加項唔算攻擊，所以可以同一回合先評分再打人。抽牌一定要剛好兩張，一張會被拒。</p>
+              </div>
+            </li>
+            <li>
+              <span class="n" aria-hidden="true">3</span>
+              <div>
+                <h3>Defense — 15 seconds</h3>
+                <p>This beat exists when an attack is waiting. The defender plays one answer, or passes. Aegis Guard belongs here. When the time ends, the window closes and the hit lands.</p>
+              </div>
+            </li>
+            <li>
+              <span class="n" aria-hidden="true">4</span>
+              <div>
+                <h3>Resolution</h3>
+                <p>Instant. Spent cards go to the discard. The turn passes.</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section id="score" tabindex="-1">
+          <h2>Scoring with Evaluate</h2>
+          <p>Evaluate is an action in Play. Choose one Anchor from your hand. That number is substituted for every letter. The board is then cleared, and the Anchor is spent. You can build on the empty board on a later turn of yours.</p>
+          <p class="formula">Health gained = floor(value × complexity ÷ 10)</p>
+          <figure class="graph-figure">
+            <figcaption>
+              One Evaluate
+              <span class="yue-name" lang="yue">評一次分</span>
+            </figcaption>
+            <div class="split">
+              <div class="side">
+                <p class="side-label">You play <span class="yue-name" lang="yue">你出</span></p>
+                <ul class="tiles">
+                  <li class="tile">Evaluate <span class="yue-name" lang="yue">評分</span></li>
+                  <li class="tile anchor">Anchor 2 <span class="yue-name" lang="yue">錨 2</span></li>
+                </ul>
+              </div>
+              <div class="side">
+                <p class="side-label">The equation <span class="yue-name" lang="yue">條式</span></p>
+                <p class="eqn"><code>x^2 + y</code> <span class="arr" aria-hidden="true">→</span> empty</p>
+                <p>2² + 2 = 6. Letters x and y, plus one extra + term, make complexity 3. floor(6 × 3 ÷ 10) = 1 health. The Anchor is spent.</p>
+                <p class="yue" lang="yue">錨 2 代入所有字母。值 6，複雜度 3，加 1 血。塊板清空，錨用咗。</p>
+              </div>
+            </div>
+          </figure>
+          <p>Complexity is a small whole number:</p>
+          <ul>
+            <li>With fewer than two different letters, complexity is 0 and you gain nothing.</li>
+            <li>+1 for each different letter.</li>
+            <li>+1 for each extra piece joined by <code>+</code> on top.</li>
+            <li>+2 when one function has been placed inside another by Nested Chaos.</li>
+          </ul>
+          <figure>
+            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="score-caption">
+              <table>
+                <caption id="score-caption">The same formula on four functions</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Function</th>
+                    <th scope="col">Anchor</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Complexity</th>
+                    <th scope="col">Health</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>x</code></td>
+                    <td>2</td>
+                    <td>2</td>
+                    <td>0</td>
+                    <td>0</td>
+                  </tr>
+                  <tr>
+                    <td><code>x^2 + y</code></td>
+                    <td>2</td>
+                    <td>6</td>
+                    <td>3</td>
+                    <td>1</td>
+                  </tr>
+                  <tr>
+                    <td><code>x^2 + y</code></td>
+                    <td>10</td>
+                    <td>110</td>
+                    <td>3</td>
+                    <td>33</td>
+                  </tr>
+                  <tr>
+                    <td><code>x + y</code></td>
+                    <td>−1</td>
+                    <td>−2</td>
+                    <td>3</td>
+                    <td>−1, then stopped at 0 if you had none</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <figcaption><code>x^2 + y</code> at Anchor 2 is 4 + 2 = 6. Letters x and y, plus one extra term, make complexity 3. floor(18 ÷ 10) is 1. A product under 10 still scores 0 on a legal function. Anchor −1 can score negative health, and health stops at 0.</figcaption>
+          </figure>
+          <p>Term Surge appends <code>+ t</code>. A lonely <code>x</code> becomes a two-letter function and can score on a later Evaluate. The Surge itself does not score.</p>
+          <p class="yue" lang="yue">加幾多血 = 去掉小數（函數值 × 複雜度 ÷ 10）。複雜度：每個唔同字母 +1，每個多餘嘅加項 +1，合成一次 +2。字母少過兩個，複雜度強制係 0。<code>x^2 + y</code>、Anchor 係 2：4+2=6，複雜度 3，6×3÷10=1.8，去掉小數得 1 血。乘出嚟細過 10 都係 0。Anchor −1 可以扣血，但血量唔會低過 0。評分之後塊板清空，Anchor 用咗，要等自己回合先重建。</p>
+          <p>An undefined or infinite result, such as dividing by zero, destroys that board. In NerdiClash and Classic Clash, destroying your last living board loses the match immediately. In Variable Isolation the board dies and the match continues, because isolation is the only win there.</p>
+          <p class="yue" lang="yue">除零呢類無限或者無定義，塊板會毀。NerdiClash 同 Classic Clash 如果係你最後一塊活板，即刻輸。Variable Isolation 塊板死咗，局仲繼續，因為嗰個模式只可以靠孤立變量贏。</p>
+        </section>
+
+        <section id="fight" tabindex="-1">
+          <h2>Attacks and answers</h2>
+          <p>An attack is recorded during Play and applied when Defense closes. Passing, playing a shield, and letting the timer expire all close the window.</p>
+          <figure class="graph-figure">
+            <figcaption>
+              A hit of 5, then a shield
+              <span class="yue-name" lang="yue">5 點攻擊，再出盾</span>
+            </figcaption>
+            <div class="split">
+              <div class="side">
+                <p class="side-label">Cards <span class="yue-name" lang="yue">邊張牌</span></p>
+                <ul class="tiles">
+                  <li class="tile">Power Spike <span class="yue-name" lang="yue">你出，打 5</span></li>
+                  <li class="tile">Aegis Guard <span class="yue-name" lang="yue">對方出，吸 10</span></li>
+                </ul>
+              </div>
+              <div class="side">
+                <p class="side-label">What changes <span class="yue-name" lang="yue">邊樣變</span></p>
+                <p class="eqn">pending 5 <span class="arr" aria-hidden="true">→</span> 5 − 10 <span class="arr" aria-hidden="true">→</span> 0</p>
+                <p>Their function stays as it is. Health does not move when you play the hit. The shield takes 10, so a hit of 5 lands nothing.</p>
+                <p class="yue" lang="yue">出攻擊嗰下，對方條式同血都未郁。神盾吸 10，5 點被擋晒，最後打到 0。</p>
+              </div>
+            </div>
+          </figure>
+          <p class="yue" lang="yue">攻擊唔會出牌嗰下就扣血。對方有 15 秒 Defense。佢可以出 Aegis，或者 pass，或者時間到。窗口關咗，傷害先至落。Aegis 吸收 10 血，5 同 8 嘅普通攻擊會被擋晒。綁咗 Number 牌嘅大攻擊，吸收完剩低先打到。Euler’s Ward 係你自己回合出，之後每一下打你嘅傷害，盾吸完再減半，而且唔會用一次就消失。</p>
+          <div class="pair">
+            <section aria-labelledby="you-play">
+              <h3 id="you-play">You, in Play</h3>
+              <p>Power Spike hits for 5 health. Pythagoras Strike hits for 8. Bind a Number card and that number multiplies the hit: Two makes a Power Spike into 10, Five makes it 25. The Number card is spent with the attack. This is your one aggressive action.</p>
+            </section>
+            <section aria-labelledby="them-defense">
+              <h3 id="them-defense">Opponent, in Defense</h3>
+              <p>Aegis Guard absorbs 10 of the pending hit. A naked Power Spike or Pythagoras Strike is stopped. A hit above 10 still lands the remainder. One answer per window.</p>
+            </section>
+          </div>
+          <p>Euler’s Ward is played on your own turn and stays up. After a shield has taken its share, the Ward halves whatever is left. It does not expire on the first hit.</p>
+          <p>Snarecoded is different. You set it on your turn, and setting it is your aggressive action, so you do not also attack. It sits hidden. The opponent sees that a trap is set, and does not see the card. It cancels a Showdown: their Showdown and their Anchor are spent, and the Showdown does not happen. It does not stop Power Spike. Aegis Guard is the answer to a hit.</p>
+          <p class="yue" lang="yue">Snarecoded 唔係擋攻擊。你喺自己回合放低佢，呢一下就算用咗攻擊，所以同一回合唔可以再打人。對方只知道你有陷阱，睇唔到係邊張。佢取消 Showdown：對方張 Showdown 同 Anchor 都廢咗，對決唔發生。擋 Power Spike 要用 Aegis。</p>
+          <p>Fermat Echo and Eigen Lance are aggressive too. In Variable Isolation, aiming Flux Delta or Limit Break at the opponent is the aggressive action. Aimed at your own board, those two are ordinary.</p>
+        </section>
+
+        <section id="win" tabindex="-1">
+          <h2>How a NerdiClash match ends</h2>
+          <p>NerdiClash is the full game. Any one of these is enough. The mode section says which of them Classic Clash and Variable Isolation keep.</p>
+          <figure class="graph-figure">
+            <figcaption>
+              Four endings
+              <span class="yue-name" lang="yue">四種完法</span>
+            </figcaption>
+            <ol class="graph">
+              <li>
+                <span class="step">1</span>
+                <strong>Health at 0</strong>
+                <span class="yue-name" lang="yue">血量 0</span>
+                <small>Only after they have scored once. <span lang="yue">未評過分，停喺 0 唔算輸。</span></small>
+              </li>
+              <li>
+                <span class="step">2</span>
+                <strong>Isolation</strong>
+                <span class="yue-name" lang="yue">孤立</span>
+                <small>Every live board has one letter. Three turns to rebuild.</small>
+              </li>
+              <li>
+                <span class="step">3</span>
+                <strong>Showdown</strong>
+                <span class="yue-name" lang="yue">對決</span>
+                <small>Your value is strictly more than twice theirs. <span lang="yue">剛好兩倍唔算贏。</span></small>
+              </li>
+              <li>
+                <span class="step">4</span>
+                <strong>Last board gone</strong>
+                <span class="yue-name" lang="yue">最後一塊板毀</span>
+                <small>Undefined eval, a singular matrix, or a space reduced to nothing.</small>
+              </li>
+            </ol>
+          </figure>
+          <ol>
+            <li>
+              <strong>Health at 0, after they have scored.</strong>
+              Starting at 0 is safe. Once Evaluate has given them health at least once, a later hit or a failed Showdown that brings them to 0 wins for you.
+            </li>
+            <li>
+              <strong>Isolation.</strong>
+              Every active board of theirs has at most one letter. A constant counts. They have three turns to rebuild something richer. If they do, the clock clears. If they do not, they lose. An empty board after Evaluate is a way out, because there is no one-letter function sitting there. A second board that still has two letters also protects them.
+            </li>
+            <li>
+              <strong>Showdown domination.</strong>
+              You play Showdown with an Anchor. Both main functions are scored at that same Anchor. This comparison does not use the health formula, and nobody gains health from it. If your value is strictly greater than twice theirs, you win on the spot. Exactly twice does not win. Their health does not move, and no board is destroyed.
+            </li>
+            <li>
+              <strong>Their last board is gone.</strong>
+              A singular matrix, a vector space reduced to nothing, or an undefined evaluation of the final living board. Eigen Lance destroys an opponent’s matrix when that matrix is already singular.
+            </li>
+          </ol>
+          <figure class="graph-figure">
+            <figcaption>
+              One Showdown that wins
+              <span class="yue-name" lang="yue">一場贏到嘅對決</span>
+            </figcaption>
+            <div class="split">
+              <div class="side">
+                <p class="side-label">You play <span class="yue-name" lang="yue">你出</span></p>
+                <ul class="tiles">
+                  <li class="tile">Showdown <span class="yue-name" lang="yue">對決</span></li>
+                  <li class="tile anchor">Anchor 2 <span class="yue-name" lang="yue">錨 2</span></li>
+                </ul>
+              </div>
+              <div class="side">
+                <p class="side-label">Both main boards <span class="yue-name" lang="yue">兩邊主板</span></p>
+                <p class="eqn">you <code>x^2 + y</code> = 6</p>
+                <p class="eqn">them <code>x</code> = 2 <span class="arr" aria-hidden="true">→</span> twice is 4</p>
+                <p>6 is greater than 4, so you win on the spot. Nobody gains health. Exactly 4 against 2 would not win, and nothing would be destroyed.</p>
+                <p class="yue" lang="yue">你 6，對方 2，兩倍係 4。6 大過 4，即贏。血唔加。如果剛好等於兩倍，唔算贏，板都唔毀。</p>
+              </div>
+            </div>
+          </figure>
+          <p>A failed Showdown is the other branch. You lose half your health, rounded down. If their value is higher than yours, they receive that half. If theirs is lower or equal, the half disappears. Your main board is destroyed, and you gain no health. That destruction can end the match if it was your last board.</p>
+          <p class="yue" lang="yue">Showdown 係兩邊主板用你張 Anchor 計值，唔用加血公式，亦都冇人因為呢下加血。你嘅值要嚴格大過對方兩倍先即贏。剛好兩倍唔算贏，血唔郁，板都唔毀。贏唔到：你扣一半血（有零頭就捨去）。對方值高過你，嗰一半歸佢。低過或者相等，一半消失。你嘅主板銷毀。Isolation 就係每塊仲活嘅板最多一個字母，常數都算，三回合內重建唔到就輸。評分之後塊板係空嘅，空板唔算「得一個字母」，所以可以逃出倒數。第二塊板仲有兩個字母，都保護到你。</p>
+          <p>Snarecoded, already set by the opponent, cancels the Showdown before any of this. In Variable Isolation the Showdown card itself is refused.</p>
+          <p>When the match is over, either player may offer a rematch. When both have agreed, construction starts again with the same seats and the same mode.</p>
+        </section>
+
+        <section id="modes" tabindex="-1">
+          <h2>Three ways to play</h2>
+          <p>The turns, the decks, and the thirty cards stay the same. The mode is chosen when the room is created, and it stays for the rematch. Learn NerdiClash first.</p>
+          <figure class="graph-figure">
+            <figcaption>
+              Same turns, different endings
+              <span class="yue-name" lang="yue">回合同，贏法唔同</span>
+            </figcaption>
+            <ol class="graph">
+              <li>
+                <span class="step">Learn this first</span>
+                <strong>NerdiClash</strong>
+                <span class="yue-name" lang="yue">標準局</span>
+                <small>All four endings. <span lang="yue">四條路都開。</span></small>
+              </li>
+              <li>
+                <span class="step">Isolation only</span>
+                <strong>Variable Isolation</strong>
+                <span class="yue-name" lang="yue">變數孤立</span>
+                <small>Health moves and does not end the match. Showdown cannot be played.</small>
+              </li>
+              <li>
+                <span class="step">A health fight</span>
+                <strong>Classic Clash</strong>
+                <span class="yue-name" lang="yue">經典對決</span>
+                <small>One letter does not lose the match. Isolation stays off.</small>
+              </li>
+            </ol>
+          </figure>
+
+          <h3>NerdiClash</h3>
+          <p>All four endings are live. Flux Delta and Limit Break change your own boards. Isolation is real, and it is usually something you do to yourself: build a one-letter function, or differentiate <code>x^2 + y</code> down to <code>2x</code>, and then fail to rebuild within three turns.</p>
+
+          <h3>Variable Isolation</h3>
+          <p>You win only by isolating the opponent. Health still moves when you evaluate or get hit. It cannot end the match. Build with at least two letters.</p>
+          <p>Flux Delta and Limit Break may strike an opponent’s board. That strike is your aggressive action. Flux Delta: you name the letter that stays, and the others vanish. Limit Break: you name the letter that goes to 0, and that letter vanishes.</p>
+          <figure class="graph-figure">
+            <figcaption>
+              Same function, two different strikes
+              <span class="yue-name" lang="yue">同一條式，兩種打法</span>
+            </figcaption>
+            <div class="split">
+              <div class="side">
+                <p class="side-label">Flux Delta, keep x <span class="yue-name" lang="yue">留低 x</span></p>
+                <p class="eqn"><code>x^2 + y</code> <span class="arr" aria-hidden="true">→</span> <code>2x</code></p>
+                <p>The named letter stays. y is gone. One letter starts the isolation clock.</p>
+                <p class="yue" lang="yue">你揀留低邊個字母。y 消失，剩低 <code>2x</code>，開始孤立倒數。</p>
+              </div>
+              <div class="side">
+                <p class="side-label">Limit Break, y goes to 0 <span class="yue-name" lang="yue">y 趨向 0</span></p>
+                <p class="eqn"><code>x^2 + y</code> <span class="arr" aria-hidden="true">→</span> <code>x^2</code></p>
+                <p>The named letter disappears. x remains, so this board is also one letter.</p>
+                <p class="yue" lang="yue">你揀邊個字母趨向 0。y 消失，剩低 <code>x^2</code>，同樣得一個字母。</p>
+              </div>
+            </div>
+          </figure>
+          <p>Hold every active board of theirs at one letter or a constant for three turns. They escape by Term Surge (it adds <code>t</code>), by Evaluating (the board goes empty), by Second Foundation (a new board you must also isolate), or by rebuilding. A destroyed board can be rebuilt here. Showdown cannot be played. An undefined evaluation destroys a board and does not, by itself, lose the match.</p>
+          <p class="yue" lang="yue">三個模式回合同牌都一樣，贏法唔同。NerdiClash 四條路都開，導數同極限通常只改自己塊板，所以孤立多數係自己整出嚟。Variable Isolation 只可以靠孤立對方贏，血仍然會郁，但跌到 0 都唔輸。Flux Delta 你揀留低邊個字母，其他消失：<code>x^2 + y</code> 對 x 微分變 <code>2x</code>。Limit Break 你揀邊個字母趨向 0，嗰個字母消失。Classic Clash 係打血，一個字母唔會致命。Showdown 喺 Variable Isolation 出唔到。</p>
+
+          <h3>Classic Clash</h3>
+          <p>A health fight. Isolation never starts, so a one-letter function is merely simple. Health, Showdown domination, and destroying the last board still win.</p>
+        </section>
+
+        <section id="stall" tabindex="-1">
+          <h2>Quiet turns</h2>
+          <p>A turn in which nobody evaluates advances two clocks. Drawing, attacking, and Term Surge are quiet for this purpose. A forced Showdown counts as an evaluation.</p>
+          <figure class="graph-figure">
+            <figcaption>
+              Two clocks
+              <span class="yue-name" lang="yue">兩個鐘</span>
+            </figcaption>
+            <ol class="graph">
+              <li>
+                <span class="step">Resets after it fires</span>
+                <strong>Five quiet turns</strong>
+                <span class="yue-name" lang="yue">連續五回合</span>
+                <small>The player who just finished is forced into a Showdown at value 1.</small>
+              </li>
+              <li>
+                <span class="step">Never resets</span>
+                <strong>Twenty from the start</strong>
+                <span class="yue-name" lang="yue">開局計二十</span>
+                <small>Every mode draws. No winner, and no extra Showdown.</small>
+              </li>
+            </ol>
+          </figure>
+          <ul>
+            <li><strong>Five in a row.</strong> The player whose turn just ended is put through a Showdown at the value 1. No Showdown card is spent. If they dominate, they win. If they do not, they pay the usual failed-Showdown price, including the loss of their main board. The five-count then returns to 0.</li>
+            <li><strong>Twenty from the start of the match.</strong> This count never returns to 0. When it reaches 20, the match ends in a draw. There is no winner. This is true in every mode, and it happens instead of another Showdown.</li>
+          </ul>
+          <p>Variable Isolation treats the five-count differently, so that a stall cannot erase the isolation you were about to win. Boards that still have two or more letters are emptied and stay active. Boards already down to one letter or a constant are left alone, and a countdown that is already running keeps running. No health moves. The twenty-count is still a draw.</p>
+          <p class="yue" lang="yue">連續五回合冇人評分，剛完回合嗰個人被逼 Showdown，數值用 1，唔使出牌。壓過就贏，壓唔過就照付失敗代價，主板會毀，五回合計數歸零。由開局計嘅二十回合永遠唔歸零。到 20，任何模式都係和局，冇勝者，亦都唔再打一場 Showdown。Variable Isolation 嘅第五次唔毀板：兩個字母以上嘅板會清空但仍然活住。已經得一個字母或者常數嘅板留低，倒數繼續行。血唔郁。</p>
+        </section>
+
+        <section id="cards" tabindex="-1">
+          <h2>The thirty cards</h2>
+          <p>The set is closed. Open a name when it shows up in your hand. The tag marks an aggressive play.</p>
+
+          <h3>Function cards</h3>
+          <div class="cards">
+            <details>
+              <summary>Term Surge</summary>
+              <p>Appends <code>+ t</code> to your function. A new letter. This is how a one-letter board becomes able to score, and how a player in Variable Isolation steps out of isolation. It does not give health by itself.</p>
+            </details>
+            <details>
+              <summary>Flux Delta</summary>
+              <p>Differentiates your function in one letter. That letter stays. The others drop out. In Variable Isolation you may aim it at an opponent’s board and choose the letter that survives. <span class="tag">Aggressive only when aimed outward.</span></p>
+            </details>
+            <details>
+              <summary>Anti-Flux</summary>
+              <p>Integrates your function. A polynomial usually resolves. A wilder function needs the symbolic math service. When the operation cannot be done, the board stays as it was.</p>
+            </details>
+            <details>
+              <summary>Limit Break</summary>
+              <p>Sends one letter to 0 and drops it. You name the letter that disappears. Same aiming rule as Flux Delta: your board in NerdiClash and Classic Clash, and an opponent’s board in Variable Isolation. <span class="tag">Aggressive only when aimed outward.</span></p>
+            </details>
+            <details>
+              <summary>Mod Cage</summary>
+              <p>Wraps your function as <code>mod(function, 7)</code>. It changes your own board.</p>
+            </details>
+            <details>
+              <summary>Fermat Echo <span class="tag">Aggressive</span></summary>
+              <p>Rewrites the constants on an opponent’s board, modulo 7. <code>x^2 + 8x + 7</code> becomes <code>x^2 + x</code>. It does not remove a letter.</p>
+            </details>
+            <details>
+              <summary>Vector Shift</summary>
+              <p>Adds a vector board, if you have fewer than three boards. At three boards the play is refused and you keep the card.</p>
+            </details>
+            <details>
+              <summary>Matrix Weave</summary>
+              <p>Adds a matrix board, the identity. A matrix that is born singular is already dead to the last-board rule. Same three-board cap as Vector Shift.</p>
+            </details>
+            <details>
+              <summary>Transform Lens</summary>
+              <p>Rewrites one of your matrix boards into its U factor from an LU decomposition. On a board that is not a matrix, nothing useful happens.</p>
+            </details>
+            <details>
+              <summary>Eigen Lance <span class="tag">Aggressive</span></summary>
+              <p>Strikes an opponent’s matrix. A singular matrix is destroyed. A healthy matrix survives, and the card is still spent.</p>
+            </details>
+          </div>
+
+          <h3>Action cards</h3>
+          <div class="cards">
+            <details>
+              <summary>Power Spike <span class="tag">Aggressive</span></summary>
+              <p>5 health, times a bound Number card. The hit waits for Defense.</p>
+            </details>
+            <details>
+              <summary>Pythagoras Strike <span class="tag">Aggressive</span></summary>
+              <p>8 health, with the same window and the same optional Number multiplier.</p>
+            </details>
+            <details>
+              <summary>Aegis Guard</summary>
+              <p>Defense only. Absorbs 10 of the pending hit. The remainder lands. You do not play this on your own turn to pre-empt a future attack.</p>
+            </details>
+            <details>
+              <summary>Snarecoded <span class="tag">Aggressive</span></summary>
+              <p>Set on your turn. Cancels the next Showdown. Hidden from the opponent except for the fact that a trap is set. One trap slot.</p>
+            </details>
+            <details>
+              <summary>Euler’s Ward</summary>
+              <p>Stays on you. Halves each incoming hit after any shield has absorbed. It is a standing ward, not a one-time block.</p>
+            </details>
+            <details>
+              <summary>Second Foundation</summary>
+              <p>A new board, up to three. In Variable Isolation, a fresh board breaks an isolation that required every board to be reduced.</p>
+            </details>
+            <details>
+              <summary>Nested Chaos</summary>
+              <p>Substitutes one of your boards into a letter of another. Two different boards. Depth stops at 2. The shipped game does not check that the domains differ. Each composition adds 2 to complexity when you later Evaluate.</p>
+            </details>
+            <details>
+              <summary>Showdown</summary>
+              <p>Both main functions are scored at your Anchor. Greater than twice their value wins immediately. Otherwise you lose half your health and your main board. Refused in Variable Isolation. Cancelled by Snarecoded. See How you win.</p>
+            </details>
+            <details>
+              <summary>Evaluate</summary>
+              <p>The scoring action. It is one card in the action deck, not part of the opening hand. Spend an Anchor, gain health from the formula, clear the board. A one-letter board scores 0. This is the action that resets the five-turn quiet clock.</p>
+            </details>
+          </div>
+
+          <h3>Numbers and Anchors</h3>
+          <div class="cards">
+            <details>
+              <summary>Two, Three, Five, Pi, Euler’s Number, Golden Ratio</summary>
+              <p>Multipliers for Power Spike and Pythagoras Strike. Clicking one alone does nothing. They are not Anchors.</p>
+            </details>
+            <details>
+              <summary>Variable Anchors: 2, π, 3, 10, −1</summary>
+              <p>Fuel for Evaluate and Showdown. Five each, already in hand at the start of the match, and never drawn from a deck. One Anchor replaces every letter. A large Anchor makes a rich function worth more. Anchor −1 can score negative health.</p>
+            </details>
+          </div>
+        </section>
+
+        <section id="words" tabindex="-1">
+          <h2>Words</h2>
+          <p>Every name used above. The Cantonese word is the name. The note under it is the explanation.</p>
+          <dl class="lexicon">
+            <div>
+              <dt><span class="en">Health</span> <span class="yue-name" lang="yue">血量</span></dt>
+              <dd>
+                <p>Starts at 0. Evaluate raises it. Attacks and a failed Showdown lower it. It never goes below 0. Being at 0 is a loss only after you have gained health once.</p>
+                <p class="yue" lang="yue">開局係 0。評分先加，攻擊同失敗嘅對決先減，唔會低過 0。未加過血之前停喺 0，唔算輸。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Board</span> <span class="yue-name" lang="yue">函數板</span></dt>
+              <dd>
+                <p>One function, written as text, such as <code>x^2 + y</code>. You start with one and may hold three.</p>
+                <p class="yue" lang="yue">一塊板寫一個函數。開局一塊，最多三塊。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Hand</span> <span class="yue-name" lang="yue">手牌</span></dt>
+              <dd>
+                <p>The cards you can play. Your opponent never sees them.</p>
+                <p class="yue" lang="yue">你攞住可以出嘅牌。對方睇唔到。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Deck</span> <span class="yue-name" lang="yue">牌庫</span></dt>
+              <dd>
+                <p>Three piles: function cards, Number cards, and action cards. An empty deck refills only from its own discard.</p>
+                <p class="yue" lang="yue">三疊：函數牌、數字牌、行動牌。空咗只可以攞返自己種類嘅棄牌。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Anchor</span> <span class="yue-name" lang="yue">錨</span></dt>
+              <dd>
+                <p>Five cards already in hand at the start: 2, π, 3, 10, and −1. One Anchor replaces every letter at once. Evaluate and Showdown spend it. It is not a Number card.</p>
+                <p class="yue" lang="yue">構築之後發五張：2、π、3、10、−1。一張一次過代入所有字母。評分同對決用完就冇。唔係數字牌。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Number card</span> <span class="yue-name" lang="yue">數字牌</span></dt>
+              <dd>
+                <p>2, 3, 5, π, e, and φ. They multiply an attack. Playing one alone does nothing, and they cannot fuel Evaluate.</p>
+                <p class="yue" lang="yue">2、3、5、π、e、φ。只係攻擊嘅倍數。單獨出冇用，亦都唔可以攞嚟評分。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">3rd Dimension</span> <span class="yue-name" lang="yue">第三維</span></dt>
+              <dd>
+                <p>The discard. Both players can see it. Each deck refills only from its own cards there. Anchors never refill a deck.</p>
+                <p class="yue" lang="yue">棄牌區，兩邊都睇到。每疊牌只補自己種類。錨唔會補返牌庫。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Construction</span> <span class="yue-name" lang="yue">構築</span></dt>
+              <dd>
+                <p>The opening 60 seconds. Both players write a function at the same time. Building scores nothing. If nobody submits, the match is a draw. If only one does, that player wins.</p>
+                <p class="yue" lang="yue">開局 60 秒，兩邊同時寫函數，寫嘅時候唔加血。兩個都交唔到就和。只得一個交到，嗰個贏。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Draw</span> <span class="yue-name" lang="yue">抽牌</span></dt>
+              <dd>
+                <p>The first beat of a turn. Take exactly two cards, in any mix of the three decks. One card is refused. At 15 seconds the game draws for you: function, then number, then action.</p>
+                <p class="yue" lang="yue">回合第一下。一定要抽剛好兩張，三疊點樣夾都得，一張會被拒。15 秒到，遊戲幫你抽：函數、數字、行動。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Turn</span> <span class="yue-name" lang="yue">回合</span></dt>
+              <dd>
+                <p>Draw, then up to two actions, then the turn passes. One of those actions may be aggressive. A hit opens Defense before the turn is really over.</p>
+                <p class="yue" lang="yue">先抽牌，再最多兩個動作，然後過對方。其中最多一個係攻擊性。有攻擊就先開防守，先至真正完呢回合。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Evaluate</span> <span class="yue-name" lang="yue">評分</span></dt>
+              <dd>
+                <p>Spend one Anchor, substitute it for every letter, gain health from the formula, then clear that board. This is an ordinary action. You may Evaluate and attack in the same turn.</p>
+                <p class="yue" lang="yue">用一張錨代入所有字母，照公式加血，然後清空塊板。呢一下唔算攻擊，所以同一回合可以先評分再打人。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Complexity</span> <span class="yue-name" lang="yue">複雜度</span></dt>
+              <dd>
+                <p>The weight in the health formula. It is 0 with fewer than two different letters. Otherwise +1 per letter, +1 per extra top-level + term, and +2 per composition.</p>
+                <p class="yue" lang="yue">加血公式入面嘅權重。少過兩個唔同字母就係 0。否則每個字母 +1，每個多餘加項 +1，合成一次 +2。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Domain</span> <span class="yue-name" lang="yue">領域</span></dt>
+              <dd>
+                <p>The kind of math a board may hold: polynomial, trigonometric, or exponential and logarithmic. A function outside that kind is refused.</p>
+                <p class="yue" lang="yue">塊板准寫嘅數學種類：多項式、三角、或者指數同對數。唔符合就被拒。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Aggressive action</span> <span class="yue-name" lang="yue">攻擊動作</span></dt>
+              <dd>
+                <p>The one outward play on your turn: a hit, Fermat Echo, Eigen Lance, setting Snarecoded, or, in Variable Isolation, Flux Delta or Limit Break aimed at the opponent.</p>
+                <p class="yue" lang="yue">一回合只准一下向外嘅牌：攻擊、打出去嘅定理、放陷阱。變數孤立入面，對住對方用導數或者極限都算呢一下。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Defense</span> <span class="yue-name" lang="yue">防守</span></dt>
+              <dd>
+                <p>Fifteen seconds after an attack. The defender plays one answer or passes. The hit lands when the window closes.</p>
+                <p class="yue" lang="yue">攻擊之後對方有 15 秒。可以應一次或者 pass。窗口關咗，傷害先落。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Aegis Guard</span> <span class="yue-name" lang="yue">神盾</span></dt>
+              <dd>
+                <p>The defense-window shield. It absorbs 10 of the pending hit. A naked hit of 5 or 8 is stopped. A larger hit lands whatever remains.</p>
+                <p class="yue" lang="yue">防守先用嘅盾，吸收 10 血。5 同 8 嘅普通攻擊會被擋晒。大過 10 嘅，剩低先打到。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Euler’s Ward</span> <span class="yue-name" lang="yue">歐拉之護</span></dt>
+              <dd>
+                <p>Played on your own turn, and it stays. After a shield takes its share, the Ward halves whatever is left. It does not expire on the first hit.</p>
+                <p class="yue" lang="yue">自己回合出，之後留低。盾吸完，剩低嘅傷害再減半。唔會用一次就消失。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Snarecoded</span> <span class="yue-name" lang="yue">陷阱</span></dt>
+              <dd>
+                <p>Set on your turn. Setting it is your aggressive action. It cancels a Showdown and spends their Showdown and Anchor. It does not stop a hit. The opponent sees that a trap is set, not which card.</p>
+                <p class="yue" lang="yue">自己回合放，呢一下就用咗攻擊。佢取消對決，對方張對決同錨都廢咗。擋唔到普通攻擊。對方只知道你有陷阱。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Showdown</span> <span class="yue-name" lang="yue">對決</span></dt>
+              <dd>
+                <p>Both main functions are scored at your Anchor, without the health formula. You win on the spot only if your value is strictly greater than twice theirs. A failed Showdown costs you half your health, rounded down, and destroys your main board.</p>
+                <p class="yue" lang="yue">兩邊主板用你張錨計值，唔用加血公式。你嘅值要嚴格大過對方兩倍先即贏。贏唔到就扣一半血，主板銷毀。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Isolation</span> <span class="yue-name" lang="yue">孤立</span></dt>
+              <dd>
+                <p>Every active board has at most one letter. A constant counts. Three turns to rebuild something richer, or that player loses, in modes where isolation wins. An empty board after Evaluate is not one letter.</p>
+                <p class="yue" lang="yue">每塊仲活嘅板最多一個字母，常數都算。三回合內重建唔到就輸。評分之後塊空板唔算「得一個字母」。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">NerdiClash</span> <span class="yue-name" lang="yue">標準局</span></dt>
+              <dd>
+                <p>The full mode. Health, isolation, Showdown, and a destroyed last board can all end the match.</p>
+                <p class="yue" lang="yue">完整模式。血量、孤立、對決、最後一塊板毀咗，四條路都可以完局。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Variable Isolation</span> <span class="yue-name" lang="yue">變數孤立</span></dt>
+              <dd>
+                <p>You win only by isolating the opponent. Health still moves. It cannot end the match. Construction needs two different letters. Showdown cannot be played.</p>
+                <p class="yue" lang="yue">只可以靠孤立對方贏。血仍然會郁，跌到 0 都唔輸。一開始就要兩個唔同字母。對決出唔到。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Classic Clash</span> <span class="yue-name" lang="yue">經典對決</span></dt>
+              <dd>
+                <p>A health fight. Isolation never starts. Health, Showdown domination, and destroying the last board still win.</p>
+                <p class="yue" lang="yue">打血。一個字母唔會致命。血量、對決、最後一塊板毀咗，仍然可以贏。</p>
+              </dd>
+            </div>
+            <div>
+              <dt><span class="en">Quiet turn</span> <span class="yue-name" lang="yue">靜默回合</span></dt>
+              <dd>
+                <p>A turn in which nobody evaluates. Five in a row force a Showdown at value 1. Twenty from the start of the match is a draw in every mode.</p>
+                <p class="yue" lang="yue">冇人評分嘅回合。連續五次，剛完回合嗰個人被逼對決，數值用 1。由開局計到二十，任何模式都係和局。</p>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section id="walk" class="carousel" tabindex="-1" aria-roledescription="carousel" aria-label="A full match">
+          <h2>A full match</h2>
+          <p>Seven pages. The left side is the card you play. The right side is what happens to the equation or the health. Click Next, or click the page itself.</p>
+          <p class="yue" lang="yue">七頁。左邊係你出嘅牌，右邊係條式或者血量點變。撳下一頁，或者撳呢頁本身。</p>
+          <div class="carousel-controls">
+            <button type="button" data-direction="previous">Previous <span lang="yue">上一頁</span></button>
+            <button type="button" data-direction="next">Next <span lang="yue">下一頁</span></button>
+          </div>
+          <div class="carousel-track" tabindex="0" role="group" aria-label="Match pages">
+            <div role="group" aria-roledescription="slide" aria-label="1 of 7" data-marker-name="Page 1, sit down">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">1 · Sit down <span class="yue-name" lang="yue">坐下</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Health 0 <span class="yue-name" lang="yue">血量 0</span></li>
+                    <li class="tile">Empty board <span class="yue-name" lang="yue">空板</span></li>
+                    <li class="tile anchor">Anchors 2, π, 3, 10, −1 <span class="yue-name" lang="yue">五張錨</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">The equation <span class="yue-name" lang="yue">條式</span></p>
+                  <p class="eqn">no function yet</p>
+                  <p>Health at 0 is safe until someone has scored.</p>
+                  <p class="yue" lang="yue">未有函數。血量 0 係安全，未評過分都唔算輸。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="2 of 7" data-marker-name="Page 2, build">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">2 · Build <span class="yue-name" lang="yue">寫函數</span></p>
+                  <ul class="tiles">
+                    <li class="tile">You submit <span class="yue-name" lang="yue">你交</span></li>
+                    <li class="tile"><code>x^2 + y</code> <span class="yue-name" lang="yue">兩個字母</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">The equation <span class="yue-name" lang="yue">條式</span></p>
+                  <p class="eqn">empty <span class="arr" aria-hidden="true">→</span> <code>x^2 + y</code></p>
+                  <p>60 seconds, both at once. Health stays 0. One letter would be legal here, and would score 0 later.</p>
+                  <p class="yue" lang="yue">60 秒，兩邊同時寫。血仍然係 0。一個字母可以交，但之後評分係 0。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="3 of 7" data-marker-name="Page 3, draw">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">3 · Draw <span class="yue-name" lang="yue">抽兩張</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Evaluate <span class="yue-name" lang="yue">評分</span></li>
+                    <li class="tile">Power Spike <span class="yue-name" lang="yue">攻擊 5</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">The equation <span class="yue-name" lang="yue">條式</span></p>
+                  <p class="eqn"><code>x^2 + y</code> <span class="arr" aria-hidden="true">→</span> <code>x^2 + y</code></p>
+                  <p>Exactly two cards. Drawing does not change the function or the health.</p>
+                  <p class="yue" lang="yue">一定兩張。抽牌唔改條式，亦都唔加血。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="4 of 7" data-marker-name="Page 4, evaluate">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">4 · Evaluate <span class="yue-name" lang="yue">評分</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Evaluate <span class="yue-name" lang="yue">評分</span></li>
+                    <li class="tile anchor">Anchor 2 <span class="yue-name" lang="yue">錨 2</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">The equation <span class="yue-name" lang="yue">條式</span></p>
+                  <p class="eqn"><code>x^2 + y</code> <span class="arr" aria-hidden="true">→</span> empty</p>
+                  <p>2² + 2 = 6. Complexity 3. floor(18 ÷ 10) = 1 health. The Anchor is spent.</p>
+                  <p class="yue" lang="yue">值 6，複雜度 3，加 1 血。塊板清空，錨用咗。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="5 of 7" data-marker-name="Page 5, attack">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">5 · Attack <span class="yue-name" lang="yue">出攻擊</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Power Spike <span class="yue-name" lang="yue">打 5</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">What changes <span class="yue-name" lang="yue">邊樣變</span></p>
+                  <p class="eqn">their health 0 <span class="arr" aria-hidden="true">→</span> still 0</p>
+                  <p>The hit is pending. Their function is untouched. This spends your one aggressive action. You already Evaluated earlier in the turn.</p>
+                  <p class="yue" lang="yue">傷害未落。對方條式唔變，血仍然 0。呢一下用咗你嘅攻擊動作。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="6 of 7" data-marker-name="Page 6, defense">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">6 · Defense <span class="yue-name" lang="yue">防守</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Aegis Guard <span class="yue-name" lang="yue">對方出盾</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">The pending hit <span class="yue-name" lang="yue">等緊嘅傷害</span></p>
+                  <p class="eqn">5 − 10 <span class="arr" aria-hidden="true">→</span> 0 lands</p>
+                  <p>They have 15 seconds. The shield absorbs 10, so this hit stops. Passing, or letting the clock run out, would let the 5 land.</p>
+                  <p class="yue" lang="yue">15 秒。盾吸 10，呢下 5 點打唔到。如果 pass 或者時間到，5 點就會落。</p>
+                </div>
+              </div>
+            </div>
+            <div role="group" aria-roledescription="slide" aria-label="7 of 7" data-marker-name="Page 7, showdown">
+              <div class="split">
+                <div class="side">
+                  <p class="side-label">7 · Showdown <span class="yue-name" lang="yue">對決</span></p>
+                  <ul class="tiles">
+                    <li class="tile">Showdown <span class="yue-name" lang="yue">對決</span></li>
+                    <li class="tile anchor">Anchor 2 <span class="yue-name" lang="yue">錨 2</span></li>
+                  </ul>
+                </div>
+                <div class="side">
+                  <p class="side-label">Both main boards <span class="yue-name" lang="yue">兩邊主板</span></p>
+                  <p class="eqn">later turn <span class="arr" aria-hidden="true">→</span> you wrote <code>x^2 + y</code> again</p>
+                  <p class="eqn">you = 6, them <code>x</code> = 2, twice is 4</p>
+                  <p>6 is greater than 4, so you win now. Page 4 already added the 1 health. This comparison adds none. Their health is still 0, and that 0 is not a loss, because they have not scored.</p>
+                  <p class="yue" lang="yue">呢下係之後嘅回合，你再寫返 <code>x^2 + y</code>。你 6，對方 2，兩倍係 4。6 大過 4，即贏。呢下唔加血，第 4 頁已經加咗 1。對方血仍然 0，未評過分，呢個 0 唔算輸。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="visually-hidden" role="status" aria-live="polite"></p>
+          <nav class="carousel-markers" aria-label="Choose a page"></nav>
+        </section>
+      </main>
+
+      <footer class="colophon">
+        <p>This page teaches the finished game: the rulebook, the three modes, and the decisions that close a match. Health at the start is safe. A constant counts as isolated. Twenty quiet turns is a draw in every mode.</p>
+        <p>Sources in this folder: <a href="NerdiCard.txt">the rulebook</a>, <a href="gameplay-flow.md">the gameplay flow</a>, and <a href="game-modes.md">the mode notes</a>.</p>
+      </footer>
+    </div>
+  </div>
+  <script type="module">
+    const nav = document.querySelector(".toc");
+    if (nav && typeof CSS !== "undefined") {
+      const links = [...nav.querySelectorAll("a")];
+      const sections = [...document.querySelectorAll("main > section")];
+
+      const mark = (current) => {
+        for (const link of links) {
+          const on = link === current;
+          link.classList.toggle("target-current", on);
+          if (on) link.setAttribute("aria-current", "true");
+          else link.removeAttribute("aria-current");
+        }
+      };
+
+      if (CSS.supports("scroll-target-group: auto")) {
+        const sync = () => mark(nav.querySelector("a:target-current"));
+        sync();
+        document.addEventListener("scrollend", sync);
+      } else if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver((entries) => {
+          const hit = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+            .at(-1);
+          if (!hit) return;
+          const id = hit.target.id;
+          mark(links.find((link) => link.getAttribute("href") === `#${id}`) ?? null);
+        }, { rootMargin: "-45% 0px -50% 0px", threshold: [0, 0.1] });
+        for (const section of sections) observer.observe(section);
+      }
+    }
+
+    const carousel = document.querySelector(".carousel");
+    if (carousel) {
+      const track = carousel.querySelector(".carousel-track");
+      const slides = [...track.children];
+      const prevBtn = carousel.querySelector("[data-direction=previous]");
+      const nextBtn = carousel.querySelector("[data-direction=next]");
+      const status = carousel.querySelector("[role=status]");
+      const markerNav = carousel.querySelector(".carousel-markers");
+      const markerButtons = slides.map((slide) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = slide.dataset.markerName;
+        markerNav.append(button);
+        button.addEventListener("click", () => request(slide));
+        return button;
+      });
+
+      let pending = null;
+      let origin = null;
+      let settled = null;
+      let live = null;
+      let frame = 0;
+      let dragged = false;
+
+      const centerDelta = (slide) => {
+        const trackBox = track.getBoundingClientRect();
+        const slideBox = slide.getBoundingClientRect();
+        return (slideBox.left + slideBox.width / 2) - (trackBox.left + trackBox.width / 2);
+      };
+
+      const nearest = () => slides.reduce((best, slide) => (
+        Math.abs(centerDelta(slide)) < Math.abs(centerDelta(best)) ? slide : best
+      ));
+
+      const mark = (slide) => {
+        const index = slides.indexOf(slide);
+        for (let i = 0; i < markerButtons.length; i += 1) {
+          if (i === index) markerButtons[i].setAttribute("aria-current", "true");
+          else markerButtons[i].removeAttribute("aria-current");
+        }
+      };
+
+      const writeControls = (slide, announceChange) => {
+        const index = slides.indexOf(slide);
+        const prevFocused = document.activeElement === prevBtn;
+        const nextFocused = document.activeElement === nextBtn;
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= slides.length - 1;
+        if (prevFocused && prevBtn.disabled) nextBtn.focus();
+        if (nextFocused && nextBtn.disabled) prevBtn.focus();
+        mark(slide);
+        live = slide;
+        if (announceChange && slide !== settled) {
+          status.textContent = `Slide ${index + 1} of ${slides.length}`;
+        }
+        settled = slide;
+      };
+
+      const finish = () => {
+        const slide = pending && Math.abs(centerDelta(pending)) < 4 ? pending : nearest();
+        pending = null;
+        origin = null;
+        writeControls(slide, true);
+      };
+
+      const onSettle = () => {
+        if (pending && origin !== null && Math.abs(track.scrollLeft - origin) < 1) return;
+        finish();
+      };
+
+      const request = (slide) => {
+        if (!slide) return;
+        pending = slide;
+        mark(slide);
+        const delta = centerDelta(slide);
+        origin = track.scrollLeft;
+        if (Math.abs(delta) < 1) {
+          finish();
+          return;
+        }
+        track.scrollBy({ left: delta, behavior: "auto" });
+      };
+
+      const step = (direction) => {
+        const base = pending ?? nearest();
+        const index = slides.indexOf(base) + direction;
+        if (index < 0 || index >= slides.length) return;
+        request(slides[index]);
+      };
+
+      prevBtn.addEventListener("click", () => step(-1));
+      nextBtn.addEventListener("click", () => step(1));
+
+      track.addEventListener("pointerdown", (event) => {
+        dragged = false;
+        const downX = event.clientX;
+        const move = (moveEvent) => {
+          if (Math.abs(moveEvent.clientX - downX) > 8) dragged = true;
+        };
+        const stop = () => {
+          if (dragged) {
+            pending = null;
+            origin = null;
+          }
+          track.removeEventListener("pointermove", move);
+          track.removeEventListener("pointerup", stop);
+          track.removeEventListener("pointercancel", stop);
+        };
+        track.addEventListener("pointermove", move);
+        track.addEventListener("pointerup", stop);
+        track.addEventListener("pointercancel", stop);
+      });
+
+      track.addEventListener("click", (event) => {
+        if (dragged) return;
+        if (event.target.closest("a, button, input, select, textarea, summary")) return;
+        step(1);
+      });
+
+      track.addEventListener("scroll", () => {
+        if (pending) return;
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const slide = nearest();
+          if (slide === live) return;
+          live = slide;
+          mark(slide);
+        });
+      }, { passive: true });
+
+      if ("onscrollend" in track) {
+        track.addEventListener("scrollend", onSettle);
+      } else {
+        let timer = 0;
+        track.addEventListener("scroll", () => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(onSettle, 140);
+        }, { passive: true });
+      }
+
+      writeControls(nearest(), false);
+    }
+  </script>
+</body>
+</html>

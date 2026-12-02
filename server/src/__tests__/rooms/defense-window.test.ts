@@ -99,8 +99,8 @@ describe('draw_cards validation', () => {
     expect(result).toEqual({ ok: false, reason: 'not the active player' });
   });
 
-  // Wave-10 T2: handlers.ts drawChoiceTotal ported into the shared path —
-  // the bridge previously let a turn owner draw 1–4 cards.
+  // Exact-2 draw total lives in dispatchIntent. A 1–4 card batch is rejected
+  // here, not in the Colyseus shell.
   it.each([
     { deckChoices: [{ deck: 'fcc', count: 1 }] },                                  // 1 card
     { deckChoices: [{ deck: 'fcc', count: 2 }, { deck: 'action', count: 2 }] },    // 4 cards

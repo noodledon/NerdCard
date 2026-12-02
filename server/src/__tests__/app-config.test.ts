@@ -5,6 +5,10 @@ import http from 'http';
 
 const { Server } = colyseus as unknown as { Server: new (opts?: Record<string, unknown>) => { listen: (port: number) => void } };
 
+/**
+ * Composition root: one Colyseus server plus one JSON bridge sharing a
+ * match store. Folded out of hello.test.ts so the file name says what it pins.
+ */
 describe('appConfig', () => {
   it('is a function that returns a Server instance', () => {
     const mockServer = { on: () => undefined, once: () => undefined } as unknown as http.Server;

@@ -1,7 +1,7 @@
 # NERDICARD — Gameplay Flow Explainer
 
 > A plain-language walkthrough of how NERDICARD actually plays, what's being built in the MVP, and the rules you can verify against the implementation.
-> Companion to the full development plan at `.sisyphus/plans/nerdicard-dev-plan.md`.
+> House rules that differ from `docs/NerdiCard.txt` are labeled as such. Code wins when this file and the implementation disagree. How to change and verify: `teach.md`. Cleanup roadmap: `plan.md`.
 
 ---
 
@@ -20,10 +20,11 @@ Think of it as: **Yu-Gi-Oh meets calculus** — cards are math operations, your 
 | Layer | Tech | Role |
 |-------|------|------|
 | **Backend Server** | Node.js + TypeScript | The brain — all rules, shuffling, win/loss logic lives here |
-| **Multiplayer Framework** | Colyseus.js | Rooms, matchmaking, real-time state sync |
-| **Math Engine** | math.js | Evaluates expressions, derivatives, matrix ops |
-| **Client** | Godot 4 + GDScript | "Dumb" client — renders state, sends intents only |
-| **Testing** | vitest | Tests written after implementation |
+| **Product transport** | JSON WebSocket bridge `:2568` | Rooms, lobby, rematch, stats, reconnect — what Godot uses |
+| **Legacy transport** | Colyseus.js `:2567` | Single-room `nerdiclash` dev/parity path; no lobby/rematch/stats queries |
+| **Math Engine** | math.js + optional SymPy `:2569` | Evaluates expressions, derivatives, matrix ops; SymPy auto-preferred when running |
+| **Client** | Godot 4.7 + GDScript | "Dumb" client — renders state, sends intents only |
+| **Testing** | vitest | Server unit/integration tests (authoritative gate) |
 
 **Anti-cheat principle**: The client is *blind*. It never computes rules. It only shows what the server tells it and sends player intents like "play card #3" or "evaluate." The server validates everything.
 
@@ -157,7 +158,7 @@ Your function lives on a **Function Board** as a math expression string (e.g., `
 ### During Play
 - **Add Term FCCs** add terms to your expression (e.g., turns `"x^2"` into `"x^2 + 2*x"`)
 - **Calculus FCCs** transform your expression (derivative of `"x^2"` → `"2*x"`)
-- **Composition** substitutes one function into another (cross-domain only, max depth 2)
+- **Composition** substitutes one function into another (two different boards, max depth 2; domains are not checked)
 - **Post-evaluation rebuild**: after an eval wipes a board (`expression=''`), the turn owner may resubmit `build_function` for that board during their play phase. A board holding a live expression cannot be rewritten — `build_function` outside construction exists solely to re-establish an evaluated board, and only on your own turn.
 
 ### Multiple Boards
@@ -172,7 +173,7 @@ Your function lives on a **Function Board** as a math expression string (e.g., `
 Evaluation is how you gain HP. Here's the exact flow:
 
 ### Step-by-Step Evaluation
-1. **Play an Evaluate card** (or trigger Force Evaluation)
+1. **Draw the Evaluate card** from the action deck, then use it in Play (or trigger Force Evaluation). It is not in the opening hand. The five Anchors are.
 2. **Choose a Variable Value Card (VVC)** from your hand
 3. Server parses your function string → math.js AST
 4. Server substitutes the VVC's value for ALL variables in the function
@@ -197,10 +198,9 @@ Evaluation is how you gain HP. Here's the exact flow:
 | `x*y + z + 1` | 2 | 7 | 5 (3 vars + 2 terms beyond) | ✅ | **Math.floor(7×5/10)×10 = 30** |
 
 ### After Evaluation
-- The evaluated function is **removed from the board**
-- Its cards are reshuffled into the FCC deck
-- Used variable cards are **returned to your hand**
-- The VVC is consumed
+- The board expression is cleared to empty. The turn owner may rebuild it later in Play.
+- The Anchor and the Evaluate card go to the graveyard. The Anchor is not returned to the hand.
+- Function cards already played stay where they were. Evaluating does not reshuffle them.
 
 ### Undefined / Infinite Evaluation
 - If evaluation yields `Infinity`, `NaN`, or throws (e.g., division by zero):
@@ -272,7 +272,7 @@ A player wins by achieving ANY ONE of:
 | 3 | **Force Evaluation domination** | Initiator's value > 2× every opponent's (see §10). No HP transfers on a domination win — the game simply ends. |
 | 4 | **Linear Algebra destruction** | Reduce opponent's vector space dimension to 0, OR force their matrix board to become singular (determinant = 0) |
 
-**Game over without a winner is also possible**: if the construction deadline elapses with no valid submissions, the game ends `abandoned` with `winnerId: null`. If exactly one player submitted, that player wins `abandoned`. Under Variable Isolation, a match that reaches the 20-turn global stalling cap likewise ends without a winner — `winReason: 'stalled'` (§12).
+**Game over without a winner is also possible**: if the construction deadline elapses with no valid submissions, the game ends `abandoned` with `winnerId: null`. If exactly one player submitted, that player wins `abandoned`. In **every** shipped mode, a match that reaches the 20-turn global stalling cap ends without a winner — `winReason: 'stalled'` (§12, wave-19).
 
 **Rematch**: once the game is over, either player can offer a rematch — the game-over overlay's **Rematch** button sends a `rematch` intent. The first vote disables the button ("Waiting for opponent…") and shows the opponent "Opponent wants a rematch."; when both players have voted, the room resets to a fresh `construction` phase with the same seats (same `sessionId`s, boards wiped, opening hands reseeded). Any intent other than `rematch` sent after game over is rejected with `GAME_OVER`.
 
@@ -291,7 +291,7 @@ The rulebook §8.5 has TWO independent anti-stall rules. The plan uses TWO count
 - **NEVER resets** — counts from game start
 - Caps at 20
 - **Triggers forced evaluation when it reaches 20**
-- At the cap the mode profile's `stallingResolution` takes over (wave-14): Variable Isolation declares the match a **draw** once — `game_over` with `winnerId: null`, `winReason: 'stalled'` — because its per-trip soft_wipe is non-terminal and domination is gated off, so re-firing it every turn would leave an unterminable limbo. NerdiClash/Classic Clash keep the standard showdown at the cap (already decisive: failed nominations keep costing boards, and hp0/domination/board-wipe still end the match).
+- At the cap the mode profile's `stallingResolution` takes over **once** (wave-14 for VI, **wave-19 for all modes**): every shipped profile declares a **draw** — `game_over` with `winnerId: null`, `winReason: 'stalled'`. Wave-18 soak showed that v1/CC per-trip showdown is not decisive at the cap under symmetric play (matches ran 240s+ with no `gameOver`); the cap is now a guaranteed terminal bound in every mode.
 
 ### Why Two Counters?
 - The old single-counter design reset on eval. With resets, it could never accumulate to 20 (because it would trigger at 5 first). So the 20-turn global rule was unreachable — a bug.
@@ -421,7 +421,11 @@ Renders update
 
 ## 16. The Minimal Godot Test Client
 
-The MVP client is intentionally bare-bones — **text-rendering only, no animations, no card art, no sound**:
+**Retired (2026-11-30).** This section is the old text form. The live client is the lobby and the table: `client/scenes/Lobby.tscn` before a seat, `client/scenes/Table.tscn` for the match, both hosted by `client/game.tscn`. Portrait cards are `client/scenes/CardFace.tscn`. `client/game.gd` still owns every click and sends intents through `ConnectionManager`. The server is still the only judge. Do not put this form back.
+
+The notes below describe that retired test client. They are kept so older reports stay readable:
+
+The MVP client was intentionally bare-bones — **text-rendering only, no animations, no card art, no sound**:
 
 - **Connect screen**: IP/URL input, room-name input, Connect button, Status label, Refresh button + room directory (below), Leave button (visible while seated)
 - **Game board**: 
@@ -510,7 +514,7 @@ A "Math Engine Capability Matrix" document is part of the plan deliverables — 
 | **3rd Dimension** | The graveyard — where used cards go after resolution |
 | **VVC (Variable Value Card)** | Provides a numeric value used during evaluation; substitutes for ALL variables |
 | **Variable Isolation** | When a player's function is reduced to a single variable (e.g., just `{x}`) — triggers 3-turn rebuild timer |
-| **Composition** | Substituting one function into another's variable; cross-domain only, depth ≤2 |
+| **Composition** | Substituting one function into another's variable; two boards, depth ≤2; domains are not checked |
 | **DOMINATE_EPSILON** | Constant `1e-9` used in force-eval 2× comparison to avoid floating-point edge cases |
 | **hp10** | HP field on schema; stored as integer ×10 (e.g., `hp10 = 300` means 30 HP) |
 
@@ -533,7 +537,7 @@ snapshot root (`state.mode`), and in `list_rooms` rows; a rematch keeps it.
 | `derivative` / `limit` | own boards only | may strike `opp_board` — counts as the turn's aggressive action; `variable` picks the surviving variable | own boards only |
 | Destroyed boards | permanent | rebuildable via `build_function` | permanent |
 | Showdown card | domination gamble | **rejected** (`INVALID_TARGET` — "no effect in Variable Isolation") | normal |
-| §8.5 auto-eval | standard showdown | **soft_wipe** — every active board evaluates at vvc=1, then `expression=''`; boards stay active, no HP movement; at the global cap (20) the match resolves once as a draw (`'stalled'`) | standard |
+| §8.5 auto-eval | consecutive=5: standard showdown; **global cap → `'stalled'` draw** (wave-19) | consecutive=5: **soft_wipe** — unreduced boards evaluate at vvc=1 then `expression=''` (wave-22: boards already at ≤ `isolationMaxVars` are **spared**, so the wipe cannot erase an isolation countdown); global cap → `'stalled'` draw | consecutive=5: standard showdown; **global cap → `'stalled'` draw** (wave-19) |
 | §10.1 last-board undefined-eval loss | **armed** — `'undefined_integral_loss'` | **off** — the board still dies, but cannot end the game | **armed** |
 | Isolation kill predicate | **≤1 var** — a constant-only board counts as isolated (wave-14 §10.3: was exactly-1, which let constants stall the win) | **≤1 var** | never — timers never start |
 
@@ -572,10 +576,10 @@ audit live in `docs/game-modes.md`.
 5. **B's Draw Phase**: B draws 2 cards
 6. ...continues...
 
-**Stalling check**: If neither player has evaluated in 5 consecutive turns → forced evaluation triggers. After 20 global turns without ANY evaluation → forced evaluation also triggers.
+**Stalling check**: If neither player has evaluated in 5 consecutive turns → forced evaluation triggers. After 20 global turns without ANY evaluation the match ends as a `'stalled'` draw in every mode (wave-19).
 
 **Victory**: When A's `hp10 <= 0`, B wins via `hp_zero`. When B's function is isolated to `{x}` and B fails to rebuild in 3 turns, A wins via `variable_isolation`.
 
 ---
 
-*This explainer is a companion document to `.sisyphus/plans/nerdicard-dev-plan.md` (the full work plan). For implementation details, task specs, QA scenarios, and parallelization waves, refer to the plan.*
+*How to change and verify: `teach.md`. Cleanup / QA roadmap: `plan.md`. Wave history lives in `report.md`; live mode profiles live in `server/src/logic/modes.ts`.*

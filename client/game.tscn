@@ -1,444 +1,157 @@
-[gd_scene format=3 uid="uid://c0mhp8gobfd8s"]
+[gd_scene load_steps=11 format=3 uid="uid://c0mhp8gobfd8s"]
 
-[ext_resource type="Script" uid="uid://ut2fnjr8ekik" path="res://game.gd" id="1_80nbo"]
-[ext_resource type="PackedScene" uid="uid://dh8k2q1p3m4tn" path="res://scenes/PlayerPanel.tscn" id="2_panel"]
-
-[sub_resource type="StyleBoxFlat" id="sb_construction"]
-bg_color = Color(0.137, 0.137, 0.227, 1)
-border_width_left = 4
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 0.667, 0.133, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 12.0
-content_margin_top = 12.0
-content_margin_right = 12.0
-content_margin_bottom = 12.0
-
-[sub_resource type="StyleBoxFlat" id="sb_error"]
-bg_color = Color(0.22, 0.09, 0.11, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 0.2, 0.267, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[ext_resource type="Script" uid="uid://ut2fnjr8ekik" path="res://game.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://blobbytable01" path="res://scenes/Lobby.tscn" id="2_lobby"]
+[ext_resource type="PackedScene" uid="uid://btablefelt01" path="res://scenes/Table.tscn" id="3_table"]
+[ext_resource type="Script" path="res://scripts/Playmat.gd" id="4_mat"]
+[ext_resource type="Script" path="res://scripts/GameOverOverlay.gd" id="5_over"]
 
 [sub_resource type="StyleBoxFlat" id="sb_gameover"]
-bg_color = Color(0.137, 0.137, 0.227, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.227, 0.227, 0.361, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-content_margin_left = 32.0
-content_margin_top = 24.0
-content_margin_right = 32.0
-content_margin_bottom = 24.0
-
-[sub_resource type="StyleBoxFlat" id="sb_primary_normal"]
-bg_color = Color(0.133, 0.8, 0.4, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_primary_hover"]
-bg_color = Color(0.196, 0.86, 0.463, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_primary_pressed"]
-bg_color = Color(0.098, 0.6, 0.302, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_disabled"]
-bg_color = Color(0.176, 0.176, 0.235, 0.4)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_special_normal"]
-bg_color = Color(1, 0.533, 0.267, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_special_hover"]
-bg_color = Color(1, 0.62, 0.4, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_special_pressed"]
-bg_color = Color(0.8, 0.4, 0.18, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_draw_normal"]
-bg_color = Color(0.267, 0.533, 1, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_draw_hover"]
-bg_color = Color(0.4, 0.62, 1, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_draw_pressed"]
-bg_color = Color(0.196, 0.4, 0.8, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxFlat" id="sb_entry"]
-bg_color = Color(0.078, 0.078, 0.133, 1)
+bg_color = Color(0.961, 0.929, 0.867, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.227, 0.227, 0.361, 1)
+border_color = Color(0.133, 0.114, 0.086, 0.22)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 36.0
+content_margin_top = 32.0
+content_margin_right = 36.0
+content_margin_bottom = 28.0
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_size = 10
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="sb_primary_normal"]
+bg_color = Color(0.651, 0.208, 0.165, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
-content_margin_left = 8.0
-content_margin_top = 4.0
-content_margin_right = 8.0
-content_margin_bottom = 4.0
+content_margin_left = 12.0
+content_margin_top = 11.0
+content_margin_right = 12.0
+content_margin_bottom = 11.0
 
-[node name="Game" type="Node2D" unique_id=1929820718]
-script = ExtResource("1_80nbo")
+[sub_resource type="StyleBoxFlat" id="sb_primary_hover"]
+bg_color = Color(0.761, 0.282, 0.227, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 11.0
+content_margin_right = 12.0
+content_margin_bottom = 11.0
 
-[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1063755624]
+[sub_resource type="StyleBoxFlat" id="sb_primary_pressed"]
+bg_color = Color(0.541, 0.165, 0.133, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 11.0
+content_margin_right = 12.0
+content_margin_bottom = 11.0
 
-[node name="Background" type="ColorRect" parent="CanvasLayer" unique_id=1063755000]
+[sub_resource type="StyleBoxFlat" id="sb_disabled"]
+bg_color = Color(0.871, 0.827, 0.729, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 11.0
+content_margin_right = 12.0
+content_margin_bottom = 11.0
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="Background" type="ColorRect" parent="CanvasLayer"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.102, 0.102, 0.18, 1)
+color = Color(0.082, 0.075, 0.059, 1)
+script = ExtResource("4_mat")
 
-[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer" unique_id=1759712129]
+[node name="Lobby" parent="CanvasLayer" instance=ExtResource("2_lobby")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
 
-[node name="ScrollContainer" type="ScrollContainer" parent="CanvasLayer/MarginContainer" unique_id=123456789]
-layout_mode = 2
+[node name="Table" parent="CanvasLayer" instance=ExtResource("3_table")]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-scroll_horizontal_enabled = false
-scroll_vertical_enabled = true
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer" unique_id=195630039]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="ConnectRow" type="HBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=251060287]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="IpLineEdit" type="LineEdit" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow" unique_id=1333571331]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "ws://localhost:2568"
-placeholder_text = "ws://localhost:2568"
-
-[node name="ConnectButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow" unique_id=344984223]
-layout_mode = 2
-text = "Connect"
-
-[node name="StatusLabel" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow" unique_id=939088187]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.878, 0.878, 0.878, 1)
-text = "Disconnected"
-
-[node name="PhaseTurnRow" type="HBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=878866255]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="TurnPhaseLabel" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/PhaseTurnRow" unique_id=1083962475]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.878, 0.878, 0.878, 1)
-theme_override_font_sizes/font_size = 26
-text = "Phase: waiting"
-vertical_alignment = 1
-
-[node name="TurnOwnerLabel" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/PhaseTurnRow" unique_id=1425659415]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.604, 0.604, 0.69, 1)
-theme_override_font_sizes/font_size = 16
-text = "Turn: -"
-vertical_alignment = 1
-
-[node name="ConstructionPanel" type="PanelContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=361189627]
+[node name="GameOverOverlay" type="ColorRect" parent="CanvasLayer"]
 visible = false
-layout_mode = 2
-theme_override_styles/panel = SubResource("sb_construction")
+z_index = 40
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.047, 0.039, 0.027, 0.96)
+script = ExtResource("5_over")
 
-[node name="ConstructionInner" type="VBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel" unique_id=612978669]
-layout_mode = 2
-theme_override_constants/separation = 6
+[node name="GameOverCenter" type="CenterContainer" parent="CanvasLayer/GameOverOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="ConstructionHeader" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner" unique_id=659775670]
+[node name="GameOverBox" type="PanelContainer" parent="CanvasLayer/GameOverOverlay/GameOverCenter"]
+custom_minimum_size = Vector2(480, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.667, 0.133, 1)
-theme_override_font_sizes/font_size = 20
-text = "Construction Phase — build your function (60s)"
+theme_override_styles/panel = SubResource("sb_gameover")
 
-[node name="ConstructionCountdown" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner" unique_id=256932016]
+[node name="GameOverVBox" type="VBoxContainer" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.533, 0.267, 1)
-theme_override_font_sizes/font_size = 16
-text = "60s"
+theme_override_constants/separation = 18
+alignment = 1
 
-[node name="ConstructionEmpty" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner" unique_id=204536011]
-visible = false
+[node name="GameOverResult" type="Label" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.604, 0.604, 0.69, 1)
-text = "Waiting for boards..."
-
-[node name="BoardListVBox" type="VBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConstructionPanel/ConstructionInner" unique_id=727372862]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="OpponentPanel" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=1493649147 instance=ExtResource("2_panel")]
-layout_mode = 2
-
-[node name="BoardArea" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=1098709257]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.302, 0.302, 0.42, 1)
-text = "--------------------------------"
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.651, 0.208, 0.165, 1)
+theme_override_font_sizes/font_size = 52
 horizontal_alignment = 1
+rotation = -0.05236
+text = "Game Over"
 
-[node name="LocalPanel" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=769287539 instance=ExtResource("2_panel")]
+[node name="GameOverDetail" type="Label" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox"]
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
+theme_override_colors/font_color = Color(0.361, 0.325, 0.275, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+text = ""
 
-[node name="HandVBox" type="HBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=1970772408]
+[node name="RematchButton" type="Button" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox"]
+custom_minimum_size = Vector2(160, 44)
 layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="DeckButtons" type="HBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=118150293]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="DrawFCCButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons" unique_id=606340593]
-custom_minimum_size = Vector2(120, 40)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.5, 0.5, 0.6, 1)
-theme_override_styles/normal = SubResource("sb_draw_normal")
-theme_override_styles/hover = SubResource("sb_draw_hover")
-theme_override_styles/pressed = SubResource("sb_draw_pressed")
-theme_override_styles/disabled = SubResource("sb_disabled")
-theme_override_styles/focus = SubResource("sb_draw_normal")
-text = "Draw FCC"
-
-[node name="DrawNumberButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons" unique_id=1354231272]
-custom_minimum_size = Vector2(120, 40)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.5, 0.5, 0.6, 1)
-theme_override_styles/normal = SubResource("sb_draw_normal")
-theme_override_styles/hover = SubResource("sb_draw_hover")
-theme_override_styles/pressed = SubResource("sb_draw_pressed")
-theme_override_styles/disabled = SubResource("sb_disabled")
-theme_override_styles/focus = SubResource("sb_draw_normal")
-text = "Draw Number"
-
-[node name="DrawActionButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons" unique_id=1337175432]
-custom_minimum_size = Vector2(120, 40)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.5, 0.5, 0.6, 1)
-theme_override_styles/normal = SubResource("sb_draw_normal")
-theme_override_styles/hover = SubResource("sb_draw_hover")
-theme_override_styles/pressed = SubResource("sb_draw_pressed")
-theme_override_styles/disabled = SubResource("sb_disabled")
-theme_override_styles/focus = SubResource("sb_draw_normal")
-text = "Draw Action"
-
-[node name="DeckCountLabel" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons" unique_id=1594517150]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.604, 0.604, 0.69, 1)
-text = "FCC: 0 | Num: 0 | Act: 0"
-vertical_alignment = 1
-
-[node name="ActionButtons" type="HBoxContainer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=403723993]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="EndTurnButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons" unique_id=1477724837]
-custom_minimum_size = Vector2(160, 48)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.5, 0.5, 0.6, 1)
-theme_override_font_sizes/font_size = 18
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.961, 0.929, 0.867, 1)
 theme_override_styles/normal = SubResource("sb_primary_normal")
 theme_override_styles/hover = SubResource("sb_primary_hover")
 theme_override_styles/pressed = SubResource("sb_primary_pressed")
 theme_override_styles/disabled = SubResource("sb_disabled")
 theme_override_styles/focus = SubResource("sb_primary_normal")
-text = "End Turn"
-
-[node name="EvaluateButton" type="Button" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons" unique_id=222703779]
-visible = false
-custom_minimum_size = Vector2(140, 48)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.5, 0.5, 0.6, 1)
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("sb_special_normal")
-theme_override_styles/hover = SubResource("sb_special_hover")
-theme_override_styles/pressed = SubResource("sb_special_pressed")
-theme_override_styles/disabled = SubResource("sb_disabled")
-theme_override_styles/focus = SubResource("sb_special_normal")
-text = "Evaluate"
-
-[node name="ErrorModal" type="Panel" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer" unique_id=92437747]
-visible = false
-custom_minimum_size = Vector2(0, 56)
-layout_mode = 2
-theme_override_styles/panel = SubResource("sb_error")
-
-[node name="ErrorLabel" type="Label" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal" unique_id=615848744]
-layout_mode = 0
-offset_left = 12.0
-offset_top = 8.0
-offset_right = -12.0
-offset_bottom = -8.0
-theme_override_colors/font_color = Color(1, 0.6, 0.62, 1)
-autowrap_mode = 3
-
-[node name="ErrorDismissTimer" type="Timer" parent="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal" unique_id=1709634585]
-wait_time = 3.0
-one_shot = true
-
-[node name="GameOverOverlay" type="ColorRect" parent="CanvasLayer" unique_id=272491341]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.7)
-
-[node name="GameOverCenter" type="CenterContainer" parent="CanvasLayer/GameOverOverlay" unique_id=427553912]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="GameOverBox" type="PanelContainer" parent="CanvasLayer/GameOverOverlay/GameOverCenter" unique_id=269885603]
-layout_mode = 2
-theme_override_styles/panel = SubResource("sb_gameover")
-
-[node name="GameOverVBox" type="VBoxContainer" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox" unique_id=583776488]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="GameOverResult" type="Label" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox" unique_id=295575445]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 0.533, 1)
-theme_override_font_sizes/font_size = 32
-horizontal_alignment = 1
-text = "Game Over"
-
-[node name="GameOverDetail" type="Label" parent="CanvasLayer/GameOverOverlay/GameOverCenter/GameOverBox/GameOverVBox" unique_id=624486974]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.604, 0.604, 0.69, 1)
-horizontal_alignment = 1
-text = ""
-
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ConnectRow/ConnectButton" to="." method="_on_connect_button_pressed"]
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawFCCButton" to="." method="_on_draw_fcc_pressed"]
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawNumberButton" to="." method="_on_draw_number_pressed"]
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/DeckButtons/DrawActionButton" to="." method="_on_draw_action_pressed"]
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EndTurnButton" to="." method="_on_end_turn_pressed"]
-[connection signal="pressed" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ActionButtons/EvaluateButton" to="." method="_on_evaluate_pressed"]
-[connection signal="timeout" from="CanvasLayer/MarginContainer/ScrollContainer/VBoxContainer/ErrorModal/ErrorDismissTimer" to="." method="_on_error_dismiss_timeout"]
+text = "Rematch"

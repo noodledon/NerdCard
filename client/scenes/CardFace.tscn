@@ -1,0 +1,105 @@
+[gd_scene load_steps=2 format=3 uid="uid://bcardface01"]
+
+[ext_resource type="Script" path="res://scripts/CardFace.gd" id="1_face"]
+
+[node name="CardFace" type="PanelContainer"]
+custom_minimum_size = Vector2(136, 190)
+mouse_filter = 2
+clip_contents = false
+script = ExtResource("1_face")
+
+[node name="Inner" type="Control" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Edge" type="ColorRect" parent="Inner"]
+layout_mode = 1
+anchor_bottom = 1.0
+offset_top = 9.0
+offset_right = 3.0
+offset_bottom = -9.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.263, 0.388, 0.427, 1)
+
+[node name="Margin" type="MarginContainer" parent="Inner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 11
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 9
+
+[node name="Column" type="VBoxContainer" parent="Inner/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="KindLabel" type="Label" parent="Inner/Margin/Column"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+text = "FCC"
+
+[node name="GlyphLabel" type="Label" parent="Inner/Margin/Column"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+text = ""
+
+[node name="NameLabel" type="Label" parent="Inner/Margin/Column"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+text = ""
+
+[node name="DescLabel" type="Label" parent="Inner/Margin/Column"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+autowrap_mode = 3
+clip_text = true
+max_lines_visible = 3
+text = ""
+
+[node name="Rule" type="ColorRect" parent="Inner/Margin/Column"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.133, 0.114, 0.086, 0.16)
+
+[node name="Foot" type="HBoxContainer" parent="Inner/Margin/Column"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="RarityLabel" type="Label" parent="Inner/Margin/Column/Foot"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+text = "COMMON"
+
+[node name="CostLabel" type="Label" parent="Inner/Margin/Column/Foot"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 2
+text = "PLAY"

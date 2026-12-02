@@ -1,6 +1,6 @@
 import colyseus from 'colyseus';
 import { GameRoomState, PlayerSchema } from '../state/schema.js';
-import { Phase, type Phase as FSMPhase } from '../logic/fsm.js';
+import { Phase } from '../logic/fsm.js';
 import { ErrorCode, errorCodeForReason } from '../shared/ErrorCode.js';
 import { registerHandlers, type HandlerClient } from './handlers.js';
 import { NerdiClashGame } from './NerdiClashGame.js';
@@ -273,5 +273,3 @@ export class NerdiClashRoom extends ColyseusRoom {
     };
   }
 }
-
-export type NerdiClashPhase = FSMPhase;

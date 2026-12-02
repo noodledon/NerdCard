@@ -1,0 +1,512 @@
+[gd_scene load_steps=13 format=3 uid="uid://blobbytable01"]
+
+[ext_resource type="Script" path="res://scripts/LobbyTitle.gd" id="1_title"]
+[ext_resource type="Script" path="res://scripts/PaperSheet.gd" id="2_slip"]
+[ext_resource type="Script" path="res://scripts/TossPhysics.gd" id="2b_toss"]
+[ext_resource type="FontFile" path="res://fonts/Newsreader-SemiBold.ttf" id="3_serif_b"]
+[ext_resource type="FontFile" path="res://fonts/Newsreader-Italic.ttf" id="4_serif_i"]
+[ext_resource type="FontFile" path="res://fonts/Newsreader-Regular.ttf" id="5_serif"]
+[ext_resource type="FontFile" path="res://fonts/IBMPlexMono-Regular.ttf" id="6_mono"]
+
+[sub_resource type="Shader" id="felt_shader"]
+code = "shader_type canvas_item;
+void fragment() {
+	vec2 p = (UV - vec2(0.5, 0.20)) / vec2(0.45, 0.36);
+	float d = length(p);
+	vec3 a = vec3(0.149, 0.125, 0.082);
+	vec3 b = vec3(0.090, 0.075, 0.063);
+	vec3 c = vec3(0.047, 0.039, 0.027);
+	vec3 col = mix(a, b, smoothstep(0.0, 0.55, d));
+	col = mix(col, c, smoothstep(0.55, 1.15, d));
+	COLOR = vec4(col, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="felt_mat"]
+shader = SubResource("felt_shader")
+
+[sub_resource type="StyleBoxFlat" id="sb_brand_outer"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.651, 0.208, 0.165, 1)
+content_margin_left = 5.0
+content_margin_top = 5.0
+content_margin_right = 5.0
+content_margin_bottom = 5.0
+
+[sub_resource type="StyleBoxFlat" id="sb_brand_inner"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.651, 0.208, 0.165, 1)
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="sb_tag_chip"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.937, 0.902, 0.831, 0.18)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+[node name="Lobby" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Felt" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.09, 0.075, 0.06, 1)
+material = SubResource("felt_mat")
+
+[node name="Toss" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2b_toss")
+
+[node name="Slip0" type="Control" parent="Toss"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 64.0
+offset_right = 152.0
+offset_bottom = 210.0
+rotation = -0.21
+mouse_filter = 2
+script = ExtResource("2_slip")
+glyph = "π"
+caption = "pi"
+accent = Color(0.263, 0.388, 0.427, 1)
+
+[node name="Slip1" type="Control" parent="Toss"]
+layout_mode = 0
+offset_left = 1272.0
+offset_top = 72.0
+offset_right = 1376.0
+offset_bottom = 218.0
+rotation = 0.16
+mouse_filter = 2
+script = ExtResource("2_slip")
+glyph = "∫"
+caption = "anti-flux"
+accent = Color(0.651, 0.208, 0.165, 1)
+
+[node name="Slip2" type="Control" parent="Toss"]
+layout_mode = 0
+offset_left = 56.0
+offset_top = 668.0
+offset_right = 160.0
+offset_bottom = 814.0
+rotation = 0.18
+mouse_filter = 2
+script = ExtResource("2_slip")
+glyph = "λ"
+caption = "eigen lance"
+accent = Color(0.329, 0.251, 0.435, 1)
+
+[node name="Slip3" type="Control" parent="Toss"]
+layout_mode = 0
+offset_left = 1248.0
+offset_top = 640.0
+offset_right = 1352.0
+offset_bottom = 786.0
+rotation = -0.24
+mouse_filter = 2
+script = ExtResource("2_slip")
+glyph = "d/dx"
+caption = "flux delta"
+accent = Color(0.541, 0.392, 0.157, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 24
+
+[node name="Column" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Brand" type="Control" parent="Margin/Column"]
+custom_minimum_size = Vector2(620, 118)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="BrandFrame" type="PanelContainer" parent="Margin/Column/Brand"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -250.0
+offset_top = -46.0
+offset_right = 250.0
+offset_bottom = 46.0
+grow_horizontal = 2
+grow_vertical = 2
+rotation = -0.031416
+pivot_offset = Vector2(250, 46)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_brand_outer")
+
+[node name="BrandPad" type="MarginContainer" parent="Margin/Column/Brand/BrandFrame"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+[node name="BrandInner" type="PanelContainer" parent="Margin/Column/Brand/BrandFrame/BrandPad"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_brand_inner")
+
+[node name="BrandRow" type="HBoxContainer" parent="Margin/Column/Brand/BrandFrame/BrandPad/BrandInner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Nerdi" type="Label" parent="Margin/Column/Brand/BrandFrame/BrandPad/BrandInner/BrandRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("3_serif_b")
+theme_override_font_sizes/font_size = 64
+text = "Nerdi"
+
+[node name="CardEm" type="Label" parent="Margin/Column/Brand/BrandFrame/BrandPad/BrandInner/BrandRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.827, 0.627, 0.29, 1)
+theme_override_fonts/font = ExtResource("4_serif_i")
+theme_override_font_sizes/font_size = 64
+text = "card"
+
+[node name="Tagline" type="Label" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.761, 0.282, 0.227, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+uppercase = true
+horizontal_alignment = 1
+text = "a card game of functions"
+
+[node name="Lede" type="Label" parent="Margin/Column"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_fonts/font = ExtResource("5_serif")
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "Build a function. Break theirs. Every card is an operation, every board is a proof, and the only way to gain ground is to evaluate what you built."
+
+[node name="ModeRow" type="HBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Mode0" type="Button" parent="Margin/Column/ModeRow"]
+custom_minimum_size = Vector2(228, 148)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Inner" type="VBoxContainer" parent="Margin/Column/ModeRow/Mode0"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Margin/Column/ModeRow/Mode0/Inner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("3_serif_b")
+theme_override_font_sizes/font_size = 18
+text = "NerdiClash"
+
+[node name="Body" type="Label" parent="Margin/Column/ModeRow/Mode0/Inner"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "Four ways out: zero their HP, isolate their variables, dominate a showdown, or collapse their last board."
+
+[node name="TagWrap" type="PanelContainer" parent="Margin/Column/ModeRow/Mode0/Inner"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_tag_chip")
+
+[node name="Tag" type="Label" parent="Margin/Column/ModeRow/Mode0/Inner/TagWrap"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 10
+uppercase = true
+text = "standard"
+
+[node name="Mode1" type="Button" parent="Margin/Column/ModeRow"]
+custom_minimum_size = Vector2(228, 148)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Inner" type="VBoxContainer" parent="Margin/Column/ModeRow/Mode1"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Margin/Column/ModeRow/Mode1/Inner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("3_serif_b")
+theme_override_font_sizes/font_size = 18
+text = "Variable Isolation"
+
+[node name="Body" type="Label" parent="Margin/Column/ModeRow/Mode1/Inner"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "One way out: cage every enemy board down to a single variable, then hold the net for three turns."
+
+[node name="TagWrap" type="PanelContainer" parent="Margin/Column/ModeRow/Mode1/Inner"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_tag_chip")
+
+[node name="Tag" type="Label" parent="Margin/Column/ModeRow/Mode1/Inner/TagWrap"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 10
+uppercase = true
+text = "siege"
+
+[node name="Mode2" type="Button" parent="Margin/Column/ModeRow"]
+custom_minimum_size = Vector2(228, 148)
+layout_mode = 2
+focus_mode = 0
+
+[node name="Inner" type="VBoxContainer" parent="Margin/Column/ModeRow/Mode2"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Margin/Column/ModeRow/Mode2/Inner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("3_serif_b")
+theme_override_font_sizes/font_size = 18
+text = "Classic Clash"
+
+[node name="Body" type="Label" parent="Margin/Column/ModeRow/Mode2/Inner"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "Straight HP war. No net, no cage. Evaluate harder and hit faster than they do."
+
+[node name="TagWrap" type="PanelContainer" parent="Margin/Column/ModeRow/Mode2/Inner"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_tag_chip")
+
+[node name="Tag" type="Label" parent="Margin/Column/ModeRow/Mode2/Inner/TagWrap"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 10
+uppercase = true
+text = "fast"
+
+[node name="IdentityRow" type="HBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="NameLineEdit" type="LineEdit" parent="Margin/Column/IdentityRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(220, 48)
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 13
+placeholder_text = "name"
+max_length = 24
+alignment = 1
+
+[node name="RoomLineEdit" type="LineEdit" parent="Margin/Column/IdentityRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(140, 40)
+theme_override_colors/font_color = Color(0.937, 0.902, 0.831, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+placeholder_text = "room"
+max_length = 32
+alignment = 1
+
+[node name="ModeOption" type="OptionButton" parent="Margin/Column/IdentityRow"]
+visible = false
+layout_mode = 2
+tooltip_text = "Game mode — fixed for the room once created"
+custom_minimum_size = Vector2(0, 0)
+
+[node name="ButtonRow" type="HBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ConnectButton" type="Button" parent="Margin/Column/ButtonRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(160, 48)
+theme_override_colors/font_color = Color(0.102, 0.071, 0.024, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+text = "SIT DOWN"
+
+[node name="RefreshRoomsButton" type="Button" parent="Margin/Column/ButtonRow"]
+layout_mode = 2
+tooltip_text = "List rooms on this server"
+custom_minimum_size = Vector2(120, 48)
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+text = "Refresh"
+
+[node name="ServerRow" type="HBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="IpLineEdit" type="LineEdit" parent="Margin/Column/ServerRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 36)
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+text = "ws://localhost:2568"
+placeholder_text = "ws://localhost:2568"
+alignment = 1
+
+[node name="StatusLabel" type="Label" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.702, 0.659, 0.58, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+autowrap_mode = 3
+text = "Disconnected"
+
+[node name="StatsLabel" type="Label" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+autowrap_mode = 3
+text = ""
+
+[node name="RoomsVBox" type="VBoxContainer" parent="Margin/Column"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 6
+
+[node name="Foot" type="Label" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.49, 0.455, 0.4, 1)
+theme_override_fonts/font = ExtResource("6_mono")
+theme_override_font_sizes/font_size = 11
+uppercase = true
+horizontal_alignment = 1
+text = "2 players · server judges everything"

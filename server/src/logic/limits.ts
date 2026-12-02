@@ -1,7 +1,6 @@
-// Pure resource-limit predicates — T7.
-//
-// CRITICAL: ZERO imports from @colyseus/schema or colyseus.js. Operates on the
-// PlayerLogic interface so it is unit-testable without a Colyseus Room.
+// Pure resource-limit predicates.
+// ZERO imports from @colyseus/schema. Operates on PlayerLogic so it is
+// unit-testable without a Colyseus room.
 //
 // Rulebook caps: hand size 7 (configurable), boards <= 3.
 

@@ -13,11 +13,17 @@ import {
 import type { CommandResult } from '../../commands/base.js';
 
 /**
- * Stryker survivor triage — behavioral guards in NerdiClashGame and
- * PhaseController that survived the rooms mutation baseline
+ * Mutation pins — not the place for new behavioral tests.
+ *
+ * These cases kill Stryker survivors in NerdiClashGame and PhaseController
  * (.sisyphus/evidence/stryker-reports/inc-rooms.json). Each test names the
  * source guard it pins; equivalent/unreachable mutants are documented in
- * .sisyphus/evidence/rooms-survivor-triage.md instead.
+ * .sisyphus/evidence/rooms-survivor-triage.md instead. They hold the
+ * coverage floor. Do not delete them, and do not add feature tests here.
+ *
+ * Put new behavior in the domain file that names the rule: defense-window,
+ * draw-deadline, stalling-force-eval, variable-isolation, vi-playability,
+ * play-card-routing, action-cap, build-function-phase.
  */
 
 function requirePlayer(game: NerdiClashGame, sessionId: string): PlayerSchema {
