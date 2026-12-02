@@ -48,6 +48,23 @@ export function unroutedPlayCardReason(
   return `card type '${card.cardType}' is a resource — it is never played directly`;
 }
 
+/** Limit Break §7.1 — specified approach point from the play_card payload. */
+function limitApproachFields(payload: Record<string, unknown>): {
+  approach?: number | string;
+  approachCardId?: string;
+} {
+  const approachCardId = typeof payload.approachCardId === 'string' && payload.approachCardId !== ''
+    ? payload.approachCardId
+    : undefined;
+  let approach: number | string | undefined;
+  if (typeof payload.approach === 'number' && Number.isFinite(payload.approach)) {
+    approach = payload.approach;
+  } else if (typeof payload.approach === 'string' && payload.approach.trim() !== '') {
+    approach = payload.approach.trim();
+  }
+  return { approach, approachCardId };
+}
+
 /** Owner of a boardId across all players, or undefined when no board matches. */
 export function boardOwnerId(state: GameRoomState, boardId: string): string | undefined {
   for (const [id, candidate] of state.players.entries()) {
@@ -257,6 +274,7 @@ export function toCommandIntent(
           const variable = typeof payload.variable === 'string' && payload.variable !== ''
             ? payload.variable
             : undefined;
+          const approachFields = limitApproachFields(payload);
           if (target.kind === 'opp_board' && profile.offensiveTargeting.limit === 'opp_board') {
             return {
               intent: 'limit',
@@ -266,10 +284,11 @@ export function toCommandIntent(
                 targetPlayerId: attackPayload.targetPlayerId,
                 targetBoardId: attackPayload.targetBoardId,
                 variable,
+                ...approachFields,
               },
             };
           }
-          return { intent: 'limit', payload: { playerId, cardId, boardId, variable } };
+          return { intent: 'limit', payload: { playerId, cardId, boardId, variable, ...approachFields } };
         }
         case 'continuity': {
           const namedBoardId = target.kind === 'self_board' || target.kind === 'opp_board'
