@@ -297,6 +297,9 @@ var _target_pick_sig: String = ""
 ## Bounded Flux: number-card ids picked as lower/upper bounds (never spent).
 var _bound_lower_id: String = ""
 var _bound_upper_id: String = ""
+## Limit Break: number/anchor used only as the specified approach point
+## (never spent). Empty means the built-in → 0 option.
+var _approach_card_id: String = ""
 
 ## Deck whose second click just asked for cards. New hand faces fly from it.
 var _fly_deck: String = ""
@@ -1626,6 +1629,7 @@ func _cancel_target_flow() -> void:
 	_target_pick_sig = ""
 	_bound_lower_id = ""
 	_bound_upper_id = ""
+	_approach_card_id = ""
 	if _target_bar != null:
 		_target_bar.visible = false
 	if _pick_cancel != null:
@@ -1946,6 +1950,10 @@ func _on_board_picked(candidate: Dictionary) -> void:
 		_toast("Pick lower bound from hand, then upper. Numbers stay in hand.")
 		_mark_hand_pick()
 		return
+	if _target_flow == "limit":
+		_target_outer = candidate
+		_mark_hand_pick()
+		return
 	if _target_flow == "board_target":
 		_target_outer = candidate
 		_send_targeted_play("")
@@ -2005,6 +2013,11 @@ func _send_targeted_play(variable: String) -> void:
 		payload["secondaryBoardId"] = String(_target_inner["id"])
 	if variable != "":
 		payload["variable"] = variable
+	if _target_card_type == "limit":
+		if _approach_card_id != "":
+			payload["approachCardId"] = _approach_card_id
+		else:
+			payload["approach"] = 0
 	ConnectionManager.send_intent("play_card", payload)
 	_close_stage(false)
 	_cancel_target_flow()
@@ -2016,6 +2029,9 @@ func _send_targeted_play(variable: String) -> void:
 func _pending_board_candidates() -> Variant:
 	match _target_flow:
 		"definite_integral":
+			if _target_outer.is_empty():
+				return _own_board_candidates()
+		"limit":
 			if _target_outer.is_empty():
 				return _own_board_candidates()
 		"board_target":
@@ -2647,6 +2663,10 @@ func _on_card_clicked(card_id: String) -> void:
 	if _target_flow == "definite_integral" and _is_number_card(clicked_card) and card_id != _target_card_id:
 		_on_definite_bound_picked(card_id)
 		return
+	## Limit Break: a number or anchor names the approach point and stays in hand.
+	if _target_card_type == "limit" and _target_flow != "" and _is_limit_approach_card(clicked_card) and card_id != _target_card_id:
+		_on_limit_approach_picked(card_id)
+		return
 	## A different card drops the previous board pick. The same card keeps
 	## a pick that is already glowing.
 	if _target_card_id != "" and _target_card_id != card_id:
@@ -2737,7 +2757,11 @@ func _on_card_clicked(card_id: String) -> void:
 		_stage_add_board(clicked_card, local_player)
 		return
 
-	if (card_type == "derivative" or card_type == "limit") and ConnectionManager.confirmed_mode == "variable_isolation":
+	if card_type == "limit":
+		_stage_limit(clicked_card)
+		return
+
+	if card_type == "derivative" and ConnectionManager.confirmed_mode == "variable_isolation":
 		_stage_board_flow("vi_strike", clicked_card, "Click a glowing board, then the letter that survives.")
 		return
 
@@ -3413,6 +3437,7 @@ func _mark_hand_pick() -> void:
 			or String(card_id) == _target_card_id
 			or String(card_id) == _bound_lower_id
 			or String(card_id) == _bound_upper_id
+			or String(card_id) == _approach_card_id
 		)
 
 
@@ -3494,6 +3519,74 @@ func _hand_bound_number_ids(hand: Array, exclude_id: String) -> Array:
 		if _is_number_card(card):
 			ids.append(cid)
 	return ids
+
+
+func _is_limit_approach_card(card: Dictionary) -> bool:
+	if String(card.get("subtype", "")) == "Anchor":
+		return true
+	return _is_number_card(card)
+
+
+func _stage_limit(card: Dictionary) -> void:
+	_approach_card_id = ""
+	if ConnectionManager.confirmed_mode == "variable_isolation":
+		_stage_board_flow(
+			"vi_strike",
+			card,
+			"Click a glowing board, then the letter. Approach is → 0, or click a number/anchor first. The point stays in hand."
+		)
+		return
+	var card_id := String(card.get("id", ""))
+	var card_type := String(card.get("cardType", ""))
+	var boards: Array = _own_board_candidates()
+	_target_flow = "limit"
+	_target_card_id = card_id
+	_target_card_type = card_type
+	_target_outer = {}
+	_target_inner = {}
+	_target_pick_sig = ""
+	_pick_cancel.visible = true
+	if boards.size() > 1:
+		_show_board_pick(boards)
+		_stage(card, "staged play", "Click your board, then → 0 or a number/anchor as the point. The point stays in hand.", "→ 0", true, _confirm_limit_zero)
+		return
+	if boards.size() == 1:
+		_target_outer = boards[0]
+	_stage(card, "staged play", "→ 0 is built in. Or click a number/anchor in hand as the point (it stays).", "→ 0", true, _confirm_limit_zero)
+	_mark_hand_pick()
+
+
+func _on_limit_approach_picked(card_id: String) -> void:
+	_approach_card_id = card_id
+	_mark_hand_pick()
+	if _target_flow == "limit":
+		_send_limit_play("")
+		return
+	_toast("Approach set. The number stays in hand.")
+
+
+func _confirm_limit_zero() -> void:
+	_send_limit_play("")
+
+
+func _send_limit_play(variable: String) -> void:
+	var board_id := String(_target_outer.get("id", ""))
+	if board_id == "":
+		board_id = _first_active_board_id(GameModel.local_player())
+	var target: Dictionary = {"kind": "self_board", "id": board_id} if board_id != "" else {"kind": "none"}
+	var payload: Dictionary = {
+		"cardId": _target_card_id,
+		"target": target,
+	}
+	if variable != "":
+		payload["variable"] = variable
+	if _approach_card_id != "":
+		payload["approachCardId"] = _approach_card_id
+	else:
+		payload["approach"] = 0
+	ConnectionManager.send_intent("play_card", payload)
+	_close_stage(false)
+	_cancel_target_flow()
 
 
 func _stage_definite_integral(card: Dictionary) -> void:
